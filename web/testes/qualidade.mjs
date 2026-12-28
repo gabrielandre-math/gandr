@@ -36,6 +36,7 @@ const MEDIDAS = {
   miuda: 'letra miúda na estrutura que a linha usa',
   pulsa: 'estrutura que muda de tamanho sem crescer',
   menor: 'estrutura principal com letra menor que as outras e lugar vazio',
+  cede: 'estrutura em uso recolhida ou miúda, e outra parada com mais área',
 };
 
 if (isMainThread) {
@@ -175,7 +176,29 @@ function porDentro([ax, ay], [bx, by], [x0, x1, y0, y1]) {
   return Math.max(0, ate - de) * Math.hypot(bx - ax, by - ay);
 }
 
-function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
+/** Em que passos cada estrutura entra na linha, para saber quais estão paradas em volta de um momento. */
+function usosDasEstruturas(passos) {
+  const usos = new Map();
+  const vez = new Map();
+  passos.forEach((p, i) => {
+    const nomes = new Set(p.daLinha?.filter((n) => !p.soTamanho?.includes(n)));
+    for (const d of p.desenhos) {
+      // enquanto o corpo do laço roda com o mesmo item, ninguém olha para a coleção
+      const mudou = d.daVez !== undefined && vez.get(d.id) !== d.daVez;
+      vez.set(d.id, d.daVez);
+      const usa = mudou || d.naVolta !== undefined || d.marcas?.lidas.length || d.marcas?.escritas.length || d.nomes.some((n) => nomes.has(n.split('.').pop())) || d.apontam?.some(([n]) => nomes.has(n.split('.').pop()));
+      if (usa) (usos.get(d.id % 1e9) ?? usos.set(d.id % 1e9, []).get(d.id % 1e9)).push(i);
+    }
+  });
+  const ordem = new Map(passos.map((p, i) => [p.passo, i]));
+  const volta = Math.max(6, Math.round(passos.length * 0.04));
+  return (p, id) => {
+    const i = ordem.get(p.passo) ?? 0;
+    return !(usos.get(id % 1e9) ?? []).some((x) => Math.abs(x - i) <= volta);
+  };
+}
+
+function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou, parada) {
   const at = arranjo.atores(e.para);
   const cam = arranjo.camera(e.para);
   const zoom = Math.min(vista.w / cam.w, vista.h / cam.h);
@@ -214,6 +237,7 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
   if (!e.para.fim) {
     const p = e.para.passo;
     const daqui = new Set(codigo.slice(...e.trecho).replace(/"[^"]*"/g, '').match(/[\p{L}_][\p{L}\d_]*/gu) ?? []);
+    const soTamanho = new Set(p.soTamanho);
     const seguros = new Set(m.variaveisDe(p).filter((v) => daqui.has(v.nome) && m.ehRef(v.valor)).map((v) => `o${v.valor.ref}`));
     const usa = (d) => d.daVez !== undefined || d.naVolta !== undefined || d.marcas?.lidas.length || d.marcas?.escritas.length || d.nomes.some((n) => daqui.has(n.split('.').pop())) || (d.cena && seguros.size > 0 && d.cena.pecas.some((q) => seguros.has(q.chave)));
     const tamanhoDe = new Map();
@@ -231,6 +255,12 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
       // a que a linha usa não é a menor da tela enquanto sobra lugar
       const outra = Math.max(...[...tamanhoDe].map(([id, t]) => (Number(id) % 1e9 === d.id % 1e9 ? 0 : t)), ...pecas.map(([k, a]) => (k.startsWith('var:') && a.texto ? a.tam * px : 0)));
       if (z < FOLGADA[minimo] && z < outra * 0.83 && livre > 0.5) achou('menor', `${z.toFixed(1)} px em ${d.nomes[0] ?? d.forma}, e ${outra.toFixed(1)} em outra, ${Math.round(livre * 100)}% livre`);
+      if ((linha || z < FOLGADA[minimo]) && !d.nomes.every((n) => soTamanho.has(n.split('.').pop()))) {
+        const areaDe = (id) => { const x = estruturas.get(String(id)); return x && x.tipo !== 'recolhida' ? (x.cerco[1] - x.cerco[0]) * (x.cerco[3] - x.cerco[2]) : 0; };
+        const minha = Math.max(areaDe(d.id), areaDe(d.id + 1e9), areaDe(d.id - 1e9));
+        const outra = p.desenhos.filter((o) => o.id % 1e9 !== d.id % 1e9 && !d.grade?.includes(o.id) && !o.grade?.includes(d.id) && parada(p, o.id)).sort((x, y) => areaDe(y.id) - areaDe(x.id))[0];
+        if (outra && (minha || linha) && areaDe(outra.id) > minha * 1.1) achou('cede', `${linha ? 'recolhida' : `${z.toFixed(1)} px`} em ${d.nomes[0] ?? d.forma}, e ${outra.nomes[0] ?? outra.forma} parada com ${minha ? `${(areaDe(outra.id) / minha).toFixed(1)}x a área` : 'desenho'}`);
+      }
       if (d.cena || linha || !estruturas.has(String(d.id)) || p.montao[String(d.id)]?.entradas) continue;
       const some = casas.find((t) => (d.forma === 'matriz' ? t[0] < d.grade.length && t[1] < (p.montao[String(d.grade[t[0]])]?.itens?.length ?? 0) && !at.has(`casa:${d.id}:${t[0]}:${t[1]}`) : t[0] < (p.montao[String(d.id)]?.itens?.length ?? 0) && !at.has(m.chaveDaCasa(d, p, e.para.pecas, 0, t[0]))));
       if (some) achou('janela', `${d.nomes[0] ?? d.forma}[${some.slice(0, -1)}]`);
@@ -349,6 +379,7 @@ async function olhar(p) {
   const trecho = await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0);
   const evs = m.acontecimentos(trecho);
   const linhas = m.linhasDe(trecho);
+  const parada = usosDasEstruturas(m.passosComFim(trecho));
   const tudo = {};
   for (const [onde, [tela, minimo]] of Object.entries(TELAS)) {
     const vista = m.vistaDe(tela);
@@ -364,7 +395,7 @@ async function olhar(p) {
         if (ja.has(k)) return;
         ja.add(k);
         (deles[k] ??= [0, `${i + 1}/${evs.length}: ${o}`])[0]++;
-      });
+      }, parada);
       const tapada = pontaTapada(m.quadro(arranjo, e, 1, '', { tema: m.TEMAS.escuro, tela, medir, semLegenda: true }));
       if (tapada) (deles.ponta ??= [0, `${i + 1}/${evs.length}: ${tapada}`])[0]++;
       if (n % 3 !== 1 || arranjo.camera(e.para).passeia) continue;

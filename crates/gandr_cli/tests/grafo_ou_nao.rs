@@ -438,6 +438,33 @@ fn pares_que_se_juntam_nao_tem_direcao() {
     }
 }
 
+/// Uma ponta ganha e a outra perde: a ligação sai de uma e chega na outra.
+/// Com a mesma conta nas duas, ela não tem ida.
+#[test]
+fn ponta_que_ganha_e_ponta_que_perde_dao_direcao() {
+    let com_seta = |segunda: &str| {
+        let ds = desenhos(&format!(
+            r#"var fretes = [(0, 2, 5), (1, 0, 7), (2, 3, 4), (3, 1, 6)];
+var cidade = ["Ita", "Una", "Ibi", "Poa"];
+var saldo = [0, 0, 0, 0];
+para cada f em fretes {{
+    saldo[f.0] += f.2;
+    {segunda}
+}}
+para i em 0..4 {{ escreva(cidade[i], saldo[i]); }}
+"#
+        ));
+        let redes: Vec<&Json> = ds.iter().filter_map(|d| d.obter("rede")).collect();
+        let pecas = redes.last().and_then(|r| r.obter("cena")).unwrap();
+        let pecas = pecas.obter("pecas").and_then(Json::lista).unwrap();
+        let mut ligas = pecas.iter().filter(|p| texto(p, "tipo") == "linha");
+        ligas.all(|l| l.obter("seta") == Some(&Json::Logico(true)))
+    };
+    assert!(com_seta("saldo[f.1] -= f.2;"));
+    assert!(com_seta("saldo[f.1] = saldo[f.1] - f.2;"));
+    assert!(!com_seta("saldo[f.1] += f.2;"));
+}
+
 /// O vetor de nomes lido na mesma posição diz quem é cada linha da tabela e
 /// cada nó do grafo, também quando os nomes são letras.
 #[test]

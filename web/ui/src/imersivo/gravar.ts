@@ -534,6 +534,28 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
   }
 }
 
+/**
+ * `baldes` na função que os enche é `t` para quem a chamou: a mesma lista de listas, desenhada como baldes
+ * num lugar e como tabela no outro. Onde um índice anda por ela só a tabela o mostra, e ela vale do começo ao fim.
+ */
+function umaFormaSo(passos: Passo[]) {
+  const formas = new Map<number, Set<string>>();
+  for (const p of passos) for (const d of p.desenhos) if (/^(tabela_hash|matriz)$/.test(d.forma)) (formas.get(d.id) ?? formas.set(d.id, new Set()).get(d.id)!).add(d.forma);
+  const duas = new Set([...formas].filter(([, s]) => s.size > 1).map(([id]) => id));
+  if (!duas.size) return;
+  passos.forEach((p, i) => {
+    p.desenhos = p.desenhos.map((d) => {
+      const listas = duas.has(d.id) && d.forma === 'tabela_hash' ? p.montao[String(d.id)]?.itens : undefined;
+      if (!listas?.every((v) => ehRef(v) && p.montao[String(v.ref)]?.itens)) return d;
+      const escritas = listas.flatMap((v, l) => {
+        const [era, agora] = [passos[i - 1]?.montao[String(v.ref)]?.itens, p.montao[String(v.ref)]!.itens!];
+        return !era || era === agora ? [] : agora.flatMap((x, c) => (era[c]?.texto === x.texto && era[c]?.ref === x.ref ? [] : [[l, c, c]]));
+      });
+      return { id: d.id, forma: 'matriz', nomes: d.nomes, deFora: d.deFora, espera: d.espera, grade: listas.map((v) => v.ref!), apontados: [], marcas: { lidas: [], escritas, passadas: [], linhas: [] } } as Desenho;
+    });
+  });
+}
+
 /** Um conjunto de bits tem sempre as mesmas casas: as do maior número que ele guarda e as que o programa olha. */
 function casasDosBits(passos: Passo[]) {
   let maior = 4;
@@ -647,14 +669,18 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
     return ja ?? pedir(de, POR_PEDIDO);
   };
   const respondidos: number[] = [];
-  const daLinha = new Map<string, string[]>();
+  const daLinha = new Map<string, { nomes: string[]; soTamanho: string[] }>();
   const nomesDaLinha = (p: Passo) => {
     const k = `${p.arquivo}:${p.linha}:${p.coluna}`;
-    if (!daLinha.has(k)) {
+    let r = daLinha.get(k);
+    if (!r) {
       const l = linhas(p.arquivo)[p.linha - 1] || '';
-      daLinha.set(k, l.slice(...pedaco(l, p.coluna)).replace(/"[^"]*"/g, '').match(/[\p{L}_][\p{L}\d_]*/gu) || []);
+      const t = l.slice(...pedaco(l, p.coluna)).replace(/"[^"]*"/g, '');
+      const nomes = (x: string): string[] => x.match(/[\p{L}_][\p{L}\d_]*/gu) || [];
+      const semConta = t.replace(/([\p{L}_][\p{L}\d_.]*)[!?]?\.tamanho(?:\(\))?|(?<![\p{L}\d_.])tamanho\(\s*[\p{L}_][\p{L}\d_.]*\s*\)/gu, '');
+      daLinha.set(k, (r = { nomes: nomes(t), soTamanho: [...new Set(nomes(t))].filter((n) => !nomes(semConta).includes(n)) }));
     }
-    return daLinha.get(k);
+    return r;
   };
   return {
     total: g.total,
@@ -692,7 +718,9 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
           p.usos = usos;
           p.casam = casam;
           p.planos = planos;
-          p.daLinha = nomesDaLinha(p);
+          const daqui = nomesDaLinha(p);
+          p.daLinha = daqui.nomes;
+          if (daqui.soTamanho.length) p.soTamanho = daqui.soTamanho;
           donosDosIndices(p, linhas);
           // o que já vem desenhado (um grafo guardado numa matriz) não é uma tabela de casas
           for (const d of p.desenhos) if (d.forma === 'matriz' && !d.grade) d.forma = 'desenho';
@@ -718,6 +746,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       camposDeFora(todos, [codigo, ...Object.values(arquivos || {})]);
       comIterador(todos, linhas);
       escolherFormas(todos, doAluno);
+      umaFormaSo(todos);
       soNaArvore(todos);
       foraDoHeap(todos);
       vagasDosAneis(todos);

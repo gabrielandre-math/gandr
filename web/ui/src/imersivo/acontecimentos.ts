@@ -789,6 +789,8 @@ const argumento = (v: Variavel, fora: Passo, p: Passo, seChama: boolean, escrito
     return escritoNome ? cortar(escritoNome, 14) : encurtar(falar(v.valor, p), 16);
   }
   if (!seChama && eNome) return cortar(escrito!, 14);
+  // a função que produz aos poucos continua a mesma enquanto anda: o que ela já guardou não é o nome dela
+  if (/\(\)$/.test(o.classe)) return cortar(escrito && escrito.length <= 22 ? escrito : o.classe, 22);
   const fila = seChama ? emFila(v.valor.ref!, p) : null;
   if (fila) return fila;
   const quem = identidade(v.valor.ref!, p);
@@ -1519,14 +1521,18 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       // quem perdeu um item vem antes de quem ganhou: ele sai de um e entra no outro
       const cheio = (p: Passo, d: Desenho | undefined) => (d?.grade ? (p.montao[String(d.id)]?.itens ?? p.montao[String(d.id)]?.entradas ?? []).length : (d?.cena?.pecas ?? []).filter((q) => q.texto && (q.tipo === 'caixa' || q.tipo === 'circulo')).length);
       const cresceu = new Map(b.desenhos.map((d) => [d, velhos.has(d.id) ? Math.sign(cheio(b, d) - cheio(a, velhos.get(d.id))) : 0]));
+      const mudouPorDentro = (id: number) => {
+        const [m, n] = [a.montao[String(id)], b.montao[String(id)]].map((o) => o?.itens ?? o?.entradas?.flat());
+        return !!m && !!n && m !== n && (m.length !== n.length || m.some((x, i) => !mesmoValor(x, n[i])));
+      };
       const emOrdem = ![...cresceu.values()].includes(-1) ? b.desenhos : [...b.desenhos].sort((x, y) => Math.min(0, cresceu.get(x)!) - Math.min(0, cresceu.get(y)!));
       for (const d of emOrdem) {
         contou([d.id, ...(d.grade ?? []), ...(d.cobre ?? [])]);
         // o grafo de uma matriz e a árvore de um vetor mudam com eles: quem fala é a matriz, é o vetor
         if (d.espera || d.rotulo || feitos.has(d.id) || !serve(d.id)) continue;
         // `balde[j] = x` com `balde` dentro de `baldes`: a mesma lista em dois desenhos muda uma vez só, com o nome que a linha usa
-        const dentroDela = a.montao[String(d.id)] === b.montao[String(d.id)] && !d.doPrograma ? (b.montao[String(d.id)]?.itens ?? []).flatMap((v) => (ehRef(v) && a.montao[String(v.ref)] !== b.montao[String(v.ref)] ? [v.ref] : [])) : [];
-        if (dentroDela.length && dentroDela.every((id) => b.desenhos.some((x) => x.id === id && x.grade && !x.espera && !feitos.has(id) && serve(id) && velhos.has(id) && x.nomes.some((n) => trecho.startsWith(`${n}[`) || trecho.startsWith(`${n}.`))))) continue;
+        const dentroDela = a.montao[String(d.id)] === b.montao[String(d.id)] && !d.doPrograma ? (b.montao[String(d.id)]?.itens ?? []).flatMap((v) => (ehRef(v) && mudouPorDentro(v.ref) ? [v.ref] : [])) : [];
+        if (dentroDela.length && dentroDela.every((id) => b.desenhos.some((x) => x.id === id && x.grade && !x.espera && !feitos.has(id) && serve(id) && velhos.has(id) && x.nomes.some((n) => new RegExp(`(?:^|[^\\p{L}\\d_.])${literalmente(n)}[[.]`, 'u').test(trecho))))) continue;
         const velho = velhos.get(d.id);
         if (d.grade) {
           if (!a.montao[String(d.id)]) continue;
@@ -1669,10 +1675,14 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const lado = filhosDe(b, deLa).indexOf(indo);
           const campos = Object.entries(b.montao[String(deLa)]?.campos || {}).filter(([, v]) => v.tipo === 'nulo' || ehRef(v));
           // `p = se c { p.esq } senao { p.dir }`: vale o campo do lado que a pergunta escolheu
-          const lidos = /=\s*se\b[^{]*\{([^{}]*)\}\s*senao\s*\{([^{}]*)\}\s*;?$/u.exec(trecho);
+          // o trecho do passo para na chave: os dois lados estão no resto da linha
+          const comeca = l.indexOf(trecho.trim());
+          const inteira = comeca < 0 ? trecho : l.slice(comeca).replace(/\/\/[^"]*$/, '').trim();
+          const lidos = /^[^={}]*=\s*se\b[^{]*\{([^{}]*)\}\s*senao\s*\{([^{}]*)\}/u.exec(inteira);
           const sim = minha?.vale ?? (minha?.perguntas?.length === 1 ? minha.perguntas[0].sim : undefined);
           const escrito = lidos && sim === undefined ? undefined : /\.([\p{L}\d_]+)[!?]?\s*;?$/u.exec(lidos ? lidos[sim ? 1 : 2].trim() : trecho)?.[1];
-          const pelo = campos.some(([n]) => n === escrito) ? escrito! : (campos[lado]?.[0] ?? '');
+          // um nulo não diz de que campo veio: só o código diz qual deles foi lido
+          const pelo = campos.some(([n]) => n === escrito) ? escrito! : ((indo !== null ? campos[lado]?.[0] : undefined) ?? '');
           const fora = alcance(b, deLa).size - 1 - alcance(b, indo ?? undefined).size;
           const lados = /^(esq|esquerda)$/i.test(pelo) ? 'vai para a esquerda' : /^(dir|direita)$/i.test(pelo) ? 'vai para a direita' : '';
           // só uma busca joga fora o outro lado: ela acabou de comparar o valor deste nó, e ninguém guardou o caminho de volta

@@ -137,13 +137,16 @@ export function andarNosGrafos(passos: Passo[]): NosGrafos {
     const andadas = abertas.slice(1).flatMap((b, i) => [`${abertas[i]}>${b}`, `${b}>${abertas[i]}`].filter((k, volta) => (volta ? ligadas.get(k) === false : ligadas.has(k))));
     return { vistos: new Set(abertas), andadas: new Set(andadas) };
   };
-  /** Um número por vértice que começa diferente em cada um diz os grupos: quando dois ficam iguais, eles se juntaram. */
+  /** Cada vértice começa no grupo dele, com o próprio número (`grupo[v] = v`): quando dois ficam iguais, eles se juntaram. Uma conta que por acaso é diferente em cada um não diz grupo nenhum. */
   const porGrupo = new Set<number>();
   const gruposDe = (d: Desenho): number | undefined => {
     const notas = d.cena!.pecas.filter((q) => q.tipo === 'texto' && /\.r0?$/.test(q.chave ?? '')).map((q) => q.texto!);
     if (notas.length < 3 || notas.length !== d.cena!.pecas.filter(vertice).length) return undefined;
     const n = new Set(notas).size;
-    if (n === notas.length) porGrupo.add(d.id);
+    const numeros = notas.map((t) => Number(/-?\d+$/.exec(t)?.[0] ?? NaN)).sort((a, b) => a - b);
+    const nomes = new Set(d.cena!.pecas.filter(vertice).map((q) => q.texto!));
+    const cadaUm = notas.every((t) => nomes.has(t.slice(t.indexOf(' ') + 1))) || (numeros[0] >= 0 && numeros[0] < 2 && numeros.every((x, i) => x === numeros[0] + i));
+    if (n === notas.length && cadaUm) porGrupo.add(d.id);
     return porGrupo.has(d.id) ? n : undefined;
   };
   /** Os nomes que cada função usa: de dois grafos dos mesmos vértices, anda-se só no que a função de agora lê. */

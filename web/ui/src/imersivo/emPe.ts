@@ -657,3 +657,53 @@ function lado(c: Cena): Cena | null {
   });
   return { largura: larguras[0] + 26 + larguras[1] + 8, altura: linhas.reduce((a, b) => a + b, 0), pecas };
 }
+
+const baldes = new WeakMap<Cena, Cena | null>();
+/**
+ * Baldes com listas compridas, na tela em pé: os itens de cada um encostados, sem a seta entre eles,
+ * como a linha de uma tabela. A fileira de setas deixaria a letra miúda. Nada quando as listas são curtas.
+ */
+export function baldesJuntos(d: Desenho): Cena | null {
+  const c = d.cena!;
+  let r = baldes.get(c);
+  if (r === undefined) baldes.set(c, (r = d.forma === 'tabela_hash' ? encostar(c) : null));
+  return r;
+}
+function encostar(c: Cena): Cena | null {
+  const cabecas = c.pecas.filter((q) => q.tipo === 'caixa' && /^b\d+$/.test(q.chave ?? ''));
+  const itens = c.pecas.filter((q) => q.tipo === 'caixa' && !cabecas.includes(q) && q.x !== undefined);
+  // o par de chave e valor, em duas casas coladas, continua com a seta: sem ela, a chave de um pareceria o valor do outro
+  if (!cabecas.length || itens.some((q) => q.papel && q.papel !== 'valor')) return null;
+  const daLinha = (q: Peca) => cabecas.find((b) => Math.abs(b.y! + (b.altura ?? 0) / 2 - (q.tipo === 'texto' ? q.y! - 5 : q.y! + (q.altura ?? 0) / 2)) < 12);
+  const semAspas = itens.length > 0 && itens.every((q) => /^".+"$/.test(q.texto ?? ''));
+  const novos = new Map<Peca, Peca>();
+  /** De cada balde, até onde a fileira ia e até onde ela vai agora. */
+  const pontas = new Map<Peca, [number, number]>();
+  let largura = 0;
+  for (const b of cabecas) {
+    const deles = itens.filter((q) => daLinha(q) === b).sort((p, q) => p.x! - q.x!);
+    if (deles.some((q, i) => i > 0 && q.x! - deles[i - 1].x! - (deles[i - 1].largura ?? 0) < 6)) return null;
+    let x = b.x!;
+    for (const q of deles) {
+      const texto = semAspas ? q.texto!.slice(1, -1) : (q.texto ?? '');
+      const w = Math.min(q.largura ?? 0, Math.max(26, texto.length * 8.2 + 4));
+      novos.set(q, { ...q, texto, x, largura: w });
+      x += w + 4;
+    }
+    const u = deles[deles.length - 1];
+    pontas.set(b, [u ? u.x! + u.largura! : b.x! + (b.largura ?? 0), deles.length ? x - 4 : b.x! + (b.largura ?? 0)]);
+  }
+  const pecas = c.pecas.flatMap((q): Peca[] => {
+    if (novos.has(q)) return [novos.get(q)!];
+    // a casa que segurava a primeira seta só fica no balde vazio
+    if (cabecas.includes(q)) return itens.some((o) => daLinha(o) === q) ? [] : [q];
+    if (q.tipo === 'linha') return [];
+    const b = daLinha(q);
+    const [era, agora] = (b && pontas.get(b)) ?? [0, 0];
+    return [b && q.x! > era ? { ...q, x: q.x! - era + agora } : q];
+  });
+  for (const q of pecas) largura = Math.max(largura, q.tipo === 'texto' ? q.x! + (q.texto ?? '').length * 7.4 : q.x! + (q.largura ?? 0));
+  return { ...c, largura: largura + 8, pecas };
+}
+/** O outro jeito de um desenho que não é um grafo, na tela em pé. */
+export const deOutroJeito = (d: Desenho): Cena | null => arvoresEmPe(d) ?? baldesJuntos(d);

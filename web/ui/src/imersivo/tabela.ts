@@ -1,6 +1,6 @@
 // Dicionário e tabela: os pares e as linhas de casas.
 import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
-import { fileiras, novo } from './arranjo';
+import { fileiras, novo, type Atores } from './arranjo';
 import type { Desenho, Passo } from './rastro';
 import { chaoDe, letraDoMapa } from './casas';
 import { emCasa } from './nome';
@@ -60,6 +60,54 @@ export function ladosDe(d: Desenho, p: Passo, t: Tamanhos, letras: EmLetras[]): 
   return l && c && l.nome === c.nome ? [null, null] : [l, c];
 }
 
+/**
+ * Uma lista de listas com casas largas, na tela em pé: cada lista desce como uma coluna, com o nome
+ * dela em cima. Deitada, a mais comprida delas deixaria a letra de todas miúda.
+ */
+function emColunas(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos): Bloco | null {
+  const p = e.passo;
+  const listas = (d.grade ?? []).map((l) => p.montao[String(l)]?.itens || []);
+  const [maisListas, maisItens] = naMetade(t, d.id, p)?.tabela ?? t.tabela.get(d.id) ?? [listas.length, 1];
+  const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(d.id) || 1, 64, 30, d.fichas ? 384 : undefined);
+  const deitada = maisItens * (w + VAO);
+  // uma grade, mesmo enquanto as linhas dela são montadas, tem linha e coluna no lugar: só o que é de cada chave muda de lado
+  if (!d.chavesDasLinhas || maisListas < 2 || maisListas > 5 || maisItens > 9 || maisItens <= maisListas || listas.length > maisListas || deitada < 900) return null;
+  const alto = 60;
+  const chaves = d.chavesDasLinhas ?? linhasComNome(d);
+  const cabem = Math.max(3, Math.floor(w / 15));
+  const [passoX, passoY] = [w + VAO + 8, alto + VAO];
+  const is = (d.apontados ?? []).filter((a) => a.eixo === 0 && a.valor >= 0 && a.valor < listas.length);
+  const js = (d.apontados ?? []).filter((a) => a.eixo === 1 && a.valor >= 0 && a.valor < maisItens);
+  // o lugar dos nomes é o mesmo do começo ao fim: dois em cima de cada lista e, à esquerda, o de quem anda dentro delas
+  const margem = 40 + (t.nomes.get(d.id) ? 70 : 0);
+  const cabeca = 44 + 34 + (t.linha.get(d.id) ? 60 : 0);
+  const [W, H] = [Math.max(margem + maisListas * passoX - VAO - 8, larguraDe(t.titulo.get(d.id) ?? 0, 25)), cabeca + maisItens * passoY];
+  return {
+    id: 'colunas',
+    w: W,
+    h: H,
+    letra: (tam - 2) / 30,
+    perde: 0.1,
+    nomes: new Set([...is, ...js].filter((a) => !a.campo).map((a) => a.nome)),
+    por(m: Atores, x: number, y: number) {
+      titulo(m, d, x - W / 2 + margem, y - H / 2 + 12);
+      const [x0, y0] = [x - W / 2 + margem + w / 2, y - H / 2 + cabeca + alto / 2];
+      const usada = (l: number, c: number) => !!d.marcas?.passadas.some((q) => q[0] === l && c >= q[1] && c <= q[2]);
+      const f = fileiras(is.map((a) => ({ nome: a.nome, x: a.valor * passoX })), 26);
+      listas.forEach((xs, l) => {
+        const cx = x0 + l * passoX;
+        const aqui = is.some((a) => a.valor === l);
+        m.set(`num:${d.id}:0:${l}`, novo({ forma: 'texto', x: cx, y: y0 - alto / 2 - 22, texto: chaves ? cortar(chaves[l] ?? '', cabem) : String(l), tam: aqui || chaves ? 25 : 20, apagado: aqui ? 0 : chaves ? 0.25 : 0.6 }));
+        xs.forEach((v, c) => m.set(`casa:${d.id}:${l}:${c}`, novo({ x: cx, y: y0 + c * passoY, w, h: alto, esp: 24, texto: cortar(emCasa(v, p), cabe), tam: tam - 2, usado: usada(l, c) ? 1 : 0 })));
+        if (!xs.length) m.set(`vazia:${d.id}:${l}`, novo({ x: cx, y: y0, w, h: alto - 8, oco: 1, apagado: 0.45 }));
+      });
+      is.forEach((a, i) => m.set(`indice:${d.id}:0:${a.nome}`, novo({ forma: 'texto', x: noBloco(x0 + a.valor * passoX, a.nome, x, W), y: y0 - alto / 2 - 52 - f[i] * 30, texto: a.nome, tam: 26, peso: 700, camada: 3 })));
+      for (let c = 0; c < maisItens && listas.some((xs) => c < xs.length); c++) m.set(`num:${d.id}:1:${c}`, novo({ forma: 'texto', x: x0 - w / 2 - 18, y: y0 + c * passoY, texto: String(c), tam: 20, apagado: js.some((a) => a.valor === c) ? 0 : 0.6 }));
+      js.forEach((a, i) => m.set(`indice:${d.id}:1:${a.nome}`, novo({ forma: 'texto', x: x0 - w / 2 - 36, y: y0 + a.valor * passoY + 26 * js.slice(0, i).filter((b) => b.valor === a.valor).length, anc: 'd', texto: a.nome, tam: 26, peso: 700, camada: 3 })));
+    },
+  };
+}
+
 /** Uma tabela dentro de uma cena com outras estruturas. */
 export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean, [daLinha, daColuna]: Lados = [null, null]): Bloco[] {
   const p = e.passo;
@@ -69,8 +117,9 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
   const [maisLinhas, maisColunas] = naMetade(t, d.id, p)?.tabela ?? t.tabela.get(d.id) ?? [linhasDela.length, colunas];
   const LADO = 50;
   // uma lista de listas mais alta do que a tela segue ao lado, como as colunas de um jornal
+  const emPe = estreita && t.desiguais.has(d.id) && !daLinha && !daColuna ? emColunas(d, e, t) : null;
   const quebras = t.desiguais.has(d.id) && !daLinha && !daColuna ? [2, 3, 4].filter((k) => maisLinhas / k >= 3 && maisLinhas > 6) : [];
-  return [1, ...quebras].flatMap((partes) => [false, true].map((junta) => {
+  return [...[1, ...quebras].flatMap((partes) => [false, true].map((junta): Bloco => {
     // muitas colunas ou linhas: casas menores, com a mesma letra
     const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(d.id) || 1, junta ? 46 : 64, junta ? 14 : 30, d.fichas ? 384 : undefined);
     const alto = junta ? 48 : 64;
@@ -179,5 +228,5 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
         if (parte) nota(m, `faixa:${d.id}`, `linhas ${l0} a ${l1 - 1} de ${num(linhasDela.length)}, colunas ${c0} a ${c1 - 1} de ${num(colunas)}`, x, y + H / 2 - 12);
       },
     };
-  }));
+  })), ...(emPe ? [emPe] : [])];
 }

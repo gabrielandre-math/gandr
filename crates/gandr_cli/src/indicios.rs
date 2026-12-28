@@ -1292,8 +1292,18 @@ impl<'a> Leitor<'a> {
                     self.indiretas.insert((c, vetor, true));
                 }
                 if let Some(origem) = onde.origem {
-                    let muda = format!("muda {}", self.ler(o).no);
-                    self.tratos.entry(origem).or_default().insert(muda);
+                    let muda = format!("muda {vetor}");
+                    let tira = match &valor.tipo {
+                        ExprK::Binaria(OpBin::Sub, a, _) => op.is_none() && contem_casa(a, alvo),
+                        _ => op == Some(OpBin::Sub),
+                    };
+                    let tratos = self.tratos.entry(origem).or_default();
+                    tratos.insert(muda);
+                    // `mudou[p.0] += x; mudou[p.1] -= x`: uma ponta ganha e a
+                    // outra perde, e a ligação tem ida
+                    if tira {
+                        tratos.insert(format!("tira {vetor}"));
+                    }
                 }
                 // `cap[u][v] = cap[u][v] + x` só muda a casa; o resto é tabela calculada
                 if let ExprK::Indice(m, _) = &sem_desembrulhar(o).tipo {

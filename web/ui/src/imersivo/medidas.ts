@@ -3,7 +3,7 @@
 import { cortar } from './acontecimentos';
 import { fileiras, novo, type Ator, type Atores } from './arranjo';
 import { desviar } from './desvio';
-import { andaresDe, apertar, arvoreDeitada, arvoresEmPe, deLado, emDuasColunas, emPe as emPeNaTela, grafoDeitado, grafoEmPe, notasEmbaixo } from './emPe';
+import { andaresDe, apertar, arvoreDeitada, deLado, deOutroJeito, emDuasColunas, emPe as emPeNaTela, grafoDeitado, grafoEmPe, notasEmbaixo } from './emPe';
 import { deOutroEixo, ehRef, variaveisDe, type Apontado, type Cena, type Desenho, type Passo, type Peca, type Valor, type Variavel } from './rastro';
 import { letrasDe } from './casas';
 import { emCasa, emTexto, nomeDeObjeto } from './nome';
@@ -348,12 +348,17 @@ export function anotarEspera(passos: Passo[]) {
   }
 }
 
+/** Com tantas estruturas na tela em pé, o texto que é só cópia de outro fica na caixa da variável dele. */
+const CHEIA = 4;
 /** Um texto que o programa já abriu em letras continua aberto, no lugar dele, enquanto alguma variável à vista o segura. */
-export function anotarParadas(passos: Passo[]) {
+export function anotarParadas(passos: Passo[], estreita: boolean) {
+  for (const p of passos) paradas.delete(p);
   const [abertos, nomes] = [new Set<string>(), new Set<string>()];
   const abertosEm = (p: Passo) => (p.letras ?? []).flatMap((x) => (x.total > 1 ? [[x.nome, textoDe(p, x.nome) ?? '']] : [])).filter(([, t]) => t);
   for (const p of passos) for (const [nome, t] of abertosEm(p)) [abertos.add(t), nomes.add(nome)];
   if (!abertos.size) return;
+  // `comeco` e `novo1` com o mesmo texto que `s` abriu: ninguém lê as letras deles
+  const semCopias = estreita && passos.some((p) => p.desenhos.filter((d) => !d.espera && d.id < 1e9).length + (p.letras?.length ?? 0) >= CHEIA);
   const jaAbriram = new Set<string>();
   for (const p of passos) {
     for (const [, t] of abertosEm(p)) jaAbriram.add(t);
@@ -370,7 +375,7 @@ export function anotarParadas(passos: Passo[]) {
     for (const nome of [...variaveisDe(p).map((v) => v.nome), ...campos]) {
       const t = ja.has(nome) ? null : textoDe(p, nome);
       // com o mesmo nome, já desde o começo; com outro (o parâmetro que o recebeu), depois de abrir
-      if (!t || !(jaAbriram.has(t) || (abertos.has(t) && nomes.has(nome))) || dentro.has(t) || deFora(nome)) continue;
+      if (!t || !(jaAbriram.has(t) || (abertos.has(t) && nomes.has(nome))) || dentro.has(t) || deFora(nome) || (semCopias && !nomes.has(nome))) continue;
       dentro.add(t);
       const todas = letrasDe(t);
       mais.push({ nome, letras: todas.slice(0, LETRAS), de: 0, total: todas.length, indices: [], passadas: [] });
@@ -586,7 +591,7 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
         if (r) [m.w, m.h] = [Math.max(m.w, r.largura), Math.max(m.h, r.altura)];
         t.recuada.set(d.id, m);
       }
-      const colunas = estreita ? arvoresEmPe(d) : fundas.has(d.id) ? arvoreDeitada(d) : emDuasColunas(d);
+      const colunas = estreita ? deOutroJeito(d) : fundas.has(d.id) ? arvoreDeitada(d) : emDuasColunas(d);
       if (colunas) t.virados.set(d.id, [Math.max(t.virados.get(d.id)?.[0] ?? 0, colunas.largura), Math.max(t.virados.get(d.id)?.[1] ?? 0, colunas.altura)]);
       const baixa = d.forma === 'árvore' ? achatar(agora) : null;
       if (baixa) t.achatada.set(d.id, [Math.max(t.achatada.get(d.id)?.[0] ?? 0, baixa.largura), Math.max(t.achatada.get(d.id)?.[1] ?? 0, baixa.altura)]);
@@ -615,7 +620,7 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
     for (const desenho of p.desenhos) {
       const d = comPares(desenho, p, estreita);
       const [w, h] = t.virados.get(d.id) ?? [0, 0];
-      if (!w || !d.cena || d.forma === 'grafo' || (estreita ? d.forma !== 'árvore' || arvoresEmPe(d) : fundas.has(d.id) ? arvoreDeitada(d) : emDuasColunas(d))) continue;
+      if (!w || !d.cena || d.forma === 'grafo' || (estreita ? !/^(árvore|tabela_hash)$/.test(d.forma) || deOutroJeito(d) : fundas.has(d.id) ? arvoreDeitada(d) : emDuasColunas(d))) continue;
       const c = naTela(d, estreita);
       t.virados.set(d.id, [Math.max(w, c.largura), Math.max(h, c.altura)]);
     }

@@ -1,7 +1,7 @@
 // As estruturas que o núcleo já desenha (pilha, fila, lista, árvore, grafo): as mesmas peças, maiores.
 import { cortar, filhosDe } from './acontecimentos';
 import { novo, type Ator } from './arranjo';
-import { arvoreDeitada, arvoresEmPe, deLado, emDuasColunas, grafoDeitado, grafoEmPe, notasEmbaixo } from './emPe';
+import { arvoreDeitada, deLado, deOutroJeito, emDuasColunas, grafoDeitado, grafoEmPe, notasEmbaixo } from './emPe';
 import { noGrafo, type NoGrafo } from './grafo';
 import { ehRef, type Desenho, type Passo, type Peca } from './rastro';
 import { nomesDeFora } from './nomes';
@@ -365,7 +365,7 @@ export function blocosDaCena(desenho: Desenho, p: Passo, t: Tamanhos, estreita: 
   // a que não se quebra pode vir com a letra menor, para as outras não encolherem junto
   const menores = (b: Bloco) => [0.8, 0.64, 0.5].map((k) => ({ ...emEscala(b, k), id: `${b.id ?? 0}/${k}`, k }));
   const lugarVirado = c.virados.get(d.id);
-  const virado = lugarVirado ? (estreita ? (d.forma === 'árvore' ? (arvoresEmPe(d) ?? inteira) : (grafoEmPe(d) ?? inteira)) : d.forma === 'grafo' ? (grafoDeitado(d) ?? inteira) : d.forma === 'árvore' ? (arvoreDeitada(d) ?? inteira) : (emDuasColunas(d) ?? inteira)) : null;
+  const virado = lugarVirado ? (estreita ? (/^(árvore|tabela_hash)$/.test(d.forma) ? (deOutroJeito(d) ?? inteira) : (grafoEmPe(d) ?? inteira)) : d.forma === 'grafo' ? (grafoDeitado(d) ?? inteira) : d.forma === 'árvore' ? (arvoreDeitada(d) ?? inteira) : (emDuasColunas(d) ?? inteira)) : null;
   const outro = virado ? { ...blocoDaCena(d, virado, lugarVirado!, t, p, g, daChamada.get(p), apagadas), id: 'virado' } : null;
   return [...formas, ...(outro ? [outro] : []), ...menores(formas[0]), ...(outro ? menores(outro) : [])];
 }

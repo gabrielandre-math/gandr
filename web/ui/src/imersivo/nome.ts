@@ -210,6 +210,23 @@ export function anotarNomes(passos: Passo[]) {
       const classes = new Set(os.map((id) => p.montao[String(id)].classe ?? ''));
       if (classes.size > 1 && os.some((id) => nomeDeObjeto(p, id) === semDono(p.montao[String(id)].classe)) && os.some((id) => /^["`]/.test(nomeDeObjeto(p, id)))) for (const c of classes) comClasse.add(c);
     }
+  // uma tabela de opções, em que uma delas leva um número (`Gripado(dias)`): a casa diz a opção e o número, e isso é tudo o que há para dizer
+  const naCasa = new Set<string>();
+  const linhas = new Set<unknown>();
+  for (const p of passos)
+    for (const d of p.desenhos)
+      for (const l of d.forma === 'matriz' ? (d.grade ?? []) : []) {
+        const o = p.montao[String(l)];
+        if (!o?.itens || linhas.has(o)) continue;
+        linhas.add(o);
+        for (const v of o.itens) {
+          const x = ehRef(v) ? p.montao[String(v.ref)] : undefined;
+          const campos = Object.values(x?.campos ?? {});
+          if (x?.classe?.includes('.') && campos.length === 1 && !ehRef(campos[0])) naCasa.add(x.classe);
+        }
+      }
+  for (const c of naCasa) comClasse.add(c);
+  if (naCasa.size) for (const p of passos) p.naCasa = naCasa;
   if (comClasse.size) for (const p of passos) p.comClasse = comClasse;
 }
 

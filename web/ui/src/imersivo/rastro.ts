@@ -315,6 +315,8 @@ export interface Passo {
   /** Os campos (`Caixa.cliente`) que não dizem quem o objeto é, e as classes que vão junto do nome. */
   semNome?: Set<string>;
   comClasse?: Set<string>;
+  /** As opções de enumeração com um valor só que moram nas casas de uma tabela: ali já se lê tudo o que elas guardam. */
+  naCasa?: Set<string>;
   /** As classes em que o primeiro texto se repete: o nome leva os dois primeiros. */
   comDois?: Set<string>;
   /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
@@ -323,6 +325,8 @@ export interface Passo {
   saindo?: string[];
   /** Os nomes que a linha de agora usa. */
   daLinha?: string[];
+  /** Desses, os de que a linha só quer saber quantos itens tem: `enquanto i < v.tamanho()`. */
+  soTamanho?: string[];
   /** Em que linha (ou coluna) de cada tabela a primeira letra de um texto fica, quando o código diz: `len[i][j]` com `a[i]` é 0. */
   casam?: Record<string, number>;
   /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`; em `m[][]`, só o segundo índice. */
