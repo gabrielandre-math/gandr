@@ -1,0 +1,82 @@
+// Simulacao em carteiras: quem esta gripado passa para os vizinhos de lado,
+// da frente e de tras. Depois de dois dias fica imune.
+enumeracao Aluno { Saudavel, Gripado(dias: inteiro), Imune, Vacinado }
+
+funcao letra(a: Aluno): texto {
+    escolha a {
+        caso Saudavel: retorna ".";
+        caso Gripado(d): retorna texto(d);
+        caso Imune: retorna "i";
+        caso Vacinado: retorna "v";
+    }
+}
+
+funcao estaGripado(a: Aluno): logico {
+    escolha a {
+        caso Gripado(_): retorna verdadeiro;
+        padrao: retorna falso;
+    }
+}
+
+classe Sala {
+    mapa: Aluno[][] = [];
+    dia: inteiro = 0;
+
+    construtor(desenho: texto[]) {
+        para cada linha em desenho {
+            var fila: Aluno[] = [];
+            para cada c em linha.caracteres() {
+                escolha texto(c) {
+                    caso "2": fila.adicionar(Aluno.Gripado(2));
+                    caso "v": fila.adicionar(Aluno.Vacinado);
+                    padrao: fila.adicionar(Aluno.Saudavel);
+                }
+            }
+            isto.mapa.adicionar(fila);
+        }
+    }
+
+    temGripeEm(l: inteiro, c: inteiro): logico {
+        se l < 0 ou c < 0 ou l >= isto.mapa.tamanho() ou c >= isto.mapa[l].tamanho() {
+            retorna falso;
+        }
+        retorna estaGripado(isto.mapa[l][c]);
+    }
+
+    amanhece(): inteiro {
+        var doentes = 0;
+        var novoMapa: Aluno[][] = [];
+        para cada (l, fila) em isto.mapa.enumerar() {
+            novoMapa.adicionar([]);
+            para cada (c, a) em fila.enumerar() {
+                var depois = a;
+                se var Gripado(d) = a {
+                    depois = d > 1 ? Aluno.Gripado(d - 1) : Aluno.Imune;
+                } senao se a == Aluno.Saudavel {
+                    var perto = isto.temGripeEm(l - 1, c) ou isto.temGripeEm(l + 1, c) ou
+                        isto.temGripeEm(l, c - 1) ou isto.temGripeEm(l, c + 1);
+                    se perto { depois = Aluno.Gripado(2); }
+                }
+                se estaGripado(depois) { doentes += 1; }
+                novoMapa[l].adicionar(depois);
+            }
+        }
+        isto.mapa = novoMapa;
+        isto.dia += 1;
+        retorna doentes;
+    }
+
+    mostra() {
+        escreva("dia", isto.dia);
+        para cada fila em isto.mapa { escreva("  " + fila.mapear((a) => letra(a)).juntar("")); }
+    }
+}
+
+var sala = novo Sala(["2.v.", "..v.", ".v.."]);
+sala.mostra();
+var gripados = 1;
+enquanto gripados > 0 {
+    gripados = sala.amanhece();
+    sala.mostra();
+}
+escreva("acabou no dia", sala.dia);

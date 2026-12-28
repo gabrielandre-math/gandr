@@ -1,0 +1,34 @@
+/* Ordenacao por posicao final: para cada elemento conto quantos sao
+   menores que ele. Esse numero e o lugar dele no vetor de saida. */
+funcao ranking(v) {
+    var n = tamanho(v);
+    var menores = vetor(n, 0);
+    para i de 0 ate n - 2 faca
+        para j de i + 1 ate n - 1 faca
+            se v[j] < v[i] entao
+                menores[i] <- menores[i] + 1;
+            senao
+                menores[j] <- menores[j] + 1;
+            fimse
+        fimpara
+    fimpara
+    retorna menores;
+}
+
+var alturas = [172, 158, 190, 165, 158, 181];
+var lugar = ranking(alturas);
+escreva("alturas", alturas);
+escreva("lugares", lugar);
+
+var fila = vetor(tamanho(alturas), 0);
+para i de 0 ate tamanho(alturas) - 1 faca
+    fila[lugar[i]] <- alturas[i];
+fimpara
+escreva("em ordem", fila);
+
+// a mesma tabela de lugares serve para achar o terceiro mais baixo
+var i = 0;
+enquanto lugar[i] != 2 faca
+    i <- i + 1;
+fimenquanto
+escreva("terceiro mais baixo:", alturas[i], "na posicao", i);

@@ -6,8 +6,7 @@ import { desviar } from './desvio';
 import { andaresDe, apertar, arvoreDeitada, deLado, deOutroJeito, emDuasColunas, emPe as emPeNaTela, grafoDeitado, grafoEmPe, notasEmbaixo } from './emPe';
 import { deOutroEixo, ehRef, variaveisDe, type Apontado, type Cena, type Desenho, type Passo, type Peca, type Valor, type Variavel } from './rastro';
 import { letrasDe } from './casas';
-import { emCasa, emTexto, nomeDeObjeto } from './nome';
-import { resumo } from '../paineis/usosDaGrade';
+import { emCasa, emTexto, naChave, nomeDeObjeto } from './nome';
 import { achatar, dobrar, ehNo, fileirasDeNos, soArvore } from './nucleo';
 
 export const CASA = 78;
@@ -736,7 +735,7 @@ for (const n of d.nomes) (deCadaNome.get(n) ?? deCadaNome.set(n, new Set()).get(
           maisComprido = Math.max(maisComprido, escrita(x).length);
         }
         maior(t.letras, d.id, maisComprido);
-        for (const e of (o.entradas || []).slice(0, 300)) maior(t.chaves, d.id, resumo(e[0], p.montao).length);
+        for (const e of (o.entradas || []).slice(0, 300)) maior(t.chaves, d.id, naChave(e[0], p).length);
       }
     }
   }

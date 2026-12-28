@@ -1,6 +1,7 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
+import { anotarDevolvidas } from './tabelaDevolvida';
 import { anotarVertices, marcasDeCadaBusca, nomeNaLegenda, notasDeQuemUsa } from './anotar';
 import { comIterador, indicesNosBaldes, semNomesNosNos } from './nomes';
 import { arco, atras, noCaminho, pesoDe } from './desvio';
@@ -11,7 +12,7 @@ import { comRegua, porCima } from './regua';
 import { porPosicoes } from './posicoes';
 import { prepararCasas } from './casas';
 import { abrirConstrutores, dentroDasProntas, semSobras, semConstrutores, voltamDaPausa, vetoresDasPausadas } from './prontas';
-import { deOutroEixo, ehRef, linhasDe, pedaco, type Apontado, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
+import { deOutroEixo, ehRef, linhasDe, pedaco, type Apontado, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor, variaveisDe } from './rastro';
 
 export interface Trecho extends Rastro {
   /** O primeiro passo do trecho e o primeiro do seguinte, na execução inteira. */
@@ -487,6 +488,36 @@ function umaLeituraSo(passos: Passo[]) {
   }
 }
 
+/**
+ * O dono de uma lista para quem os nós também apontam (`j.time = grande`) tem
+ * dados dele e troca de lista: ele é um cartão, e não um pedaço do desenho dela.
+ */
+function donosEmCartao(passos: Passo[], doAluno: Set<string>) {
+  const donos = new Set<string>();
+  const classeDe = (p: Passo, v: Valor) => (ehRef(v) ? (p.montao[String(v.ref)]?.classe ?? '') : '');
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (!d.cobre || !/^lista/.test(d.forma)) continue;
+      const nos = new Set(d.cena?.pecas.flatMap((q) => (/^o\d+$/.test(q.chave ?? '') ? [Number(q.chave!.slice(1))] : [])));
+      for (const id of d.cobre) {
+        const o = p.montao[String(id)];
+        if (nos.has(id) || id === d.id || !doAluno.has(o?.classe ?? '') || donos.has(o!.classe!)) continue;
+        const leva = Object.values(o!.campos ?? {}).some((v) => ehRef(v) && nos.has(v.ref));
+        const eDeles = [...nos].some((n) => Object.values(p.montao[String(n)]?.campos ?? {}).some((v) => ehRef(v) && v.ref === id));
+        // sem uma variável com ele na mão, o programa não fala dele
+        if (leva && eDeles && variaveisDe(p).some((v) => ehRef(v.valor) && v.valor.ref === id)) donos.add(o!.classe!);
+      }
+    }
+  if (!donos.size) return;
+  for (const p of passos) {
+    const saem = new Set(Object.keys(p.montao).map(Number).filter((id) => donos.has(classeDe(p, { ref: id } as Valor))));
+    if (!saem.size) continue;
+    p.donos = saem;
+    p.cobertas = p.cobertas?.filter((id) => !saem.has(id));
+    p.desenhos = p.desenhos.map((d) => (d.cobre?.some((id) => saem.has(id)) ? { ...d, cobre: d.cobre.filter((id) => !saem.has(id)) } : d));
+  }
+}
+
 /** Os objetos ligados sem forma conhecida a cena desenha ela mesma, com os campos; as listas, árvores e grafos vêm do núcleo. */
 function escolherFormas(passos: Passo[], doAluno: Set<string>) {
   const outras = new Set(passos.flatMap((p) => p.desenhos.filter((d) => d.cobre && (!doAluno.has(d.titulo ?? '') || d.forma !== 'nós ligados')).map((d) => d.titulo)));
@@ -525,7 +556,12 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
       if (d.rede?.cena) {
         // o núcleo ainda escreve na árvore o índice de um bloco que já fechou
         const existe = (n: string) => [p.globais, ...p.quadros.map((q) => q.variaveis)].some((vs) => vs.some((v) => v.nome === n || (v.nome === 'isto' && ehRef(v.valor) && !!p.montao[String(v.valor.ref)]?.campos?.[n.replace(/^isto\./, '')])));
-        const saiu = new Set((d.rede.apontam ?? []).flatMap(([n]) => (existe(n) ? [] : [n])));
+        // `cabeca[1]`: a casa de um vetor (ou de um campo) que guarda o começo de uma lista
+        const deCasa = (n: string) => {
+          const dono = /^(.+?)\[.+\]$/.exec(n)?.[1];
+          return !!dono && (existe(dono) || Object.values(p.montao).some((o) => !!o.campos?.[dono]));
+        };
+        const saiu = new Set((d.rede.apontam ?? []).flatMap(([n]) => (existe(n) || deCasa(n) ? [] : [n])));
         const ao = { ...(saiu.size ? semNomesNosNos(d.rede, saiu, () => undefined) : d.rede), id: d.id + 1e9, nomes: d.nomes, deFora: d.deFora, espera: d.espera, rotulo: nomeDaRede(d) };
         return [d, d.rede.forma === 'grafo' ? semNomes(ao) : ao];
       }
@@ -575,6 +611,17 @@ function foraDoHeap(passos: Passo[]) {
       if (d.fim !== undefined || !dele?.size) return d;
       return { ...d, cena: { ...d.cena, pecas: d.cena.pecas.map((q) => (dele.has(q.chave!) ? { ...q, papel: 'livre' } : q)) } };
     });
+}
+
+/** `t.adicionar(0)` num laço, antes da árvore: enquanto o vetor cresce só com zeros, ela seria uma raiz sozinha que não quer dizer nada. */
+function semArvoreDeZeros(passos: Passo[]) {
+  const tamanho = new Map<number, number>();
+  const daArvore = (d: Desenho) => d.id >= 1e9 && d.forma === 'árvore';
+  const itens = (p: Passo, d: Desenho) => p.montao[String(d.id - 1e9)]?.itens ?? [];
+  for (const p of passos) for (const d of p.desenhos) if (daArvore(d)) tamanho.set(d.id, Math.max(tamanho.get(d.id) ?? 0, itens(p, d).length));
+  if (!tamanho.size) return;
+  const vazio = (v: Valor) => !ehRef(v) && /^(0|0\.0|nulo|-1|"")$/.test(v.texto ?? 'nulo');
+  for (const p of passos) if (p.desenhos.some(daArvore)) p.desenhos = p.desenhos.filter((d) => !daArvore(d) || itens(p, d).length === tamanho.get(d.id) || !itens(p, d).every(vazio));
 }
 
 /** A fila que dá a volta continua com as mesmas casas vazias enquanto uma função mexe nela, menos as que ela acabou de escrever. */
@@ -747,8 +794,10 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       comIterador(todos, linhas);
       escolherFormas(todos, doAluno);
       umaFormaSo(todos);
+      donosEmCartao(todos, doAluno);
       soNaArvore(todos);
       foraDoHeap(todos);
+      semArvoreDeZeros(todos);
       vagasDosAneis(todos);
       casasDosBits(todos);
       anotarVertices(todos);
@@ -771,6 +820,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       abrirConstrutores(todos, linhas);
       iteradoresEmEspera(todos);
       dentroDasProntas(todos, linhas);
+      anotarDevolvidas(todos, linhas);
       semClasseNosNos(todos);
       anotarNomes(todos);
       semConstrutores(todos);

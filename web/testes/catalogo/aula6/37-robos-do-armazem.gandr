@@ -1,0 +1,62 @@
+// Uma fila de tarefas e robos que so aceitam o que sabem fazer
+enumeracao Servico { Carregar, Limpar, Conferir }
+
+classe Robo {
+    id: texto;
+    bateria: inteiro;
+    feitos: Servico[] = [];
+    construtor(id: texto, bateria: inteiro) {
+        isto.id = id;
+        isto.bateria = bateria;
+    }
+    aceita(s: Servico): logico { retorna isto.bateria >= isto.gasta(s); }
+    gasta(s: Servico): inteiro { retorna 2; }
+    faz(s: Servico) {
+        isto.bateria -= isto.gasta(s);
+        isto.feitos.adicionar(s);
+    }
+}
+
+classe Empilhador herda Robo {
+    construtor(id: texto) { super.construtor(id, 10); }
+    @sobrescreve aceita(s: Servico): logico {
+        retorna s == Servico.Carregar e super.aceita(s);
+    }
+    @sobrescreve gasta(s: Servico): inteiro { retorna 4; }
+}
+
+classe Faxineiro herda Robo {
+    construtor(id: texto) { super.construtor(id, 5); }
+    @sobrescreve aceita(s: Servico): logico {
+        retorna s != Servico.Carregar e super.aceita(s);
+    }
+    @sobrescreve gasta(s: Servico): inteiro {
+        retorna s == Servico.Limpar ? 3 : 1;
+    }
+}
+
+var robos: Robo[] = [novo Empilhador("E1"), novo Faxineiro("F1"), novo Robo("R1", 4)];
+var pendentes = [
+    Servico.Carregar, Servico.Limpar, Servico.Carregar, Servico.Conferir,
+    Servico.Limpar, Servico.Carregar, Servico.Conferir, Servico.Limpar
+];
+var largados: Servico[] = [];
+enquanto nao pendentes.vazio() {
+    var s = pendentes.removerPrimeiro();
+    var dono: Robo? = nulo;
+    para cada r em robos {
+        se r.aceita(s) {
+            dono = r;
+            sustar;
+        }
+    }
+    se var d = dono {
+        d.faz(s);
+        escreva(s, "->", d.id, "bateria", d.bateria);
+    } senao {
+        largados.adicionar(s);
+        escreva(s, "ficou sem robo");
+    }
+}
+para cada r em robos { escreva(r.id, r.feitos); }
+escreva("para amanha:", largados);

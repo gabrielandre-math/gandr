@@ -1,0 +1,40 @@
+// Quebra o texto em linhas de no maximo LARG letras e estica os espacos
+const LARG = 18;
+var original = "o rato roeu a roupa do rei de roma e a rainha remendou";
+
+funcao estica(ps: texto[]): texto {
+    se ps.tamanho() == 1 { retorna ps[0]; }
+    var letras = ps.mapear((p) => p.tamanho()).somar();
+    var vaos = ps.tamanho() - 1;
+    var sobra = LARG - letras;
+    var linha = "";
+    para cada (i, p) em ps.enumerar() {
+        linha += p;
+        se i < vaos {
+            var extra = i < sobra % vaos ? 1 : 0;
+            linha += " ".repetir(sobra / vaos + extra);
+        }
+    }
+    retorna linha;
+}
+
+var linhas: texto[][] = [[]];
+var ocupado = 0;
+para cada palavra em original.dividir(" ") {
+    var precisa = palavra.tamanho() + (ocupado > 0 ? 1 : 0);
+    se ocupado + precisa > LARG {
+        linhas.adicionar([]);
+        ocupado = 0;
+        precisa = palavra.tamanho();
+    }
+    linhas.ultimo().adicionar(palavra);
+    ocupado += precisa;
+}
+
+escreva("+" + "-".repetir(LARG) + "+");
+para i em 0..linhas.tamanho() {
+    var ultima = i == linhas.tamanho() - 1;
+    var t = ultima ? linhas[i].juntar(" ") : estica(linhas[i]);
+    escreva("|" + t.preencherDireita(LARG) + "|");
+}
+escreva("+" + "-".repetir(LARG) + "+");

@@ -1,0 +1,33 @@
+// Quantos semestres no minimo? Cada volta do repita e um semestre.
+var materias = ["calc1", "calc2", "prog1", "prog2", "ed", "bd", "ia"];
+var exige: dicionario<texto, texto[]> = {
+    "calc2": ["calc1"],
+    "prog2": ["prog1"],
+    "ed": ["prog2"],
+    "bd": ["prog1"],
+    "ia": ["ed", "calc2"]
+};
+const MAX_POR_SEMESTRE = 2;
+var feitas: conjunto<texto> = #{};
+var semestre = 0;
+
+repita
+    semestre += 1;
+    var agora: texto[] = [];
+    para cada m em materias faca
+        var pode = nao feitas.contem(m);
+        para cada r em exige.obter(m, []) faca
+            se nao feitas.contem(r) entao
+                pode = falso;
+            fimse
+        fimpara
+        se pode e agora.tamanho() < MAX_POR_SEMESTRE entao
+            agora.adicionar(m);
+        fimse
+    fimpara
+    para cada m em agora faca
+        feitas.adicionar(m);
+    fimpara
+    escreva("semestre", semestre, ":", agora.juntar(" + "));
+ate feitas.tamanho() == materias.tamanho();
+escreva("terminou em", semestre, "semestres");

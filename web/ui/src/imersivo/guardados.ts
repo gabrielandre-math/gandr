@@ -70,7 +70,7 @@ export function acharGuardados(passos: Passo[], soltos: (p: Passo) => number[], 
         if (d) {
           // com um nome só dela, é uma estrutura do programa que o objeto também guarda
           const t = vezes.get(id) ?? [0, 0];
-          vezes.set(id, [t[0] + (d.nomes.some((n) => !n.includes('.')) ? 1 : 0), t[1] + 1]);
+          vezes.set(id, [t[0] + (!o!.classe?.includes('.') && d.nomes.some((n) => !n.includes('.')) ? 1 : 0), t[1] + 1]);
           if (d.apontados?.length) g.indices = true;
         }
         if (vistos.has(c)) continue;

@@ -1,0 +1,41 @@
+// Menor ciclo de um grafo: uma busca em largura saindo de cada pessoa
+var amigos: dicionario<texto, texto[]> = {
+    "ana": ["beto", "caua"],
+    "beto": ["ana", "dudu"],
+    "caua": ["ana", "edu"],
+    "dudu": ["beto", "edu", "fe"],
+    "edu": ["caua", "dudu", "fe"],
+    "fe": ["dudu", "edu", "gigi"],
+    "gigi": ["fe"]
+};
+
+funcao menorCicloDe(s: texto): inteiro? {
+    var dist = {s: 0};
+    var pai = {s: ""};
+    var q = [s];
+    var ini = 0;
+    var melhor: inteiro? = nulo;
+    enquanto ini < q.tamanho() {
+        var u = q[ini];
+        ini++;
+        para cada v em amigos[u] {
+            se nao dist.contem(v) {
+                dist[v] = dist[u] + 1;
+                pai[v] = u;
+                q.adicionar(v);
+            } senao se pai[u] != v {
+                var tam = dist[u] + dist[v] + 1;
+                se melhor == nulo ou tam < melhor! { melhor = tam; }
+            }
+        }
+    }
+    retorna melhor;
+}
+
+var resposta = 0;
+para cada p em amigos.chaves() {
+    var r = menorCicloDe(p);
+    escreva(p, r == nulo ? "sem roda" : texto(r));
+    se r != nulo e (resposta == 0 ou r! < resposta) { resposta = r!; }
+}
+escreva("menor roda tem", resposta, "pessoas");

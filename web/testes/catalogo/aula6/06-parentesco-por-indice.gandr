@@ -1,0 +1,54 @@
+// Arvore guardada so com o indice do pai de cada pessoa
+var pessoa = ["Abel", "Bia", "Caio", "Dora", "Enzo", "Flor", "Guto", "Hugo"];
+var paiDe = [-1, 0, 0, 1, 1, 2, 3, 5];
+
+funcao geracao(i: inteiro): inteiro {
+    var g = 0;
+    var x = i;
+    enquanto paiDe[x] >= 0 {
+        x = paiDe[x];
+        g++;
+    }
+    retorna g;
+}
+
+funcao encontro(i: inteiro, j: inteiro): inteiro {
+    var a = i;
+    var b = j;
+    var marcados = #{a};
+    enquanto paiDe[a] >= 0 {
+        a = paiDe[a];
+        marcados.adicionar(a);
+    }
+    enquanto nao marcados.contem(b) { b = paiDe[b]; }
+    retorna b;
+}
+
+funcao parentesco(i: inteiro, j: inteiro): texto {
+    var m = encontro(i, j);
+    var di = geracao(i) - geracao(m);
+    var dj = geracao(j) - geracao(m);
+    escolha (di, dj) {
+        caso (0, 0): retorna "a mesma pessoa";
+        caso (0, _): retorna "antepassado";
+        caso (_, 0): retorna "descendente";
+        caso (1, 1): retorna "irmao";
+        caso (1, 2): retorna "tio";
+        caso (2, 1): retorna "sobrinho";
+        caso (2, 2): retorna "primo";
+        padrao: retorna "parente a ${di + dj} passos";
+    }
+}
+
+funcao desenha(i: inteiro) {
+    escreva("  ".repetir(geracao(i)) + pessoa[i]);
+    para f em 0..paiDe.tamanho() {
+        se paiDe[f] == i { desenha(f); }
+    }
+}
+
+desenha(0);
+var pares = [(3, 4), (3, 5), (1, 5), (6, 7), (0, 7), (6, 4), (7, 2), (6, 5)];
+para cada (p, q) em pares {
+    escreva("${pessoa[p]} para ${pessoa[q]}: ${parentesco(p, q)}");
+}

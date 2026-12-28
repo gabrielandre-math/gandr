@@ -3639,6 +3639,110 @@ escreva(junta(1, 3));
   const sumidas = voltas.filter(({ ps, no }) => Math.max(...ps.map(([x, y]) => Math.hypot(x - no.x, y - no.y))) < no.w * 0.7);
   confere(voltas.length > 3 && !sumidas.length, `ligação para o próprio nó (${onde}): dá a volta por fora`, [voltas.length, sumidas.length]);
 }
+// o caso de uma enumeração com dados é um valor: a casa da tabela o escreve inteiro, sem cartão
+for (const { onde, cenas } of await cenasDe(`enumeracao Terra { Seca, Plantada(dias: inteiro), Colhida }
+var horta: Terra[][] = [[Terra.Plantada(3), Terra.Seca], [Terra.Colhida, Terra.Plantada(1)]];
+var hoje = horta[0][0];
+horta[0][1] = Terra.Plantada(5);
+escreva(hoje);
+`)) {
+  const fim = cenas.at(-1);
+  const escritos = chavesDe(fim, /./).map(([, a]) => a.texto);
+  confere(escritos.includes('Plantada 3') && escritos.includes('Plantada 5') && !chavesDe(fim, /^no:/).length, `enumeração na tabela (${onde}): a casa diz o caso e o dado`, escritos);
+}
+for (const { onde, cenas } of await cenasDe(`enumeracao Cor { Azul, Rosa, Verde, Cinza }
+para cada c em [Cor.Azul, Cor.Rosa, Cor.Verde, Cor.Cinza] { escreva(c); }
+`)) confere(!cenas.some((c) => chavesDe(c, /^coluna:/).length), `opções de enumeração (${onde}): cada uma é uma casa, sem coluna`);
+
+// a tabela que o `retorna` escreve enche casa por casa e fica à vista na volta
+for (const { onde, cenas } of await cenasDe(`funcao cruza(a: inteiro, b: inteiro): inteiro[][] {
+    retorna [
+        [a + b, a - b, 0],
+        [a * b, 7, b - 1]
+    ];
+}
+escreva(cruza(6, 2));
+`)) {
+  const casas = cenas.map((c) => chavesDe(c, /^casa:/).map(([, a]) => a.texto).join());
+  const frases = cenas.map((c) => c.ev.frase[0]);
+  confere(['8', '8,4', '8,4,0,12', '8,4,0,12,7,1'].every((x) => casas.includes(x)), `tabela do retorna (${onde}): enche casa por casa`, casas);
+  confere(casas.at(-1) === '8,4,0,12,7,1' && frases.some((f) => f.startsWith('Casa [1][2] do resultado: ')), `tabela do retorna (${onde}): fica na volta`, [casas.at(-1), ...frases]);
+}
+
+// o resultado do filtro cresce quando a função escrita ali chama outra
+for (const { onde, cenas } of await cenasDe(`funcao cabe(n: inteiro): logico { retorna n % 3 == 0; }
+var senhas = [3, 4, 9, 6];
+var boas = senhas.filtrar((s) => cabe(s));
+escreva(boas);
+`)) {
+  const quantos = cenas.map((c) => chavesDe(c, /^bloco:/).filter(([, a]) => a.texto === 'resultado').length);
+  confere(quantos.filter(Boolean).length > 2, `filtro (${onde}): o resultado aparece enquanto enche`, quantos);
+}
+
+// o nó usado no lugar do nulo tem nome nas frases, e cada lista de um dicionário tem o nome da chave dela
+{
+  const [{ cenas }] = await cenasDe(`classe Placa {
+    v: inteiro;
+    esq: Placa?;
+    dir: Placa?;
+    construtor(v: inteiro) { isto.v = v; }
+}
+var VAZIA = novo Placa(0);
+var topo = VAZIA;
+para cada v em [5, 2, 8] {
+    var nova = novo Placa(v);
+    nova.esq = VAZIA;
+    nova.dir = VAZIA;
+    var pai = VAZIA;
+    var x = topo;
+    enquanto x != VAZIA { pai = x; x = v < x.v ? x.esq! : x.dir!; }
+    se pai == VAZIA { topo = nova; } senao se v < pai.v { pai.esq = nova; } senao { pai.dir = nova; }
+}
+`);
+  const frases = cenas.map((c) => c.ev.frase.join(''));
+  confere(frases.some((f) => f.includes('VAZIA')) && !frases.some((f) => /Placa 0/.test(f.replace(/^Cria .*/, ''))), 'nó no lugar do nulo: a frase usa o nome dele', frases.slice(0, 30));
+}
+for (const { onde, cenas } of await cenasDe(`classe Bilhete { quem: texto; prox: Bilhete? = nulo; construtor(quem: texto) { isto.quem = quem; } }
+classe Mural {
+    topo: Bilhete? = nulo;
+    prega(quem: texto) { var b = novo Bilhete(quem); b.prox = isto.topo; isto.topo = b; }
+}
+var murais = {"sala": novo Mural(), "patio": novo Mural()};
+murais["patio"].prega("bia");
+murais["sala"].prega("davi");
+murais["patio"].prega("leo");
+`)) {
+  const escritos = chavesDe(cenas.at(-1), /./).map(([, a]) => a.texto ?? '');
+  confere(['murais["sala"]', 'murais["patio"]'].every((n) => escritos.some((t) => t.includes(n))), `listas num dicionário (${onde}): cada uma com a chave dela`, escritos);
+}
+
+// o vetor de uma árvore enche de zeros antes: a raiz sozinha com zero não é uma árvore ainda
+{
+  const [{ cenas }] = await cenasDe(`var v = [3, 1, 4, 2];
+var soma: inteiro[] = [];
+para i em 0..8 { soma.adicionar(0); }
+para i em 0..4 { soma[4 + i] = v[i]; }
+para i de 3 ate 1 passo -1 { soma[i] = soma[2 * i] + soma[2 * i + 1]; }
+escreva(soma[1]);
+`);
+  const arvore = (c) => c.ev.para.passo.desenhos.some((d) => d.forma === 'árvore');
+  const crescem = cenas.filter((c) => /Adiciona 0 /.test(c.ev.frase[0]));
+  confere(crescem.length > 5 && !crescem.slice(0, -1).some(arvore) && arvore(cenas.at(-1)), 'árvore num vetor: só depois de ele crescer', crescem.map(arvore));
+}
+
+// duas regras de classes diferentes com o mesmo nome não são uma função que chama a si mesma
+{
+  const [{ cenas }] = await cenasDe(`classe Zero { vale(n: inteiro): logico { retorna n > 0; } }
+classe Dupla {
+    a: Zero;
+    construtor(a: Zero) { isto.a = a; }
+    vale(n: inteiro): logico { retorna isto.a.vale(n) e isto.a.vale(n - 5); }
+}
+var d = novo Dupla(novo Zero());
+escreva(d.vale(9), d.vale(3));
+`);
+  confere(!cenas.some((c) => chavesDe(c, /^chamada:/).length), 'mesmo nome em duas classes: sem árvore de chamadas', cenas.flatMap((c) => chavesDe(c, /^chamada/).map(([k]) => k)).slice(0, 5));
+}
 
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {

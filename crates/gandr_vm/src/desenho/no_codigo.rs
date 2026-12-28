@@ -420,7 +420,9 @@ impl<'a> Ctx<'a> {
     ) -> Option<Desenho> {
         let papeis = todos.get(&id)?;
         let papel = papeis.iter().find(|p| p.anda)?;
-        if papel.sobe || papel.arvore.is_some() || papel.rede.is_some() {
+        // a floresta de um vetor tem desenho próprio; a de um dicionário é esta
+        let floresta = papel.sobe && matches!(c, Caixa::Vetor(_));
+        if floresta || papel.arvore.is_some() || papel.rede.is_some() {
             return None;
         }
         let familia = papel.posicoes?;
@@ -437,7 +439,8 @@ impl<'a> Ctx<'a> {
                 || p.ponta.is_some() && p.valores == Some(familia)
         };
         let da_biblioteca = r.visualizar.iter().any(|(_, f)| f.forma.nome == "grafo");
-        if da_biblioteca || todos.values().flatten().any(de_rede) {
+        let outros = todos.iter().filter(|(outro, _)| **outro != id);
+        if da_biblioteca || outros.flat_map(|(_, ps)| ps).any(de_rede) {
             return None;
         }
         let mut rede = Rede {
@@ -461,11 +464,18 @@ impl<'a> Ctx<'a> {
                 }
             }
             Caixa::Dicionario(xs) => {
-                let simples = |v: &Visto| matches!(v, Visto::Simples { .. });
+                let partes = |v: &Visto| self.partes_de_um_estado(v);
+                let serve = |v: &Visto| matches!(v, Visto::Simples { .. }) || partes(v).is_some();
                 if xs.len() < 2
                     || xs.len() >= VERTICES
-                    || !xs.iter().all(|(k, v)| simples(k) && simples(v))
+                    || !xs.iter().all(|(k, v)| serve(k) && serve(v))
                 {
+                    return None;
+                }
+                // `(linha, coluna)`: o lugar de cada um é a casa do mapa
+                let de_mapa = |p: &&Papel| !p.linhas.is_empty() && !p.colunas.is_empty();
+                let tem_mapa = todos.values().flatten().any(de_mapa);
+                if tem_mapa && xs.iter().any(|(k, _)| partes(k).is_some()) {
                     return None;
                 }
                 com = self.companheiras(r.quadros.last(), id, &familias, 0, todos);
@@ -482,6 +492,14 @@ impl<'a> Ctx<'a> {
                         self.vertice_da_rede(v, &mut rede),
                     );
                     rede.arestas.push((de, para, None, Usado::Nao));
+                }
+                // de um estado feito de várias partes, só os valores: `0, 1`
+                for x in xs.iter().flat_map(|(k, v)| [k, v]) {
+                    if let Some(t) = partes(x) {
+                        let i = rede.por_texto[&self.texto_de_chave(x)];
+                        rede.vertices[i].texto = t;
+                        rede.vertices[i].id = None;
+                    }
                 }
             }
             _ => return None,
@@ -503,6 +521,23 @@ impl<'a> Ctx<'a> {
         d.pintura.escolhidas = None;
         self.notas_nos_vertices(r, &com, &mut d, pelo_numero);
         Some(d)
+    }
+
+    /// Um estado da busca numa tupla ou num registro, `(cidade, vales)`: os
+    /// valores dele, se são todos simples.
+    fn partes_de_um_estado(&self, v: &Visto) -> Option<String> {
+        let partes: Vec<&Visto> = match self.caixa(v)? {
+            Caixa::Tupla(xs) => xs.iter().collect(),
+            Caixa::Objeto { classe, campos } if self.classes.eh_registro(classe) => {
+                campos.iter().map(|(_, x)| x).collect()
+            }
+            _ => return None,
+        };
+        let simples = |x: &&Visto| matches!(x, Visto::Simples { .. });
+        (partes.len() > 1 && partes.iter().all(simples)).then(|| {
+            let textos = partes.iter().map(|x| sem_aspas(&self.resumo(x)));
+            textos.collect::<Vec<_>>().join(", ")
+        })
     }
 
     /// De um lado quem escolhe, do outro o que cada um pode ter; a ligação de
@@ -654,7 +689,7 @@ impl<'a> Ctx<'a> {
         }
         let com = self.companheiras(r.quadros.last(), id, &familias, quantos, todos);
         let mut rede = match papel.rede.as_ref()? {
-            RedeNoCodigo::DoisLados => return None,
+            RedeNoCodigo::DoisLados | RedeNoCodigo::Passos(_) => return None,
             RedeNoCodigo::Matriz => self.rede_da_matriz(id, xs)?,
             RedeNoCodigo::Vizinhos(p) => self.rede_dos_vizinhos(id, xs, p, papel.zero_e_ninguem)?,
             RedeNoCodigo::Estados => self.rede_dos_estados(id, xs, papel.zero_e_ninguem)?,
@@ -740,6 +775,94 @@ impl<'a> Ctx<'a> {
             rede.dirigida = Some(false);
         }
         Some(self.desenho_da_rede(id, rede, None))
+    }
+
+    /// O grafo de um dicionário em que a chave diz de onde se sai e por onde,
+    /// `ir[(estado, letra)]`: uma ligação por chave, com o resto dela escrito.
+    pub(super) fn rede_dos_passos(
+        &self,
+        r: &Retrato,
+        id: u64,
+        c: &'a Caixa,
+        todos: &Papeis<'_>,
+    ) -> Option<Desenho> {
+        let Caixa::Dicionario(xs) = c else {
+            return None;
+        };
+        let papeis = todos.get(&id)?;
+        let parte = papeis.iter().find_map(|p| match &p.rede {
+            Some(RedeNoCodigo::Passos(parte)) => Some(parte),
+            _ => None,
+        })?;
+        let mut passos: Vec<(&Visto, &Visto, String)> = Vec::new();
+        for (k, para) in xs {
+            let de = self.parte(k, parte)?;
+            if !matches!((de, para), (Visto::Simples { .. }, Visto::Simples { .. })) {
+                return None;
+            }
+            let resto: Vec<&Visto> = match self.caixa(k)? {
+                Caixa::Tupla(ps) => {
+                    let fora = ps.iter().enumerate();
+                    let fora = fora.filter(|(i, _)| Parte::Lugar(*i) != *parte);
+                    fora.map(|(_, p)| p).collect()
+                }
+                Caixa::Objeto { campos, .. } => {
+                    let fora = campos.iter();
+                    let fora = fora.filter(|(n, _)| Parte::Campo(n.to_string()) != *parte);
+                    fora.map(|(_, p)| p).collect()
+                }
+                _ => return None,
+            };
+            let por_onde: Vec<String> = resto
+                .iter()
+                .map(|p| {
+                    let t = self.resumo(p);
+                    let letra = t.strip_prefix('`').and_then(|t| t.strip_suffix('`'));
+                    sem_aspas(letra.unwrap_or(&t))
+                })
+                .collect();
+            passos.push((de, para, por_onde.join(", ")));
+        }
+        let mut rede = Rede {
+            porque: "a chave diz de onde se sai e por onde".into(),
+            dirigida: Some(true),
+            ..Default::default()
+        };
+        let pontas = || passos.iter().flat_map(|(a, b, _)| [*a, *b]);
+        let numeros: Option<Vec<usize>> = pontas()
+            .map(|v| usize::try_from(inteiro(v)?).ok())
+            .collect();
+        let maior = numeros.as_ref().and_then(|ns| ns.iter().max());
+        match maior.filter(|n| **n < VERTICES) {
+            // os estados se numeram um depois do outro: o de agora já é um deles
+            Some(n) => (0..=*n).for_each(|i| {
+                self.vertice_da_rede(&numero(i), &mut rede);
+            }),
+            None => pontas().for_each(|v| {
+                self.vertice_da_rede(v, &mut rede);
+            }),
+        }
+        rede.por_numero = maior.is_some_and(|n| *n < VERTICES);
+        let usos = self.usos_das_chaves(id);
+        for ((de, para, por_onde), (k, _)) in passos.into_iter().zip(xs) {
+            let de = self.vertice_da_rede(de, &mut rede);
+            let para = self.vertice_da_rede(para, &mut rede);
+            let uso = usos.get(&self.texto_de_chave(k)).copied();
+            let ligacao = (de, para, Some(por_onde), uso.unwrap_or_default());
+            rede.arestas.push(ligacao);
+        }
+        if rede.arestas.is_empty()
+            || rede.vertices.len() > VERTICES
+            || rede.arestas.len() > LIGACOES
+        {
+            return None;
+        }
+        let familias: Vec<usize> = papeis.iter().filter_map(|p| p.vertices).collect();
+        let com = self.companheiras(r.quadros.last(), id, &familias, 0, todos);
+        let mut d = self.desenho_da_rede(id, rede, None);
+        d.pintura = self.pintar(r, &d, &com, &familias, false);
+        self.notas_nos_vertices(r, &com, &mut d, false);
+        Some(d)
     }
 
     /// As chaves das ligações que estes itens dizem.
@@ -1122,8 +1245,14 @@ impl<'a> Ctx<'a> {
                 None => itens.push((*i, uso)),
             }
         }
+        let pontas = |i: u64| {
+            let x = Visto::Ref(i);
+            Some((self.parte(&x, de)?.clone(), self.parte(&x, para)?.clone()))
+        };
         for i in &na_mao {
-            match itens.iter_mut().find(|(j, _)| j == i) {
+            // a mesma ligação, copiada para uma variável, ainda é a da lista
+            let igual = |j: u64| j == *i || pontas(j).is_some_and(|p| Some(p) == pontas(*i));
+            match itens.iter_mut().find(|(j, _)| igual(*j)) {
                 Some((_, u)) => *u = Usado::Lida,
                 None => itens.push((*i, Usado::Lida)),
             }
@@ -1378,13 +1507,17 @@ fn de_ramos(itens: &[Elemento], ramos: usize) -> Arvore {
     }
 }
 
-fn podar(a: &mut Arvore, xs: &[Visto], base: usize) {
-    let vazia = |v: &Visto| match v {
+/// A casa que um vetor novo tem, antes de alguém escrever nela.
+fn vazia(v: &Visto) -> bool {
+    match v {
         Visto::Simples { texto, .. } => {
             eh_zero(texto) || matches!(texto.as_str(), "nulo" | "-1" | "\"\"")
         }
-        _ => false,
-    };
+        Visto::Ref(_) => false,
+    }
+}
+
+fn podar(a: &mut Arvore, xs: &[Visto], base: usize) {
     // só quando sobra bastante no fim
     let sobra = xs.iter().rev().take_while(|v| vazia(v)).count();
     if sobra < 3 {

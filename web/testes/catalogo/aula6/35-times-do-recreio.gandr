@@ -1,0 +1,61 @@
+// Uniao de conjuntos com listas: cada jogador aponta direto para o time.
+classe Time {
+    capitao: Jogador;
+    ultimo_: Jogador;
+    qtd: inteiro = 1;
+    construtor(j: Jogador) {
+        isto.capitao = j;
+        isto.ultimo_ = j;
+    }
+}
+
+classe Jogador {
+    apelido: texto;
+    time: Time? = nulo;
+    prox: Jogador? = nulo;
+    construtor(apelido: texto) {
+        isto.apelido = apelido;
+        isto.time = novo Time(isto);
+    }
+}
+
+funcao juntaTimes(a: Jogador, b: Jogador) {
+    var grande = a.time!;
+    var pequeno = b.time!;
+    se grande == pequeno {
+        escreva(a.apelido, "e", b.apelido, "ja jogam juntos");
+        retorna;
+    }
+    se grande.qtd < pequeno.qtd {
+        var t = grande;
+        grande = pequeno;
+        pequeno = t;
+    }
+    var j: Jogador? = pequeno.capitao;
+    enquanto j != nulo {
+        j.time = grande;
+        j = j.prox;
+    }
+    grande.ultimo_.prox = pequeno.capitao;
+    grande.ultimo_ = pequeno.ultimo_;
+    grande.qtd += pequeno.qtd;
+    escreva("time de", grande.capitao.apelido, "agora com", grande.qtd);
+}
+
+funcao escala(t: Time): texto {
+    var s = t.capitao.apelido + "*";
+    var j = t.capitao.prox;
+    enquanto j != nulo {
+        s += " " + j.apelido;
+        j = j.prox;
+    }
+    retorna s;
+}
+
+var turma = ["leo", "mel", "nico", "oto", "paz"].mapear((n) => novo Jogador(n));
+juntaTimes(turma[0], turma[1]);
+juntaTimes(turma[2], turma[3]);
+juntaTimes(turma[4], turma[2]);
+juntaTimes(turma[1], turma[4]);
+juntaTimes(turma[0], turma[3]);
+escreva(escala(turma[3].time!));

@@ -1,0 +1,55 @@
+// Heranca em que a filha aproveita o que a mae faz e acrescenta o seu
+classe abstrata Instrumento {
+    protegido nome: texto;
+    protegido afinado: logico = verdadeiro;
+    privado usos: inteiro = 0;
+
+    construtor(nome: texto) { isto.nome = nome; }
+
+    abstrato som(): texto;
+
+    aguenta(): inteiro { retorna 3; }
+
+    toca(): texto {
+        isto.usos += 1;
+        se isto.usos >= isto.aguenta() { isto.afinado = falso; }
+        retorna isto.nome + ": " + (isto.afinado ? isto.som() : "...");
+    }
+
+    conserta() {
+        isto.usos = 0;
+        isto.afinado = verdadeiro;
+    }
+}
+
+classe Corda herda Instrumento {
+    protegido cordas: inteiro;
+    construtor(nome: texto, cordas: inteiro) {
+        super.construtor(nome);
+        isto.cordas = cordas;
+    }
+    @sobrescreve som(): texto { retorna "plim".repetir(isto.cordas / 2); }
+}
+
+classe Guitarra herda Corda {
+    construtor() { super.construtor("guitarra", 6); }
+    @sobrescreve som(): texto { retorna super.som().maiusculo() + "!"; }
+    @sobrescreve aguenta(): inteiro { retorna super.aguenta() - 1; }
+}
+
+classe Tambor herda Instrumento {
+    construtor() { super.construtor("tambor"); }
+    @sobrescreve som(): texto { retorna "tum"; }
+    @sobrescreve aguenta(): inteiro { retorna 99; }
+}
+
+var banda: Instrumento[] = [novo Corda("cavaco", 4), novo Guitarra(), novo Tambor()];
+para compasso de 1 ate 4 {
+    escreva("compasso", compasso);
+    para cada inst em banda { escreva("  " + inst.toca()); }
+    se compasso == 3 {
+        para cada inst em banda {
+            se var Corda c = inst { c.conserta(); }
+        }
+    }
+}

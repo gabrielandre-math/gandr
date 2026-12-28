@@ -12,6 +12,7 @@ import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade }
 import { comoSeDiz, comoVariante, contaDaLinha, contasDe, ehDados, ehObjeto, emBits, emEtapas, facil, fraseDaConta, fraseDaPronta, mostrar, perguntado, ultimasQueCabem, type Feita, type Linha } from './contas';
 import { asPontas, ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono, veioDepois } from './nome';
 import { compara as comparaDois, prontaEmVolta } from './prontas';
+import { comTabela, type TabelaDevolvida } from './tabelaDevolvida';
 import { comNomesDeQuemVoltou, semNomesNosNos } from './nomes';
 import { comOsNomesDe } from './quemAponta';
 import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variaveisVivas, variavel, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor, type Variavel } from './rastro';
@@ -210,6 +211,7 @@ function escritoNo(p: Passo, id: number): string | undefined {
 const literal = (v: Valor | undefined, p: Passo): string => {
   if (!v) return '';
   if (!ehRef(v)) return v.texto ?? 'nulo';
+  if (p.ninguem?.[v.ref!]) return p.ninguem[v.ref!];
   const c = p.montao[String(v.ref)];
   if (/\(\)$/.test(c?.classe ?? '')) return c!.classe!;
   const escrito = c?.campos ? escritoNo(p, v.ref!) : undefined;
@@ -255,6 +257,7 @@ const semTexto = (id: number, p: Passo): string => {
 };
 /** Um valor dito por inteiro: `3`, `No 9`, `Ponto(2, 3)`. */
 const falar = (v: Valor, p: Passo): string => {
+  if (ehRef(v) && p.ninguem?.[v.ref!]) return p.ninguem[v.ref!];
   const caixa = ehRef(v) ? p.montao[String(v.ref)] : undefined;
   const classe = caixa?.classe;
   // uma coleção com objetos: cada um pelo mesmo nome que tem fora dela
@@ -285,6 +288,7 @@ const oValor = (v: Valor, p: Passo): string => {
 };
 /** Um nó: `o 9`, `Letra "c"`, `Galho sem simbolo`. */
 const oNo = (v: Valor, p: Passo) => {
+  if (ehRef(v) && p.ninguem?.[v.ref!]) return p.ninguem[v.ref!];
   const quem = literal(v, p);
   if (/^"?\[\]"?$/.test(quem)) return 'um nó vazio';
   // o `3` de `Casa(3, 1)` é só a linha dela: sem o desenho para dizer qual é, o objeto vai pelos campos
@@ -340,11 +344,13 @@ const noDesenho = (p: Passo, id: number) => p.desenhos.find((d) => d.cobre?.incl
 const naArvore = (p: Passo, id: number | null) => id !== null && (noDesenho(p, id)?.forma ?? 'árvore') === 'árvore' && filhosDe(p, id).length === 2 && !filhosDe(p, id).some((f) => f !== null && filhosDe(p, f).includes(id));
 
 /** A peça de uma casa: a chave que ela tem na cena. */
+/** Dois registros que começam igual, `Lance(casa, 1)` e `Lance(casa, 2)`, são duas chaves. */
+const daChave = (v: Valor | undefined, montao: Passo['montao']) => `${resumo(v!, montao)}${ehRef(v) && montao[String(v.ref)]?.campos ? `#${v.ref}` : ''}`;
 export function chaveDaCasa(d: Desenho, p: Passo, pecas: Record<string, number[]>, l: number, c: number): string {
   if (d.forma === 'matriz') return `casa:${d.id}:${l}:${c}`;
   const o = p.montao[String(d.id)];
-  if (o?.entradas) return `par:${d.id}:${resumo(o.entradas[c]?.[0], p.montao)}`;
-  if (d.forma === 'conjunto') return `peca:${d.id}:${resumo(o?.itens?.[c], p.montao)}`;
+  if (o?.entradas) return `par:${d.id}:${daChave(o.entradas[c]?.[0], p.montao)}`;
+  if (d.forma === 'conjunto') return `peca:${d.id}:${daChave(o?.itens?.[c], p.montao)}`;
   return `peca:${d.id}:${pecas[d.id]?.[c] ?? c}`;
 }
 
@@ -975,7 +981,17 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   // o nó de uma lista de classes diferentes escreve também os números dele; na frase, basta o nome
   const comNumeros = new Map(ps.flatMap((p) => p.desenhos.flatMap((d) => (/^lista/.test(d.forma) ? (d.cena?.pecas ?? []) : []).flatMap((q) => (/^o\d+$/.test(q.chave ?? '') && q.texto?.includes('\n') ? [[q.texto, q.texto.split('\n')[0]] as const] : [])))));
   const semNumeros = (t: string) => { if (comNumeros.size) for (const [cheio, nome] of comNumeros) t = t.replaceAll(cheio, nome); return t; };
+  /** A tabela que o `retorna` escreveu, quantas casas já estão prontas e o passo em que isso foi. */
+  let naHora: { t: TabelaDevolvida; prontas: number; k: number } | null = null;
   const por = (k: number, tipo: Tipo, para: Estado, base: number, frase: [string, string], extra: Partial<Acontecimento> = {}) => {
+    if (naHora) {
+      if (naHora.k !== k) naHora = null;
+      else {
+        para = { ...para, passo: comTabela(para.passo, naHora.t, naHora.prontas) };
+        const colunas = naHora.t.linhas[0].length;
+        if (tipo === 'conta') frase = [`Casa [${Math.floor((naHora.prontas - 1) / colunas)}][${(naHora.prontas - 1) % colunas}] do resultado: ${frase[0].replace(/^Faz a conta\. $/, '')}`, frase[1]];
+      }
+    }
     frase = [limpar(semNumeros(frase[0])), limpar(semNumeros(frase[1]))];
     const p = ps[k];
     const trecho = pedaco(de(p.arquivo)[p.linha - 1] || '', p.coluna);
@@ -1400,8 +1416,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const usa = [...lidas(false), ...new Set(chavesDitas), ...(b.letras ?? []).flatMap((x) => x.marcas.lidas.flatMap(([de, ate]) => Array.from({ length: Math.min(20, ate - de + 1) }, (_, i) => `letra:${x.nome}:${de + i}`)))];
     const feitos = new Set<number>();
     // o que mapear e filtrar juntaram já encheu item por item
-    const juntou = ps[k].pronta?.resultado?.id;
-    if (juntou !== undefined && b.pronta?.resultado?.id !== juntou) feitos.add(juntou);
+    const juntou = ps[k].pronta?.resultado?.id ?? ps[k].desenhos.findLast((d) => d.enche)?.id;
+    if (juntou !== undefined && b.pronta?.resultado?.id !== juntou && !b.desenhos.some((d) => d.id === juntou && d.enche)) feitos.add(juntou);
     const ehFuncao = (v: Valor) => ehRef(v) && b.montao[String(v.ref)]?.tipo === 'funcao';
     // o fim de um procedimento: o que ele mudou aparece antes de ele voltar
     const noFim = voltou && !devolve;
@@ -1781,7 +1797,15 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       if (calado) {
         // o item já apareceu com a resposta dele
       } else if (devolve && minha?.perguntas?.length) perguntar(k, minha, a, { ...estado, andares }, { usa });
-      else if (devolve && minha?.calculos?.length) calcular(k, minha, minha.calculos, a, { ...estado, andares }, { usa });
+      else if (devolve && minha?.calculos?.length) {
+        const t = ps[k].devolve;
+        if (t && t.contas.flat().length === minha.calculos.length) {
+          t.contas.forEach((contas, i) => {
+            naHora = { t, prontas: i + 1, k };
+            if (contas.length) calcular(k, minha!, contas, a, { ...estado, andares }, { usa });
+          });
+        } else calcular(k, minha, minha.calculos, a, { ...estado, andares }, { usa });
+      }
       if (devolve?.[1]) {
         valor = valorDito(minha?.deu, devolve[1].trim(), a, b);
       }
@@ -1824,9 +1848,13 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const nova = ultima && !conta && c?.papel === 'guarda' ? /^(?:(?:var|const)\s+)?([\p{L}_][\p{L}\d_]*)\s*(?::[^=]*)?=\s*[\p{L}\d_.!?]+\(/u.exec((de(a.arquivo)[c.linha - 1] || '').slice(c.coluna - 1))?.[1] : undefined;
         const guardado = nova && variavel(b, nova) && (variavel(b, nova)!.texto ?? falar(variavel(b, nova)!, b)) === v ? nova : undefined;
         if (guardado) jaGuardou = guardado;
-        if (calado && d === A - 1) {
+        // `filtrar((a) => combina(molde, a))`: a função escrita ali só passa a resposta adiante, e quem a usa é a pronta
+        const adiante = (n: number) => (n > 0 && a.quadros[n - 1]?.funcao === 'anônima' && a.quadros.length > n ? porAltura[n]?.pronta : undefined);
+        const doItem = !item && v !== undefined ? adiante(d + 1) : undefined;
+        if ((calado && d === A - 1) || (d === A - 1 && d > ate && v !== undefined && !etapas.length && adiante(d))) {
           // quem chamou é a função pronta, que ainda tem o que fazer com a resposta
-        } else if (item && d === A - 1) por(k, 'volta', para, 1100, fraseDoItem(item, a, v), { valor: v === undefined ? undefined : encurtar(v, 22), marco: 'retorno', ...lugar });
+        } else if (doItem) por(k, 'volta', para, 1100, fraseDoItem(doItem, porAltura[d + 1], v), { valor: encurtar(v!, 22), marco: 'retorno', ...lugar });
+        else if (item && d === A - 1) por(k, 'volta', para, 1100, fraseDoItem(item, a, v), { valor: v === undefined ? undefined : encurtar(v, 22), marco: 'retorno', ...lugar });
         else if (a.pronta && d === A - 1 && v !== undefined) {
           const [diz, fim] = fraseDoItem(a.pronta, a, v);
           por(k, 'volta', para, 1300, [comparaDois(a.pronta) ? `${a.pronta.nome} recebe ${diz}` : diz, fim], { valor: encurtar(v, 22), todo: v, marco: 'retorno', ...lugar });
@@ -2129,18 +2157,19 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     // `t = fila.tira()`: quando a variável recebe o valor, ele já saiu da fila
     const daVariavel = ditos.find((x) => x.nomes.some((n) => !deFora.has(n)))?.em ?? Infinity;
     for (const x of ditos) if (x.ids.length) x.em = Math.min(x.em, daVariavel);
-    const vistos = new Map<Passo, Map<string, Passo>>();
+    let vistos = new Map<Passo, Passo>();
+    let faltavam = 0;
     for (let i = antesDaqui; i < saida.length - 1 && ditos.length; i++) {
       const { para } = saida[i];
       const faltam = ditos.filter((x) => x.em > i);
+      // `caso Pergunte(q, s, n)`: cada variável aparece quando a frase dela chega
+      if (faltam.length !== faltavam) vistos = new Map();
+      faltavam = faltam.length;
       const [nomes, ids] = [new Set(faltam.flatMap((x) => x.nomes)), new Set(faltam.flatMap((x) => x.ids))];
       if (!nomes.size && !ids.size) continue;
       const chave = para.passo;
-      // o que falta diminui a cada momento da mesma linha
-      const [quais, deles] = [`${[...nomes]}/${[...ids]}`, vistos.get(chave) ?? new Map<string, Passo>()];
-      vistos.set(chave, deles);
-      let passo = deles.get(quais);
-      if (!passo) deles.set(quais, (passo = aindaSem(chave, nomes, ids, comoEra ?? a.cena ?? a, B)));
+      let passo = vistos.get(chave);
+      if (!passo) vistos.set(chave, (passo = aindaSem(chave, nomes, ids, comoEra ?? a.cena ?? a, B)));
       if (passo === chave) continue;
       // cada valor continua na peça em que estava
       const voltam = [...ids].filter((id) => pecasAntes[id] && passo!.montao[String(id)] !== chave.montao[String(id)]);

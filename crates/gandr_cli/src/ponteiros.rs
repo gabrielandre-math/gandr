@@ -1844,6 +1844,51 @@ impl<'a> Analise<'a> {
             })
     }
 
+    /// `se lado[l][c] > maior { maior = lado[l][c]; }` e `maior = maximo(maior,
+    /// lado[l][c])`: ela guarda o maior valor visto numa tabela. Em
+    /// `fim - maior + 1` ela é um tamanho, e não o começo.
+    /// (Em `i - inicio + 1`, com `i` andando pelo vetor, o começo da janela
+    /// também sobe pelo que um vetor de posições diz.)
+    fn eh_recorde(&self, c: &Conclusoes, l: &Lugar, fim: &Lugar) -> bool {
+        let anda = c.diretos.contains(fim);
+        // a tabela de onde o valor sai, direto ou por uma variável
+        let raiz = |em: usize, e: &'a Expr| {
+            let mut e = sem_desembrulhar(e);
+            let mut fundo = 0;
+            while let ExprK::Indice(o, _) = &e.tipo {
+                (e, fundo) = (sem_desembrulhar(o), fundo + 1);
+            }
+            let q = self.lugar(em, e)?;
+            let valor = fundo > usize::from(anda)
+                || !anda && self.tipo(&q) == Tipo::Dado && c.de(&q).is_empty();
+            valor.then_some(q)
+        };
+        if c.diretos.contains(l) {
+            return false;
+        }
+        let eh_ela = |em: usize, e: &'a Expr| self.lugar(em, e).as_ref() == Some(l);
+        self.atribuicoes.iter().any(|(f, alvo, e, _)| {
+            if alvo != l {
+                return false;
+            }
+            if let ExprK::Chamada { funcao, args } = &sem_desembrulhar(e).tipo {
+                let extremo = matches!(&funcao.tipo, ExprK::Nome(n)
+                    if matches!(n.as_str(), "maximo" | "máximo" | "minimo" | "mínimo"));
+                return extremo
+                    && args.iter().any(|a| eh_ela(*f, &a.valor))
+                    && args
+                        .iter()
+                        .any(|a| raiz(*f, &a.valor).is_some_and(|q| q != *l));
+            }
+            let Some(de) = raiz(*f, e) else { return false };
+            self.comparacoes.iter().any(|x| {
+                let ordem = !matches!(x.op, OpCmp::Igual | OpCmp::Diferente);
+                let com = |a, b| eh_ela(x.em, a) && raiz(x.em, b).as_ref() == Some(&de);
+                ordem && (com(x.esq, x.dir) || com(x.dir, x.esq))
+            })
+        })
+    }
+
     /// O mesmo, quando o código não deixa dúvida: `para` vale o que `de` vale,
     /// mesmo que tenha saído de dentro de uma estrutura.
     fn herdar(&self, c: &mut Conclusoes, de: &Lugar, para: &Lugar) {
@@ -2220,7 +2265,7 @@ impl<'a> Analise<'a> {
                 let (Some(de), Some(ate)) = (self.lugar(*f, de), self.lugar(*f, ate)) else {
                     continue;
                 };
-                if self.eh_quantidade(&c, &de) {
+                if self.eh_quantidade(&c, &de) || self.eh_recorde(&c, &de, &ate) {
                     continue;
                 }
                 if self.tipo(&de) >= Tipo::Dado

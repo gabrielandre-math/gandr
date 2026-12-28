@@ -210,6 +210,45 @@ para loja em 0..3 {
 escreva("faltas:", faltas);
 "#,
     ),
+    (
+        "giro-e-diagonal",
+        r#"funcao gira(m: inteiro[][]): inteiro[][] {
+    var r = [vetor(3, 0) para cada i em 0..3];
+    para i em 0..3 { para j em 0..3 { r[j][2 - i] = m[i][j]; } }
+    retorna r;
+}
+funcao pinta(m: inteiro[][], l: inteiro, c: inteiro) {
+    se l >= 3 ou c >= 3 { retorna; }
+    se m[l][c] == 9 { retorna; }
+    m[l][c] = 9;
+    pinta(m, l + 1, c);
+    pinta(m, l, c + 1);
+}
+var m = gira([[4, 0, 2], [7, 1, 0], [3, 8, 5]]);
+var soma = 0;
+var fila = [(0, 0)];
+enquanto nao fila.vazio() {
+    var (l, c) = fila.removerPrimeiro();
+    soma += m[l][c];
+    se l + 1 < 3 e l == c { fila.adicionar((l + 1, c)); fila.adicionar((c, l + 1)); }
+}
+pinta(m, 0, 0);
+escreva(soma, m);
+"#,
+    ),
+    (
+        "quem-esta-em-cada-equipe",
+        r#"var equipes = [[0, 3], [1], [2, 4]];
+var de = [0, 1, 2, 0, 2];
+funcao junta(a: inteiro, b: inteiro) {
+    para cada p em equipes[b] { equipes[a].adicionar(p); de[p] = a; }
+    equipes[b] = [];
+}
+junta(0, 1);
+junta(de[4], 0);
+escreva(equipes, de);
+"#,
+    ),
 ];
 
 const SAO: &[(&str, &str)] = &[
@@ -379,6 +418,41 @@ para cada (a, b) em voos {
     grau[b] += 1;
 }
 escreva(grau);
+"#,
+    ),
+    (
+        "vizinho-num-registro",
+        r#"registro Rua { para_: inteiro; minutos: inteiro; }
+var ruas: Rua[][] = [[Rua(1, 4), Rua(2, 1)], [], [Rua(1, 2)]];
+var tempo = vetor(3, 99);
+tempo[0] = 0;
+var pilha = [0];
+enquanto nao pilha.vazio() {
+    var u = pilha.removerUltimo();
+    para cada r em ruas[u] {
+        se tempo[u] + r.minutos < tempo[r.para_] {
+            tempo[r.para_] = tempo[u] + r.minutos;
+            pilha.adicionar(r.para_);
+        }
+    }
+}
+escreva(tempo);
+"#,
+    ),
+    (
+        "estado-e-letra",
+        r#"registro Aperto { onde: texto; botao: texto; }
+var regra: dicionario<Aperto, texto> = {
+    Aperto("parada", "moeda"): "paga",
+    Aperto("paga", "cafe"): "servindo",
+    Aperto("servindo", "copo"): "parada"
+};
+var agora = "parada";
+para cada b em ["moeda", "cafe", "copo"] {
+    var a = Aperto(agora, b);
+    se regra.contem(a) { agora = regra[a]; }
+}
+escreva(agora);
 "#,
     ),
 ];

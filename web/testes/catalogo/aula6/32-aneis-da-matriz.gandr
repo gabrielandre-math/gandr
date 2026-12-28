@@ -1,0 +1,42 @@
+// Gira cada anel da matriz uma casa no sentido do relogio
+principal();
+
+funcao casasDoAnel(k: inteiro, n: inteiro, m: inteiro): (inteiro, inteiro)[] {
+    var cs: (inteiro, inteiro)[] = [];
+    para c de k ate m - 1 - k { cs.adicionar((k, c)); }
+    para l de k + 1 ate n - 1 - k { cs.adicionar((l, m - 1 - k)); }
+    para c de m - 2 - k ate k passo -1 { cs.adicionar((n - 1 - k, c)); }
+    para l de n - 2 - k ate k + 1 passo -1 { cs.adicionar((l, k)); }
+    retorna cs;
+}
+
+funcao gira(mat: inteiro[][]) {
+    var n = mat.tamanho();
+    var m = mat[0].tamanho();
+    para k em 0..minimo(n, m) / 2 {
+        var cs = casasDoAnel(k, n, m);
+        var (ul, uc) = cs.ultimo();
+        var naMao = mat[ul][uc];
+        para cada (l, c) em cs {
+            var tmp = mat[l][c];
+            mat[l][c] = naMao;
+            naMao = tmp;
+        }
+    }
+}
+
+funcao principal() {
+    var mat = [
+        [1, 2, 3, 4],
+        [10, 11, 12, 5],
+        [9, 14, 13, 6],
+        [20, 19, 8, 7]
+    ];
+    para vez de 1 ate 2 {
+        gira(mat);
+        escreva("depois do giro", vez);
+        para cada linha em mat {
+            escreva(linha.mapear((x) => texto(x).preencherEsquerda(3)).juntar(""));
+        }
+    }
+}

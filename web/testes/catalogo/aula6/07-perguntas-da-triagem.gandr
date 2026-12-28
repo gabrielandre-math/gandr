@@ -1,0 +1,44 @@
+// Arvore de decisao feita com enumeracao que guarda ela mesma
+enumeracao Passo {
+    Diga(resposta: texto),
+    Pergunte(sobre: texto, sim: Passo, nao_: Passo)
+}
+
+funcao quantas(p: Passo): inteiro {
+    escolha p {
+        caso Diga(_): retorna 0;
+        caso Pergunte(_, s, n): retorna 1 + maximo(quantas(s), quantas(n));
+    }
+}
+
+funcao folhas(p: Passo, trilha: texto, destino: texto[]) {
+    escolha p {
+        caso Diga(r): destino.adicionar(trilha + "-> " + r);
+        caso Pergunte(q, s, n): {
+            folhas(s, trilha + q + " ", destino);
+            folhas(n, trilha + "sem " + q + " ", destino);
+        }
+    }
+}
+
+funcao consulta(inicio: Passo, sintomas: conjunto<texto>): texto {
+    var atual = inicio;
+    enquanto var Pergunte(q, s, n) = atual {
+        atual = sintomas.contem(q) ? s : n;
+    }
+    se var Diga(r) = atual { retorna r; }
+    retorna "?";
+}
+
+var regra = Passo.Pergunte("febre",
+    Passo.Pergunte("tosse",
+        Passo.Diga("gripe"),
+        Passo.Pergunte("manchas", Passo.Diga("dengue"), Passo.Diga("observar"))),
+    Passo.Pergunte("espirro", Passo.Diga("alergia"), Passo.Diga("liberar"))
+);
+escreva("no pior caso faz", quantas(regra), "perguntas");
+var lista: texto[] = [];
+folhas(regra, "", lista);
+para cada l em lista { escreva(l); }
+escreva("maria:", consulta(regra, #{"febre", "manchas"}));
+escreva("pedro:", consulta(regra, #{"espirro"}));

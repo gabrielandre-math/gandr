@@ -1,0 +1,40 @@
+// Kruskal pintando ilhas: cada ilha tem uma cor e a cor menor adota a maior
+registro Cabo {
+    a: inteiro;
+    b: inteiro;
+    preco: inteiro;
+}
+
+var ilhas = 6;
+var cor = [i para cada i em 0..ilhas];
+var membros = [[i] para cada i em 0..ilhas];
+var cabos = [
+    Cabo(0, 1, 7), Cabo(1, 2, 3), Cabo(0, 2, 5), Cabo(3, 4, 2),
+    Cabo(2, 3, 9), Cabo(4, 5, 4), Cabo(1, 5, 8), Cabo(3, 5, 6)
+];
+cabos.ordenar((x, y) => x.preco - y.preco);
+
+funcao repinta(some: inteiro, fica: inteiro) {
+    enquanto nao membros[some].vazio() {
+        var quem = membros[some].removerUltimo();
+        cor[quem] = fica;
+        membros[fica].adicionar(quem);
+    }
+}
+
+var gasto = 0;
+var usados = 0;
+para cada c em cabos {
+    var p = cor[c.a];
+    var q = cor[c.b];
+    se p == q {
+        escreva("pula", c.a, c.b);
+        continua;
+    }
+    se membros[p].tamanho() < membros[q].tamanho() { repinta(p, q); } senao { repinta(q, p); }
+    gasto += c.preco;
+    usados += 1;
+    escreva("liga", c.a, c.b, "cores", cor);
+    se usados == ilhas - 1 { sustar; }
+}
+escreva("gasto total:", gasto);

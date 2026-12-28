@@ -1,0 +1,52 @@
+/* Linha de texto com cursor: uma pilha guarda o que esta antes do cursor,
+   a outra guarda o que esta depois. */
+classe Linha {
+    privado antes: texto[] = [];
+    privado depois: texto[] = [];
+
+    digita(s: texto): Linha {
+        para cada letra em s { isto.antes.empilhar(texto(letra)); }
+        retorna isto;
+    }
+
+    esquerda(n: inteiro = 1): Linha {
+        para k de 1 ate n {
+            se isto.antes.vazio() { sustar; }
+            isto.depois.empilhar(isto.antes.removerUltimo());
+        }
+        retorna isto;
+    }
+
+    direita(n: inteiro = 1): Linha {
+        para k de 1 ate n {
+            se isto.depois.vazio() { sustar; }
+            isto.antes.empilhar(isto.depois.removerUltimo());
+        }
+        retorna isto;
+    }
+
+    apaga(): Linha {
+        se nao isto.antes.vazio() { isto.antes.removerUltimo(); }
+        retorna isto;
+    }
+
+    inicio(): Linha { retorna isto.esquerda(isto.antes.tamanho()); }
+
+    paraTexto(): texto {
+        var fim = isto.depois.copiar();
+        fim = fim.inverter();
+        retorna isto.antes.juntar("") + "|" + fim.juntar("");
+    }
+}
+
+var ln = novo Linha();
+ln.digita("bon dia");
+escreva(ln);
+ln.esquerda(4).apaga();
+escreva(ln);
+ln.digita("m");
+escreva(ln);
+ln.inicio().digita("oi, ");
+escreva(ln);
+ln.direita(99).digita("!");
+escreva(ln);

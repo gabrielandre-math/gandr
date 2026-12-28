@@ -27,6 +27,9 @@ pub enum RedeNoCodigo {
     Vizinhos(Parte),
     /// `x = m[x][k]`: quem está em `x` passa para o que a casa diz.
     Estados,
+    /// `x = d[(x, k)]`: a chave diz de onde se sai e por onde, e o valor é
+    /// aonde se chega. `Parte` diz onde na chave está o lugar de saída.
+    Passos(Parte),
     /// Cada item é uma ligação.
     Arestas {
         de: Parte,
@@ -171,6 +174,9 @@ pub struct Indicios {
     /// Os campos que guardam uma posição que dá a volta: `isto.comeco =
     /// (isto.comeco + 1) % n`.
     da_volta: HashSet<(String, String)>,
+    /// Onde mora o nó que quer dizer "ninguém": a variável de fora de todas as
+    /// funções (com a classe vazia) ou a classe e o campo.
+    ninguem: HashSet<(String, String)>,
 }
 
 impl Indicios {
@@ -183,6 +189,41 @@ impl Indicios {
     pub fn voltas_da_classe<'s>(&'s self, classe: &'s str) -> impl Iterator<Item = &'s str> {
         let daqui = self.da_volta.iter().filter(move |(c, _)| c == classe);
         daqui.map(|(_, campo)| campo.as_str())
+    }
+
+    pub fn quer_dizer_ninguem(&mut self, classe: &str, nome: &str) {
+        self.ninguem.insert((classe.to_string(), nome.to_string()));
+    }
+
+    /// Os nós que neste retrato querem dizer "ninguém", com o nome que o
+    /// programa deu a eles.
+    pub fn ninguem_no_retrato(&self, r: &Retrato) -> HashMap<u64, String> {
+        let mut achados = HashMap::new();
+        if self.ninguem.is_empty() {
+            return achados;
+        }
+        let eh = |classe: &str, nome: &str| {
+            let onde = (classe.to_string(), nome.to_string());
+            self.ninguem.contains(&onde)
+        };
+        for (n, v) in &r.globais {
+            if let (Visto::Ref(id), true) = (v, eh("", n)) {
+                achados.insert(*id, n.to_string());
+            }
+        }
+        if self.ninguem.iter().any(|(classe, _)| !classe.is_empty()) {
+            for (_, c) in &r.montao {
+                let Caixa::Objeto { classe, campos } = &**c else {
+                    continue;
+                };
+                for (n, v) in campos {
+                    if let (Visto::Ref(id), true) = (v, eh(classe, n)) {
+                        achados.insert(*id, n.to_string());
+                    }
+                }
+            }
+        }
+        achados
     }
 
     pub fn tem_voltas(&self) -> bool {

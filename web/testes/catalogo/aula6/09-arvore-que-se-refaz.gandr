@@ -1,0 +1,69 @@
+// Quando a arvore fica funda demais, joga tudo num vetor e monta de novo.
+classe Galho {
+    v: inteiro;
+    filhos: vetor<Galho?> = [nulo, nulo];    // 0 esquerda, 1 direita
+    construtor(v: inteiro) { isto.v = v; }
+}
+
+classe Bosque {
+    topo: Galho? = nulo;
+    n: inteiro = 0;
+    refeitas: inteiro = 0;
+
+    planta(v: inteiro) {
+        var fundo = 1;
+        isto.n += 1;
+        se isto.topo == nulo {
+            isto.topo = novo Galho(v);
+        } senao {
+            var g = isto.topo!;
+            var lado = v < g.v ? 0 : 1;
+            enquanto g.filhos[lado] != nulo {
+                g = g.filhos[lado]!;
+                lado = v < g.v ? 0 : 1;
+                fundo += 1;
+            }
+            g.filhos[lado] = novo Galho(v);
+            fundo += 1;
+        }
+        se fundo > isto.limite() { isto.refaz(); }
+    }
+
+    limite(): inteiro {
+        var lim = 1;
+        var x = isto.n;
+        enquanto x > 0 {
+            lim += 1;
+            x = x / 2;
+        }
+        retorna lim;
+    }
+
+    refaz() {
+        var ordem: inteiro[] = [];
+        isto.colhe(isto.topo, ordem);
+        isto.topo = isto.monta(ordem);
+        isto.refeitas += 1;
+        escreva("refeita com", ordem, "topo agora", isto.topo!.v);
+    }
+
+    colhe(g: Galho?, saida: inteiro[]) {
+        se g == nulo { retorna; }
+        isto.colhe(g!.filhos[0], saida);
+        saida.adicionar(g!.v);
+        isto.colhe(g!.filhos[1], saida);
+    }
+
+    monta(v: inteiro[]): Galho? {
+        se v.vazio() { retorna nulo; }
+        var m = v.tamanho() / 2;
+        var g = novo Galho(v[m]);
+        g.filhos[0] = isto.monta(v.pegar(m));
+        g.filhos[1] = isto.monta(v.pular(m + 1));
+        retorna g;
+    }
+}
+
+var b = novo Bosque();
+para cada v em [2, 4, 6, 8, 10, 12, 14, 3] { b.planta(v); }
+escreva("elementos", b.n, "refeita", b.refeitas, "vezes");

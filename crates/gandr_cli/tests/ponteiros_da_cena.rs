@@ -107,3 +107,23 @@ enquanto k < tamanho(w) {
     assert_eq!(apontados(codigo, 5, "k"), ["v"]);
     assert_eq!(apontados(codigo, 10, "k"), ["w"]);
 }
+
+/// `maior` guarda o quanto, e não onde: `fim - maior + 1` faz a conta de uma
+/// posição a partir dele.
+#[test]
+fn o_maior_valor_de_uma_tabela_nao_aponta_para_ela() {
+    let codigo = "var lado = [[1, 0, 1], [1, 1, 2], [0, 1, 2]];
+var maior = 0;
+var fim = 0;
+para l em 0..3 {
+    para c em 0..3 {
+        se lado[l][c] > maior { maior = lado[l][c]; fim = l; }
+    }
+}
+para l em fim - maior + 1..=fim {
+    escreva(lado[l]);
+}
+";
+    assert_eq!(apontados(codigo, 6, "maior"), Vec::<String>::new());
+    assert_eq!(apontados(codigo, 6, "c"), ["lado"]);
+}

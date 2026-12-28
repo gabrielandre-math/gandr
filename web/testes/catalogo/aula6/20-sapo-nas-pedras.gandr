@@ -1,0 +1,31 @@
+// Memoria num dicionario e o caminho refeito pelas escolhas anotadas
+var h = [10, 30, 40, 20, 50, 45, 15];
+var memo: dicionario<inteiro, inteiro> = {0: 0};
+var pulouDe: dicionario<inteiro, inteiro> = {:};
+
+funcao custo(p: inteiro): inteiro {
+    se memo.contem(p) { retorna memo[p]; }
+    var menor_ = inteiro.maximo;
+    para salto de 1 ate 3 {
+        var antes = p - salto;
+        se antes < 0 { sustar; }
+        var c = custo(antes) + absoluto(h[p] - h[antes]);
+        se c < menor_ {
+            menor_ = c;
+            pulouDe[p] = antes;
+        }
+    }
+    memo[p] = menor_;
+    retorna menor_;
+}
+
+var fim_ = h.tamanho() - 1;
+escreva("cansaco minimo:", custo(fim_));
+var pedra = fim_;
+var caminho = texto(pedra);
+enquanto pedra > 0 {
+    pedra = pulouDe[pedra];
+    caminho = texto(pedra) + " > " + caminho;
+}
+escreva("pedras:", caminho);
+escreva("anotado:", memo);

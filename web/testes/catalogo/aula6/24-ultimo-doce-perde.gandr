@@ -1,0 +1,35 @@
+// Potes de doces: na vez, tira 1, 3 ou 4. Quem tira o ultimo PERDE.
+// ganha[k] diz se quem joga com k doces consegue vencer.
+const TIRADAS = [1, 3, 4];
+const POTE = 12;
+var ganha = [verdadeiro];
+var jogada = [0];
+
+para k de 1 ate POTE {
+    var boa = 0;
+    para cada t em TIRADAS {
+        se t <= k e nao ganha[k - t] {
+            boa = t;
+            sustar;
+        }
+    }
+    ganha.adicionar(boa > 0);
+    jogada.adicionar(boa);
+}
+
+para k de 0 ate POTE {
+    escreva(k, ganha[k] ? "ganha" : "perde", jogada[k] > 0 ? "tirando " + texto(jogada[k]) : "");
+}
+
+// partida entre quem sabe a tabela e quem tira sempre 1
+var jogadores = ["Tabela", "Sempre1"];
+var resto = POTE;
+var vez = 0;
+faca {
+    var tira = 1;
+    se vez == 0 e jogada[resto] > 0 { tira = jogada[resto]; }
+    resto -= tira;
+    escreva(jogadores[vez], "tira", tira, "e deixa", resto);
+    vez = 1 - vez;
+} enquanto resto > 0;
+escreva("venceu", jogadores[vez]);

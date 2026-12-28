@@ -1,11 +1,11 @@
 // Como a cena chama um valor quando só cabe uma palavra ou duas. O mesmo
 // objeto tem o mesmo nome numa casa, numa ficha, num cartão e numa frase.
 import { ehRef, variaveisDe, type Passo, type Valor } from './rastro';
-import { parCurto } from '../paineis/usosDaGrade';
+import { parCurto, resumo } from '../paineis/usosDaGrade';
 
 /** `Forma.Circulo` vira `Circulo`. */
 export const semDono = (classe = 'objeto') => classe.split('.').pop() || classe;
-type Olhar = Pick<Passo, 'montao'> & Partial<Pick<Passo, 'desenhos' | 'semNome' | 'comClasse' | 'comDois'>>;
+type Olhar = Pick<Passo, 'montao'> & Partial<Pick<Passo, 'desenhos' | 'semNome' | 'comClasse' | 'comDois' | 'ninguem'>>;
 
 /** Uma opção de enumeração sem dados é um valor, e não um objeto. */
 export const ehOpcao = (p: Olhar, id: number) => {
@@ -104,6 +104,7 @@ const CURTO = 16;
 export function nomeDeObjeto(p: Olhar, id: number): string {
   const o = p.montao[String(id)];
   if (!o?.campos) return '';
+  if (p.ninguem?.[id]) return p.ninguem[id];
   const classe = semDono(o.classe);
   // a função que produz e está parada: ela é a chamada, e não o que guarda
   if (/\(\)$/.test(classe)) return classe;
@@ -119,6 +120,9 @@ function nomeSemClasse(p: Olhar, id: number, o: Passo['montao'][string], classe:
   const serve = (c: Passo['montao'][string]) => Object.entries(c.campos!).flatMap(([n, v]) => (p.semNome?.has(`${c.classe}.${n}`) ? [] : [v]));
   const campos = serve(o);
   const textoDe = (cs: Valor[]) => cs.find((v) => v.tipo === 'texto' && v.texto !== '""')?.texto;
+  // `Gripado(2)`: o caso da enumeração vem antes dos dados, que sozinhos não dizem nada
+  const dados = o.classe?.includes('.') ? campos.map((v) => (ehRef(v) ? '' : numeroCurto(v.texto ?? '').replace(/^["`](.*)["`]$/u, '$1'))) : [];
+  if (dados.length && dados.every(Boolean) && `${classe} ${dados.join(', ')}`.length <= CURTO) return `${classe} ${dados.join(', ')}`;
   const seu = textoDe(campos);
   if (seu && p.comDois?.has(o.classe ?? '')) return osDois(campos) ?? seu;
   if (seu) return seu;
@@ -210,23 +214,6 @@ export function anotarNomes(passos: Passo[]) {
       const classes = new Set(os.map((id) => p.montao[String(id)].classe ?? ''));
       if (classes.size > 1 && os.some((id) => nomeDeObjeto(p, id) === semDono(p.montao[String(id)].classe)) && os.some((id) => /^["`]/.test(nomeDeObjeto(p, id)))) for (const c of classes) comClasse.add(c);
     }
-  // uma tabela de opções, em que uma delas leva um número (`Gripado(dias)`): a casa diz a opção e o número, e isso é tudo o que há para dizer
-  const naCasa = new Set<string>();
-  const linhas = new Set<unknown>();
-  for (const p of passos)
-    for (const d of p.desenhos)
-      for (const l of d.forma === 'matriz' ? (d.grade ?? []) : []) {
-        const o = p.montao[String(l)];
-        if (!o?.itens || linhas.has(o)) continue;
-        linhas.add(o);
-        for (const v of o.itens) {
-          const x = ehRef(v) ? p.montao[String(v.ref)] : undefined;
-          const campos = Object.values(x?.campos ?? {});
-          if (x?.classe?.includes('.') && campos.length === 1 && !ehRef(campos[0])) naCasa.add(x.classe);
-        }
-      }
-  for (const c of naCasa) comClasse.add(c);
-  if (naCasa.size) for (const p of passos) p.naCasa = naCasa;
   if (comClasse.size) for (const p of passos) p.comClasse = comClasse;
 }
 
@@ -270,3 +257,6 @@ export function emCasa(v: Valor, p: Olhar): string {
   const pontas = ehRef(v) && o?.campos ? asPontas(p, v.ref) : null;
   return pontas && t.length > COMPRIDOS ? t.replace(/[^\s:]{7,}/gu, (x) => `${x.slice(0, 4)}.`) : t;
 }
+
+/** A chave de um dicionário: a que é um objeto se escreve como nas casas, com o que a distingue das outras. */
+export const naChave = (v: Valor, p: Olhar): string => (ehRef(v) && p.montao[String(v.ref)]?.campos ? emCasa(v, p) : resumo(v, p.montao));

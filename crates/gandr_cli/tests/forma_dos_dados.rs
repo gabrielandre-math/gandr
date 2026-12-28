@@ -491,3 +491,141 @@ escreva(notas);
 ";
     assert!(que_tem(conta, "topo").is_none());
 }
+
+/// O nó que quer dizer "ninguém" (`x != isto.fim`) fica fora da árvore. Numa
+/// lista circular, a cabeça também se compara, mas é dela que se sai.
+#[test]
+fn no_no_lugar_do_nulo_nao_e_um_no_da_arvore() {
+    let ds = no_fim(
+        r#"classe Pasta {
+    rotulo: texto;
+    menores: Pasta?;
+    maiores: Pasta?;
+    acima: Pasta?;
+    construtor(rotulo: texto) { isto.rotulo = rotulo; }
+}
+classe Armario {
+    fim: Pasta;
+    topo: Pasta;
+    construtor() {
+        isto.fim = novo Pasta("");
+        isto.topo = isto.fim;
+    }
+    guarda(rotulo: texto) {
+        var nova = novo Pasta(rotulo);
+        nova.menores = isto.fim;
+        nova.maiores = isto.fim;
+        var dona = isto.fim;
+        var x = isto.topo;
+        enquanto x != isto.fim {
+            dona = x;
+            se rotulo < x.rotulo { x = x.menores!; } senao { x = x.maiores!; }
+        }
+        nova.acima = dona;
+        se dona == isto.fim { isto.topo = nova; }
+        senao se rotulo < dona.rotulo { dona.menores = nova; }
+        senao { dona.maiores = nova; }
+    }
+    mostra(x: Pasta) {
+        se x == isto.fim { retorna; }
+        isto.mostra(x.menores!);
+        escreva(x.rotulo);
+        isto.mostra(x.maiores!);
+    }
+}
+var a = novo Armario();
+para cada r em ["luz", "agua", "renda", "gas", "taxa"] { a.guarda(r); }
+a.mostra(a.topo);
+"#,
+    );
+    let (ligas, escritos) = resumo(&com_forma(&ds, "árvore"));
+    assert_eq!(ligas, 4, "{escritos:?}");
+    assert!(!escritos.iter().any(|t| t == "\"\""), "{escritos:?}");
+    let ds = no_fim(
+        r#"classe No {
+    v: inteiro;
+    prox: No?;
+    construtor(v: inteiro) { isto.v = v; }
+}
+var guarda = novo No(0);
+guarda.prox = guarda;
+funcao poe(v: inteiro) {
+    var n = novo No(v);
+    n.prox = guarda.prox;
+    guarda.prox = n;
+}
+poe(3); poe(7); poe(9);
+var x = guarda.prox!;
+enquanto x != guarda { escreva(x.v); x = x.prox!; }
+"#,
+    );
+    let (_, escritos) = resumo(&com_forma(&ds, "lista"));
+    assert!(tem(&escritos, &["0", "3", "7", "9"]), "{escritos:?}");
+}
+
+#[test]
+fn a_cabeca_da_lista_pode_morar_num_dicionario() {
+    let ds = no_fim(
+        r#"var nome = vetor(7, "");
+var seg = vetor(7, -1);
+var inicio: dicionario<texto, inteiro> = {"cozinha": -1, "salao": -1};
+var usados = 0;
+
+funcao pede(onde: texto, prato: texto) {
+    var k = usados;
+    usados += 1;
+    nome[k] = prato;
+    seg[k] = inicio[onde];
+    inicio[onde] = k;
+}
+
+funcao serve(onde: texto): texto {
+    var k = inicio[onde];
+    se k == -1 { retorna "ninguem"; }
+    inicio[onde] = seg[k];
+    seg[k] = -1;
+    retorna nome[k];
+}
+
+pede("cozinha", "sopa");
+pede("salao", "suco");
+pede("cozinha", "arroz");
+pede("cozinha", "peixe");
+pede("salao", "cafe");
+escreva(serve("cozinha"));
+escreva(serve("salao"));
+escreva(serve("salao"));
+escreva(serve("salao"));
+var k = inicio["cozinha"];
+enquanto k != -1 { escreva("falta", nome[k]); k = seg[k]; }
+"#,
+    );
+    let (_, escritos) = resumo(&com_forma(&ds, "lista"));
+    assert!(tem(&escritos, &["cozinha", "sopa"]), "{escritos:?}");
+}
+
+/// Sem variável para cada um, o nome da lista é o da casa em que o dono mora.
+#[test]
+fn cada_lista_de_um_vetor_de_donos_tem_nome() {
+    let ds = no_fim(
+        r#"classe Senha { n: inteiro; prox: Senha? = nulo; construtor(n: inteiro) { isto.n = n; } }
+classe Guiche {
+    primeira: Senha? = nulo;
+    chama(n: inteiro) {
+        var s = novo Senha(n);
+        s.prox = isto.primeira;
+        isto.primeira = s;
+    }
+}
+var guiches = [novo Guiche(), novo Guiche()];
+guiches[0].chama(5);
+guiches[1].chama(6);
+guiches[0].chama(7);
+var s = guiches[0].primeira;
+enquanto s != nulo { escreva(s!.n); s = s!.prox; }
+"#,
+    );
+    let listas: Vec<_> = ds.iter().filter(|d| texto(d, "forma") == "lista").collect();
+    let ns: Vec<_> = listas.iter().flat_map(|d| nomes(d)).collect();
+    assert_eq!(ns, ["guiches[0]", "guiches[1]"]);
+}

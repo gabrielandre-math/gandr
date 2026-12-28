@@ -1,0 +1,31 @@
+// Combina nomes com * e ? usando dois indices e um ponto de retorno
+funcao combina(molde: texto, nome: texto): logico {
+    var m = 0;
+    var k = 0;
+    var estrela = -1;    // onde estava o ultimo *
+    var marca = 0;       // ate onde esse * ja comeu
+    enquanto k < nome.tamanho() {
+        se m < molde.tamanho() e molde[m] == `*` {
+            estrela = m;
+            marca = k;
+            m += 1;
+        } senao se m < molde.tamanho() e (molde[m] == `?` ou molde[m] == nome[k]) {
+            m += 1;
+            k += 1;
+        } senao se estrela >= 0 {
+            marca += 1;
+            m = estrela + 1;
+            k = marca;
+        } senao {
+            retorna falso;
+        }
+    }
+    enquanto m < molde.tamanho() e molde[m] == `*` { m += 1; }
+    retorna m == molde.tamanho();
+}
+
+var arquivos = ["foto1.png", "foto12.png", "lista.txt", "fim.png", "notas.txt"];
+para cada molde em ["*.png", "foto?.png", "*t*a*.txt", "f*o*"] {
+    var ok = arquivos.filtrar((a) => combina(molde, a));
+    escreva(molde.preencherDireita(10), ok);
+}

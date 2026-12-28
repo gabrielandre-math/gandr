@@ -52,6 +52,7 @@ impl<'a> Ctx<'a> {
     pub(super) fn novo(r: &'a Retrato) -> Ctx<'a> {
         Ctx {
             montao: mapa_montao(r),
+            ninguem: r.classes.indicios.ninguem_no_retrato(r),
             idades: &r.idades,
             formas: r.visualizar.iter().map(|(n, f)| (&**n, &**f)).collect(),
             classes: &r.classes,
@@ -172,6 +173,8 @@ impl<'a> Ctx<'a> {
 
 pub(super) struct Ctx<'a> {
     pub(super) montao: HashMap<u64, &'a Caixa>,
+    /// O nó que o programa usa no lugar do nulo (`x != NADA`).
+    pub(super) ninguem: HashMap<u64, String>,
     /// Em que ordem os objetos foram criados, por identificador.
     pub(super) idades: &'a [(u64, u64)],
     pub(super) formas: HashMap<&'a str, &'a Visualizar>,

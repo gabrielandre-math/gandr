@@ -1,0 +1,58 @@
+// Maior descida numa montanha: so anda para casa mais baixa.
+classe Montanha {
+    privado alt: inteiro[][];
+    privado guardado: inteiro[][];
+    privado const DIR = [(0, 1), (1, 0), (0, -1), (-1, 0)];
+
+    construtor(alt: inteiro[][]) {
+        isto.alt = alt;
+        isto.guardado = [[0 para cada x em linha] para cada linha em alt];
+    }
+
+    privado dentro(l: inteiro, c: inteiro): logico {
+        retorna 0 <= l < isto.alt.tamanho() e 0 <= c < isto.alt[0].tamanho();
+    }
+
+    descida(l: inteiro, c: inteiro): inteiro {
+        se isto.guardado[l][c] > 0 { retorna isto.guardado[l][c]; }
+        var longa = 1;
+        para cada (dl, dc) em isto.DIR {
+            var nl, nc = l + dl, c + dc;
+            se isto.dentro(nl, nc) e isto.alt[nl][nc] < isto.alt[l][c] {
+                longa = maximo(longa, 1 + isto.descida(nl, nc));
+            }
+        }
+        isto.guardado[l][c] = longa;
+        retorna longa;
+    }
+
+    melhorPartida(): (inteiro, inteiro) {
+        var onde = (0, 0);
+        para l em 0..isto.alt.tamanho() {
+            para c em 0..isto.alt[l].tamanho() {
+                se isto.descida(l, c) > isto.descida(onde.0, onde.1) { onde = (l, c); }
+            }
+        }
+        retorna onde;
+    }
+
+    trilha(l: inteiro, c: inteiro): inteiro[] {
+        para cada (dl, dc) em isto.DIR {
+            se isto.dentro(l + dl, c + dc) e isto.alt[l + dl][c + dc] < isto.alt[l][c] e
+                isto.descida(l + dl, c + dc) == isto.descida(l, c) - 1 {
+                    retorna [isto.alt[l][c]].concatenar(isto.trilha(l + dl, c + dc));
+                }
+        }
+        retorna [isto.alt[l][c]];
+    }
+}
+
+var serra = novo Montanha([
+    [9, 8, 3, 2],
+    [6, 7, 4, 1],
+    [5, 6, 5, 8],
+    [4, 3, 2, 9]
+]);
+var (l, c) = serra.melhorPartida();
+escreva("comecar em", l, c, "da", serra.descida(l, c), "casas");
+escreva(serra.trilha(l, c));

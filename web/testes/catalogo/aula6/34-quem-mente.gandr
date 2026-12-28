@@ -1,0 +1,44 @@
+// Conjuntos disjuntos com paridade: "X diz que Y mente" separa os dois;
+// "X diz que Y fala a verdade" deixa os dois do mesmo lado.
+var gente = ["ali", "bia", "cid", "dea", "edu"];
+var chefe = [i para cada i em 0..gente.tamanho()];
+var oposto = vetor(gente.tamanho(), 0);    // 1 = lado contrario ao do chefe
+
+funcao acha(i: inteiro): (inteiro, inteiro) {
+    se chefe[i] == i { retorna (i, 0); }
+    var (c, par) = acha(chefe[i]);
+    oposto[i] = (oposto[i] + par) % 2;
+    chefe[i] = c;
+    retorna (c, oposto[i]);
+}
+
+funcao declara(quem: texto, mente: logico, sobre: texto): logico {
+    var a = gente.indice(quem)!;
+    var b = gente.indice(sobre)!;
+    var (ca, pa) = acha(a);
+    var (cb, pb) = acha(b);
+    var dif = mente ? 1 : 0;
+    se ca == cb { retorna (pa + pb) % 2 == dif; }
+    chefe[cb] = ca;
+    oposto[cb] = (pa + pb + dif) % 2;
+    retorna verdadeiro;
+}
+
+var falas = [
+    ("ali", verdadeiro, "bia"),
+    ("cid", falso, "dea"),
+    ("bia", verdadeiro, "cid"),
+    ("ali", falso, "dea"),
+    ("edu", verdadeiro, "ali"),
+    ("edu", verdadeiro, "cid"),
+    ("bia", verdadeiro, "edu")
+];
+para cada (q, m, s) em falas {
+    var verbo = m ? "mente" : "fala a verdade";
+    se declara(q, m, s) {
+        escreva("${q} diz que ${s} ${verbo}: combina");
+    } senao {
+        escreva("${q} diz que ${s} ${verbo}: contradiz o que ja foi dito");
+    }
+}
+escreva("chefe", chefe, "oposto", oposto);

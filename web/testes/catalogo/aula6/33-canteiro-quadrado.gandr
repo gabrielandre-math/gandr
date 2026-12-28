@@ -1,0 +1,45 @@
+// Maior quadrado sem pedra num terreno. lado[l][c] = maior quadrado que
+// termina naquela casa. Pedra vale 0.
+var terreno = [
+    "..#...",
+    "......",
+    "#.....",
+    "......",
+    "..#..."
+];
+var alt = terreno.tamanho();
+var larg = terreno[0].tamanho();
+var lado: inteiro[][] = [];
+var maiorLado = 0;
+var fimL = 0;
+var fimC = 0;
+
+para (var l = 0; l < alt; l++) {
+    lado.adicionar(vetor(larg, 0));
+    para (var c = 0; c < larg; c++) {
+        se terreno[l][c] == `#` { continua; }
+        se l == 0 ou c == 0 {
+            lado[l][c] = 1;
+        } senao {
+            lado[l][c] = 1 + minimo(lado[l - 1][c], lado[l][c - 1], lado[l - 1][c - 1]);
+        }
+        se lado[l][c] > maiorLado {
+            maiorLado = lado[l][c];
+            fimL = l;
+            fimC = c;
+        }
+    }
+}
+
+para cada fila em lado { escreva(fila); }
+var iniL = fimL - maiorLado + 1;
+var iniC = fimC - maiorLado + 1;
+escreva("canteiro de lado", maiorLado, "a partir de", iniL, iniC);
+para l em 0..alt {
+    var s = "";
+    para c em 0..larg {
+        var dentro = iniL <= l <= fimL e iniC <= c <= fimC;
+        s += dentro ? "o" : texto(terreno[l][c]);
+    }
+    escreva(s);
+}
