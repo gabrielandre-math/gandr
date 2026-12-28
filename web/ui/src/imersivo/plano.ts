@@ -118,6 +118,45 @@ function paresDaConta(passos: Passo[], todas: string[], vetores: Map<string, Des
   return r;
 }
 
+/** Os objetos da classe que o vetor `id` guarda, quando ele não guarda mais nada. */
+const osDaClasse = (id: number, classe: string, p: Passo): number[] | null => {
+  const o = p.montao[String(id)];
+  return o?.tipo === 'vetor' && o.itens!.length > 1 && o.itens!.length <= MUITOS && o.itens!.every((v) => ehRef(v) && p.montao[String(v.ref)]?.classe === classe) ? o.itens!.map((v) => v.ref!) : null;
+};
+const todasDe = (p: Passo) => [...p.globais, ...p.quadros.flatMap((q) => q.variaveis)];
+/**
+ * Os nomes dos vetores que são uma rota: uma função recebe o primeiro ponto com
+ * o segundo, o segundo com o terceiro, e assim até o último.
+ */
+function nomesDasRotas(passos: Passo[], classe: string): Set<string> {
+  const nomes = new Set<string>();
+  const seguidos = new Map<number, number>();
+  let antes = '';
+  for (const p of passos) {
+    const [a, b, mais] = (p.quadros[p.quadros.length - 1]?.variaveis ?? []).flatMap((v) => (ehRef(v.valor) && p.montao[String(v.valor.ref)]?.classe === classe ? [v.valor.ref] : []));
+    if (a === undefined || b === undefined || mais !== undefined) { antes = ''; continue; }
+    const par = `${p.quadros.length}/${a}/${b}`;
+    if (par === antes) continue;
+    antes = par;
+    const vistos = new Set<number>();
+    for (const v of todasDe(p)) {
+      const ids = ehRef(v.valor) && !vistos.has(v.valor.ref) ? osDaClasse(v.valor.ref, classe, p) : null;
+      if (!ids || ids.length < POUCOS + 1 || nomes.has(v.nome)) continue;
+      vistos.add(v.valor.ref!);
+      const vai = (k: number) => (ids[k] === a && ids[k + 1] === b) || (ids[k] === b && ids[k + 1] === a);
+      const n = seguidos.get(v.valor.ref!) ?? 0;
+      const k = vai(n) ? n + 1 : vai(0) ? 1 : 0;
+      seguidos.set(v.valor.ref!, k);
+      if (k === ids.length - 1) for (const x of todasDe(p)) if (x.valor.ref === v.valor.ref) nomes.add(x.nome);
+    }
+  }
+  return nomes;
+}
+const rotaDe = (p: Passo, classe: string, nomes: Set<string>): number[][] => {
+  const ids = todasDe(p).reverse().flatMap((v) => (nomes.has(v.nome) && ehRef(v.valor) ? [osDaClasse(v.valor.ref, classe, p)] : [])).find((x) => x);
+  return ids ? [ids] : [];
+};
+
 /** Os planos do trecho. Com uma tabela na tela, linha e coluna já têm onde aparecer. `juntos`: os vetores lidos com o mesmo índice. */
 export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new Map()): Plano[] {
   const candidatos: Candidato[] = [];
@@ -179,6 +218,7 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
     });
     const comAlvo = alvo ? contasDe(passos).flatMap(([i, ts]) => (ts.some((t) => alvo.some((n) => t.endsWith(`- ${n}`) || t.includes(`- ${n})`))) ? [i] : [])) : [];
     const quadro = lados[0] && lados[1] && lados[0][2] === lados[1][2] ? { canto: lados[0][2], w: lados[0][4], h: lados[1][4] } : null;
+    const rotas = nomesDasRotas(passos, classe);
     candidatos.push({
       id: -10 - candidatos.length, titulo: `${classe} no plano`, paraBaixo: deLinha,
       // a distância entre dois pontos já é uma figura
@@ -208,7 +248,9 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
             const [x, y] = [noCampo(c, cx, p), noCampo(c, cy, p)];
             return [{ k: `quadro${id}`, pontos: [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]] as [number, number][], apagado: 0.1 }];
           })
-        : undefined,
+        : rotas.size
+          ? (p) => rotaDe(p, classe, rotas).map((ids) => ({ k: 'rota', apagado: 0.35, pontos: ids.map((id): [number, number] => { const o = p.montao[String(id)]; const [a, b] = [noCampo(o, cx, p), noCampo(o, cy, p)]; return deLinha ? [b, a] : [a, b]; }) }))
+          : undefined,
     });
   }
 

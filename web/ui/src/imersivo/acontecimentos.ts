@@ -964,9 +964,9 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   let novaVolta = false;
   // o nó de uma lista de classes diferentes escreve também os números dele; na frase, basta o nome
   const comNumeros = new Map(ps.flatMap((p) => p.desenhos.flatMap((d) => (/^lista/.test(d.forma) ? (d.cena?.pecas ?? []) : []).flatMap((q) => (/^o\d+$/.test(q.chave ?? '') && /^"[^"]*" [\p{L}_]+ -?\d/u.test(q.texto ?? '') ? [[q.texto!, q.texto!.replace(/^("[^"]*").*$/u, '$1')] as const] : [])))));
-  const soONome = (t: string) => { if (t.includes('" ')) for (const [cheio, nome] of comNumeros) t = t.replaceAll(cheio, nome); return t; };
+  const semNumeros = (t: string) => { if (t.includes('" ')) for (const [cheio, nome] of comNumeros) t = t.replaceAll(cheio, nome); return t; };
   const por = (k: number, tipo: Tipo, para: Estado, base: number, frase: [string, string], extra: Partial<Acontecimento> = {}) => {
-    frase = [limpar(soONome(frase[0])), limpar(soONome(frase[1]))];
+    frase = [limpar(semNumeros(frase[0])), limpar(semNumeros(frase[1]))];
     const p = ps[k];
     const trecho = pedaco(de(p.arquivo)[p.linha - 1] || '', p.coluna);
     // a primeira vez é devagar; o que se repete igual anda mais depressa
