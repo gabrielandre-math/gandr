@@ -138,6 +138,16 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       for (const d of p.desenhos) {
         if (d.forma === 'vetor' && d.rede && d.apontados?.some((a) => /^[^[]+\[/.test(a.nome))) porPosicao.add(d.id);
       }
+    // a lista de ligações que o programa ordena, ou de que tira uma do meio: o grafo não diz em que ordem elas estão
+    const ordens = new Map<number, (string | number)[]>();
+    for (const p of passos)
+      for (const d of p.desenhos) {
+        if (d.forma !== 'vetor' || d.id >= 1e9 || d.rede?.porque !== 'cada casa é uma ligação' || porPosicao.has(d.id)) continue;
+        const agora = (p.montao[String(d.id)]?.itens ?? []).map((v) => v.ref ?? v.texto ?? '');
+        const antes = ordens.get(d.id);
+        if (antes && !antes.every((v, k) => k >= agora.length || v === agora[k])) porPosicao.add(d.id);
+        ordens.set(d.id, agora);
+      }
     for (const p of passos) {
       const ids = new Set(p.desenhos.map((d) => d.id));
       for (const d of p.desenhos) {
@@ -1032,6 +1042,29 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         return r;
       });
       enquadrar(passos.slice(x.de, x.ate).map((p) => planosDe.get(p)!), deles, Math.max(20, Math.round(N * 0.1)), folgas, vista).forEach((q, i) => q && quadros.set(passos[x.de + i], q));
+    }
+  }
+
+  // a última cena é o resultado: o que ficou nela com lugar para ser desenhado não vira uma linha de texto
+  {
+    const plano = planosDe.get(ultimo);
+    const daTabela = new Set([...repetem].map(papelDe));
+    const recolhidas = plano ? aVista(ultimo).map((d) => papelDe(d.id)).filter((x) => plano.fora.has(x) && !daTabela.has(x)) : [];
+    // todas ou, se a letra ficar miúda, as que perdem mais como texto
+    const perdem = recolhidas.filter((x) => comForma.has(x));
+    for (const voltam of plano && recolhidas.length ? [recolhidas, perdem, ...perdem.map((x) => [x])] : []) {
+      if (!voltam.length) continue;
+      const fora = new Set([...plano!.fora].filter((x) => !voltam.includes(x)));
+      const vs: Vagas = new Map();
+      juntar(vs, pecasDe({ passo: ultimo, pecas: {} }, fora, true).ms);
+      const pesos = new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? 1 : (PESOS[papel.replace(/[:+].*$/, '')] ?? 0.6)]));
+      const formas = new Map([...plano!.lugares].flatMap(([papel, l]) => (vs.has(papel) ? [[papel, l.id] as const] : [])));
+      const [mesmas, livre] = [formas, undefined].map((f) => planejar(vs, pesos, vista, folgas, true, lugarDoPapel, f && { formas: f, ordem: 'melhor', antes: plano! }));
+      const inteiro = { ...(mesmas.planta.menor >= livre.planta.menor * 0.85 ? mesmas : livre), fora };
+      if (inteiro.planta.menor < (estreita ? 0.26 : 0.3)) continue;
+      planosDe.set(ultimo, inteiro);
+      quadros.delete(ultimo);
+      break;
     }
   }
 

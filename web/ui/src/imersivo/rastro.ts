@@ -176,6 +176,8 @@ export interface Desenho {
   forma: string;
   nomes: string[];
   titulo?: string;
+  /** Em que o núcleo se baseou para escolher a forma. */
+  porque?: string;
   /** O item em que está o `para cada` que percorre o dicionário ou o conjunto. */
   daVez?: number;
   /** O mesmo num vetor, que já marca as casas lidas: diz só que parte dele fica à vista. */
