@@ -140,9 +140,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       }
     // a lista de ligações que o programa ordena, ou de que tira uma do meio: o grafo não diz em que ordem elas estão
     const ordens = new Map<number, (string | number)[]>();
+    // com um índice que anda nela: a que uma função pronta ordena, e o laço só percorre, já se vê no grafo
+    const comIndice = new Set(passos.flatMap((p) => p.desenhos.flatMap((d) => (d.apontados?.some((a) => !a.item) ? [d.id] : []))));
     for (const p of passos)
       for (const d of p.desenhos) {
-        if (d.forma !== 'vetor' || d.id >= 1e9 || d.rede?.porque !== 'cada casa é uma ligação' || porPosicao.has(d.id)) continue;
+        if (d.forma !== 'vetor' || !comIndice.has(d.id) || d.id >= 1e9 || d.rede?.porque !== 'cada casa é uma ligação' || porPosicao.has(d.id)) continue;
         const agora = (p.montao[String(d.id)]?.itens ?? []).map((v) => v.ref ?? v.texto ?? '');
         const antes = ordens.get(d.id);
         if (antes && !antes.every((v, k) => k >= agora.length || v === agora[k])) porPosicao.add(d.id);
@@ -438,6 +440,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   });
 
   const planos = acharPlanos(passos, new Map(andamJuntos.flatMap((g) => g.map((id) => [id, g] as const))));
+  /** Com as notas embaixo dos nós a árvore fica mais alta: só quando ela é o assunto, com pouca coisa em volta. */
+  const descemNotas = !planos.length && passos.every((p) => aVista(p).length <= 3);
   const retas = acharRetas(passos);
 
   // ----- as peças de um passo -----
@@ -514,7 +518,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const peso = Math.max(...juntos.map((x) => pesoDe(x.id)));
       let formas: Bloco[];
       if (fichas.has(d.id)) formas = blocosDeFicha(d, e, fichas.get(d.id)!, t, estreita, nosGuardados(guardados, p));
-      else if (d.cena) formas = blocosDaCena(d, p, t, estreita, g?.get(d.id));
+      else if (d.cena) formas = blocosDaCena(d, p, t, estreita, g?.get(d.id)).filter((b) => descemNotas || b.id !== 'notas');
       else if (d.forma === 'matriz' || (t.tabela.has(d.id) && !p.montao[String(d.id)]?.itens?.length)) {
         const lados = ladosDe(d, p, t, letras.filter((x) => !comTabela.has(x.nome)));
         for (const x of lados) if (x) comTabela.add(x.nome);
@@ -1059,9 +1063,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       juntar(vs, pecasDe({ passo: ultimo, pecas: {} }, fora, true).ms);
       const pesos = new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? 1 : (PESOS[papel.replace(/[:+].*$/, '')] ?? 0.6)]));
       const formas = new Map([...plano!.lugares].flatMap(([papel, l]) => (vs.has(papel) ? [[papel, l.id] as const] : [])));
-      const [mesmas, livre] = [formas, undefined].map((f) => planejar(vs, pesos, vista, folgas, true, lugarDoPapel, f && { formas: f, ordem: 'melhor', antes: plano! }));
-      const inteiro = { ...(mesmas.planta.menor >= livre.planta.menor * 0.85 ? mesmas : livre), fora };
-      if (inteiro.planta.menor < Math.max(estreita ? 0.26 : 0.3, plano!.planta.menor * 0.8)) continue;
+      const inteiro = { ...planejar(vs, pesos, vista, folgas, true, lugarDoPapel, { formas, ordem: 'melhor', antes: plano! }), fora };
+      // as que já estavam ficam como estavam: a cena do fim não pode parecer outra
+      if ([...formas].some(([papel, id]) => /^[vmd]:/.test(papel) && inteiro.lugares.get(papel)?.id !== id)) continue;
+      if (inteiro.planta.menor < Math.max(estreita ? 0.26 : 0.44, plano!.planta.menor * 0.8)) continue;
+      if (quantasMexem(plano!, inteiro) > 1) continue;
       planosDe.set(ultimo, inteiro);
       quadros.delete(ultimo);
       break;

@@ -348,7 +348,7 @@ export function blocosDaCena(desenho: Desenho, p: Passo, t: Tamanhos, estreita: 
   // vazio, o heap não tem árvore, mas guarda o mesmo lugar
   if (lugarSo) formas.push({ ...blocoDaCena(d, so ?? d.cena!, lugarSo, t, p, g, daChamada.get(p), apagadas), id: 'so', perde: 0.12 });
   const lugarDasNotas = c.comNotas.get(d.id);
-  if (lugarDasNotas) formas.push({ ...blocoDaCena(d, notasEmbaixo(d) ?? inteira, lugarDasNotas, t, p, g, daChamada.get(p), apagadas), id: 'notas', perde: 0.02 });
+  if (lugarDasNotas) formas.push({ ...blocoDaCena(d, notasEmbaixo(d) ?? inteira, lugarDasNotas, t, p, g, daChamada.get(p), apagadas), id: 'notas', perde: 0.14 });
   // andares demais: eles se aproximam, para os nós não encolherem
   const lugarBaixo = c.achatada.get(d.id);
   if (lugarBaixo) formas.push({ ...blocoDaCena(d, achatar(inteira) ?? inteira, lugarBaixo, t, p, g, daChamada.get(p), apagadas), id: 'achatada', perde: 0.05 });
@@ -481,7 +481,7 @@ export function blocoDaCena(d: Desenho, inteira: NonNullable<Desenho['cena']>, [
           const [bx, by] = em(p.x || 0, p.y || 0);
           const base = { x: bx + bw / 2, y: by + bh / 2, w: bw, h: bh };
           if (p.tipo === 'moldura') m.set(chave, novo({ forma: 'moldura', ...base, abre: p.abertura === 'cima' ? 'cima' : p.abertura === 'lados' ? 'lados' : '', apagado: 0.2, camada: -2 }));
-          else if (p.papel === 'etiqueta') m.set(chave, novo({ forma: 'texto', x: base.x, y: base.y, texto: (p.texto || '').replace(/^`(.)`$/u, '$1'), tam: (p.texto || '').length < 2 ? 25 : (p.texto || '').length < 4 ? 22 : 20, mono: false, apagado: 0.35, camada: 1, tapa: 1 }));
+          else if (p.papel === 'etiqueta') m.set(chave, novo({ forma: 'texto', x: base.x, y: base.y, texto: (p.texto || '').replace(/^`(.)`$/u, '$1'), tam: /^(.|`.`)$/u.test(p.texto || '') ? 24 : (p.texto || '').length < 4 ? 21 : 20, mono: false, apagado: 0.35, camada: 1, tapa: 1 }));
           else if (p.papel === 'ponteiro') m.set(chave, novo({ ...base, esp: 18, texto: '•', tam: 30, apagado: 0.2, ...longe(p.chave) }));
           else {
             const livre = p.papel === 'livre';

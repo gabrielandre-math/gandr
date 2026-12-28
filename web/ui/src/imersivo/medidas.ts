@@ -592,7 +592,7 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
       emFila.set(d.id, soltos > 2 || fs.length > 2 || emFila.get(d.id) === 0 ? 0 : Math.max(emFila.get(d.id) ?? 1, fs[m]?.nos.length ?? 1));
     }
   // só quando em todos os passos dá, e a árvore fica bem mais estreita
-  for (const [id, [w]] of t.comNotas) if (semDescer.has(id) || w > (t.cena.get(id)?.[0] ?? 0) * 0.9) t.comNotas.delete(id);
+  for (const [id, [w]] of t.comNotas) if (semDescer.has(id) || w > (t.cena.get(id)?.[0] ?? 0) * 0.88) t.comNotas.delete(id);
   // o grafo que em algum passo não vira (as notas que chegam mudam a proporção dele) fica sempre deitado: ele não caberia no lugar do virado
   for (const p of passos)
     for (const desenho of p.desenhos) {
