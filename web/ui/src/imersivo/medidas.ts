@@ -581,6 +581,14 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
       const soltos = fs.reduce((n, f, i) => n + (i === m ? 0 : f.nos.length), 0);
       emFila.set(d.id, soltos > 2 || fs.length > 2 || emFila.get(d.id) === 0 ? 0 : Math.max(emFila.get(d.id) ?? 1, fs[m]?.nos.length ?? 1));
     }
+  // o grafo que em algum passo não vira (as notas que chegam mudam a proporção dele) fica sempre deitado: ele não caberia no lugar do virado
+  for (const p of passos)
+    for (const desenho of p.desenhos) {
+      if (desenho.forma !== 'grafo' || !t.virados.has(desenho.id)) continue;
+      const d = comPares(desenho, p, estreita);
+      const cheio = (d.cena?.pecas ?? []).reduce((n, q) => n + (q.tipo === 'linha' ? 1 : ehNo(q) ? 1e3 : 0), 0);
+      if (cheio >= maisCheio.get(d.id)! && !(estreita ? grafoEmPe(d) : grafoDeitado(d))) t.virados.delete(d.id);
+    }
   // enquanto as listas são só uma ou duas, elas continuam como estão
   for (const p of passos)
     for (const desenho of p.desenhos) {
