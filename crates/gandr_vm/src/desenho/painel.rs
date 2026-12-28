@@ -291,6 +291,8 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
 
 /// Nós de uma coleção que vão para o desenho; numa maior, só os que têm nome.
 const GUARDADOS: usize = 40;
+/// Objetos de uma coleção que ganham, cada um, o desenho da lista ou da árvore que guardam.
+const DONAS: usize = 6;
 
 struct Montador<'a> {
     r: &'a Retrato,
@@ -622,6 +624,52 @@ impl<'a> Montador<'a> {
         }
         self.por(id, nome, espera, grade);
         self.nos_guardados(c, espera);
+        self.donas_guardadas(c, nome, espera);
+    }
+
+    /// Os objetos de uma coleção que guardam, cada um, a sua lista ou árvore:
+    /// cada estrutura tem o nome da casa em que o dono dela mora.
+    fn donas_guardadas(&mut self, c: &'a Caixa, nome: &str, espera: bool) {
+        let casas: Vec<(String, &Visto)> = match c {
+            Caixa::Vetor(xs) if xs.len() <= DONAS => {
+                let casa = |(k, v)| (format!("{nome}[{k}]"), v);
+                xs.iter().enumerate().map(casa).collect()
+            }
+            Caixa::Dicionario(xs) if xs.len() <= DONAS => xs
+                .iter()
+                .filter_map(|(k, v)| match k {
+                    Visto::Simples { texto, .. } => Some((format!("{nome}[{texto}]"), v)),
+                    _ => None,
+                })
+                .collect(),
+            _ => return,
+        };
+        let donas: Vec<_> = casas
+            .into_iter()
+            .filter_map(|(casa, v)| match self.caixa(v) {
+                Some((id, Caixa::Objeto { classe, campos }))
+                    if self.ctx.papeis_de(id).is_none() =>
+                {
+                    let entradas = self.entradas(classe, campos);
+                    (!entradas.is_empty()).then_some((id, casa, entradas))
+                }
+                _ => None,
+            })
+            .collect();
+        for (id, casa, entradas) in donas {
+            if let Some(d) = self.donas.iter_mut().find(|d| d.id == id) {
+                if !d.nomes.contains(&casa) {
+                    d.nomes.push(casa);
+                }
+            } else if self.vistos.insert(id) {
+                self.donas.push(Dona {
+                    id,
+                    nomes: vec![casa],
+                    espera,
+                    entradas,
+                });
+            }
+        }
     }
 
     /// Os nós que só uma coleção guarda (a floresta de árvores de Huffman, a
