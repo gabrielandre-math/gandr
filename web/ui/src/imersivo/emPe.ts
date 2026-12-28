@@ -453,7 +453,7 @@ export const grafoEmPe = (d: Desenho) => grafoVirado(d, grafosEmPe, d.cena!.larg
 /** Um grafo mais alto do que largo, numa tela deitada: as colunas de vértices viram linhas, e a tela, que é larga, mostra o grafo maior. */
 export const grafoDeitado = (d: Desenho) => grafoVirado(d, grafosDeitados, d.cena!.altura > 250 && d.cena!.altura > d.cena!.largura * 0.95);
 function grafoVirado(d: Desenho, prontos: WeakMap<Cena, Cena | null>, serve: boolean): Cena | null {
-  if (d.roda) return null;
+  if (d.roda || d.emOrdem) return null;
   const c = d.cena!;
   let r = prontos.get(c);
   if (r === undefined) {
@@ -516,7 +516,7 @@ function virarGrafo(c: Cena, minimo = 2): Cena | null {
     const m = q.tipo === 'texto' ? /\.r(\d*)$/.exec(q.chave ?? '') : null;
     return m ? Number(m[1] || 0) + 1 : 0;
   }));
-  const fundo = linhas ? Math.min(26, 12 * linhas - 4) : minimo < 2 && c.pecas.some((q) => q.tipo === 'texto') ? 14 : 0;
+  const fundo = linhas ? Math.min(38, 12 * linhas - 4) : minimo < 2 && c.pecas.some((q) => q.tipo === 'texto') ? 14 : 0;
   const xs = [...nos.values()];
   const escrito = new Map<No, number>();
   for (const q of c.pecas) {
@@ -589,7 +589,9 @@ function virarGrafo(c: Cena, minimo = 2): Cena | null {
       const [x, y] = naReta([q.x! + q.largura! / 2, q.y! + q.altura! / 2], pontas);
       pecas.push({ ...q, x: x - q.largura! / 2, y: y - q.altura! / 2 });
     } else if (q.tipo === 'texto') {
-      const dono = [...nos].map(([k, n]) => [k, Math.hypot(n.x - q.x!, n.y - q.y!)] as const).sort((a, b) => a[1] - b[1])[0][0];
+      // a terceira linha de um vértice já fica mais perto do que está embaixo dele
+      const seu = (q.chave ?? '').replace(/\.r\d*$/, '');
+      const dono = nos.has(seu) ? seu : [...nos].map(([k, n]) => [k, Math.hypot(n.x - q.x!, n.y - q.y!)] as const).sort((a, b) => a[1] - b[1])[0][0];
       pecas.push({ ...q, x: novos.get(dono)!.x + q.x! - nos.get(dono)!.x, y: novos.get(dono)!.y + q.y! - nos.get(dono)!.y });
     } else return null;
   }

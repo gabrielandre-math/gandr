@@ -2,7 +2,7 @@
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
 import { anotarDevolvidas } from './tabelaDevolvida';
-import { anotarVertices, marcasDeCadaBusca, nomeNaLegenda, notasDeQuemUsa } from './anotar';
+import { anotarVertices, gradesEmOrdem, marcasDeCadaBusca, nomeNaLegenda, notasDeQuemUsa } from './anotar';
 import { comIterador, indicesNosBaldes, semNomesNosNos } from './nomes';
 import { arco, atras, noCaminho, pesoDe } from './desvio';
 import { emRodas } from './roda';
@@ -805,6 +805,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       notasDeQuemUsa(todos);
       nomeNaLegenda(todos);
       fixarGrafos(todos);
+      gradesEmOrdem(todos);
       indicesNosBaldes(todos);
       emRodas(todos);
       porCaminhos(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));

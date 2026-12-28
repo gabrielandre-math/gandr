@@ -261,6 +261,8 @@ export interface Desenho {
   enche?: boolean;
   /** Num grafo, de quem é o valor escrito embaixo de cada vértice, quando o nome é comprido demais para se repetir em todos. Vazio: agora não há nenhum. */
   embaixo?: string;
+  /** Um grafo que é uma grade, com o 0 no alto à esquerda: ele não vira. */
+  emOrdem?: boolean;
   /** A lista escrita no próprio laço, que nenhuma variável segura. */
   lista?: boolean;
 }

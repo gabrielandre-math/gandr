@@ -2,7 +2,8 @@
 // dicionário que tem os vértices como chaves (`cor["RJ"]`), o vetor de sim e
 // não com uma casa por vértice (`critico[v]`) e, num grafo de números, a medida
 // que cada um tem (`altura[i]`).
-import { ehRef, type Desenho, type Passo, type Peca, type Valor } from './rastro';
+import { beira, pesoDe, type Peso } from './desvio';
+import { ehRef, type Cena, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 
 const LINHAS = 3;
 /** Um nome destes embaixo de cada vértice encosta no do vizinho: ele vai uma vez só para a legenda. */
@@ -32,11 +33,17 @@ function colecoes(p: Passo): Map<number, string> {
   return m;
 }
 
+/** A opção de uma enumeração (`Cor.Cinza`), pelo nome dela. */
+const opcao = (p: Passo, v: Valor): string | undefined => {
+  const c = ehRef(v) ? p.montao[String(v.ref)] : undefined;
+  return c?.classe?.includes('.') && !Object.keys(c.campos ?? {}).length ? c.classe.split('.').pop() : undefined;
+};
 /** O que a coleção diz de cada vértice, pela chave da peça dele. Nada quando ela não fala dos vértices. */
-function doVertice(p: Passo, d: Desenho, id: number, nome: string, vertices: Peca[], ponteiros: Set<string>): { tipo: 'sim' | 'medida'; de: Map<string, string>; cheio: boolean } | null {
+function doVertice(p: Passo, d: Desenho, id: number, nome: string, vertices: Peca[], ponteiros: Set<string>): { tipo: 'sim' | 'medida' | 'opção'; de: Map<string, string>; cheio: boolean } | null {
   const c = p.montao[String(id)];
   if (c?.entradas?.length) {
     const porTexto = new Map(vertices.map((q) => [q.texto!, q.chave!]));
+    if (c.entradas.every(([k, v]) => porTexto.has(limpo(k)) && opcao(p, v))) return { tipo: 'opção', de: new Map(c.entradas.map(([k, v]) => [porTexto.get(limpo(k))!, opcao(p, v)!])), cheio: false };
     const de = new Map<string, string>();
     let sins = 0;
     for (const [k, v] of c.entradas) {
@@ -51,7 +58,10 @@ function doVertice(p: Passo, d: Desenho, id: number, nome: string, vertices: Pec
   }
   const xs = c?.itens;
   if (!xs || xs.length !== vertices.length || xs.length < 3 || !d.pintura?.chaves.length) return null;
-  if (!p.usos?.[nome]?.some((x) => ponteiros.has(x))) return null;
+  // `marcas[bot.casa]`: o uso vem em pedaços, o objeto e o campo
+  const usos = p.usos?.[nome] ?? [];
+  if (![...ponteiros].some((x) => x.split('.').every((y) => usos.includes(y)))) return null;
+  if (xs.every((v) => opcao(p, v))) return { tipo: 'opção', de: new Map(xs.map((v, i) => [d.pintura!.chaves[i], opcao(p, v)!])), cheio: false };
   const sim = xs.every((v) => v.tipo === 'lógico');
   // com nomes nos vértices, só o sim e não: o número de cada um o núcleo já escreve quando ele muda
   if (!sim && !(xs.every((v) => v.tipo === 'inteiro') && vertices.every((q) => /^\d+$/.test(q.texto ?? '')))) return null;
@@ -63,7 +73,7 @@ function doVertice(p: Passo, d: Desenho, id: number, nome: string, vertices: Pec
 /** Escreve embaixo dos vértices o que as coleções do programa dizem deles, com o mesmo conteúdo do começo ao fim. */
 export function anotarVertices(passos: Passo[]): void {
   /** De cada grafo, as coleções que falam dos vértices dele em todo passo em que têm alguma coisa. */
-  const servem = new Map<number, Map<number, { nome: string; tipo: 'sim' | 'medida'; variam: Set<string>; muda: boolean; cheio: boolean; antes?: unknown }>>();
+  const servem = new Map<number, Map<number, { nome: string; tipo: 'sim' | 'medida' | 'opção'; variam: Set<string>; muda: boolean; cheio: boolean; antes?: unknown; vazio?: string }>>();
   const recusadas = new Set<string>();
   /** As variáveis que em algum passo dizem um vértice de cada grafo. */
   const ponteiros = new Map<number, Set<string>>();
@@ -74,6 +84,8 @@ export function anotarVertices(passos: Passo[]): void {
       if (d.forma === 'grafo' && d.cena) {
         const s = ponteiros.get(d.id) ?? ponteiros.set(d.id, new Set()).get(d.id)!;
         for (const n of d.pintura?.ponteiros ?? []) s.add(n);
+        // `portas[p.sala]`: o campo que é índice do próprio grafo
+        for (const x of p.desenhos) if (x.id === d.id - 1e9) for (const a of x.apontados ?? []) if (!a.eixo && !a.item && a.nome.includes('.')) s.add(a.nome);
         if (d.pintura?.vistos) comVistos.add(d.id);
       }
   const doPasso = new Map<Passo, Map<number, string>>();
@@ -103,7 +115,7 @@ export function anotarVertices(passos: Passo[]): void {
           if (c.entradas || c.itens!.length === vertices.length) recusadas.add(k);
           continue;
         }
-        const r = ja ?? { nome, tipo: x.tipo, variam: new Set<string>(), muda: false, cheio: false };
+        const r = ja ?? { nome, tipo: x.tipo, variam: new Set<string>(), muda: false, cheio: false, ...(new Set(x.de.values()).size === 1 && { vazio: [...x.de.values()][0] }) };
         if (ja && ja.antes !== c) r.muda = true;
         r.antes = c;
         r.cheio ||= x.cheio;
@@ -155,7 +167,7 @@ export function anotarVertices(passos: Passo[]): void {
           const t = r.de.get(q.chave!);
           if (t === undefined || (x.tipo === 'sim' && t !== 'verdadeiro')) continue;
           const [cx, fundo] = q.tipo === 'circulo' ? [q.cx!, q.cy! + q.r!] : [q.x! + q.largura! / 2, q.y! + q.altura!];
-          notas.push({ tipo: 'texto', chave: `${q.chave}.r${k}`, x: cx, y: fundo + 13 + k * ALTO, texto: x.tipo === 'sim' ? nome : `${nome} ${t}`, ancora: 'middle', pequeno: true } as Peca);
+          notas.push({ tipo: 'texto', chave: `${q.chave}.r${k}`, x: cx, y: fundo + 13 + k * ALTO, texto: x.tipo === 'sim' ? nome : x.tipo === 'opção' ? t : `${nome} ${t}`, ancora: 'middle', pequeno: true } as Peca);
         }
         k++;
       }
@@ -169,6 +181,10 @@ export function anotarVertices(passos: Passo[]): void {
         const marca = [...m].find(([id, x]) => x.tipo === 'sim' && x.cheio && nomes.has(id) && !recusadas.has(`${d.id}/${x.nome}`));
         const r = marca && doVertice(p, d, marca[0], marca[1].nome, vertices, ponteiros.get(d.id)!);
         if (r) d = { ...d, pintura: { chaves: [], ponteiros: [], andam: [], ...d.pintura, vistos: [...r.de].filter(([, t]) => t === 'verdadeiro').map(([c]) => c) } };
+        // todos começam na mesma opção (`Branca`): quem já saiu dela foi visitado
+        const estado = r ? undefined : [...m].find(([id, x]) => x.tipo === 'opção' && x.vazio && x.muda && nomes.has(id) && !recusadas.has(`${d.id}/${x.nome}`));
+        const e = estado && doVertice(p, d, estado[0], estado[1].nome, vertices, ponteiros.get(d.id)!);
+        if (e) d = { ...d, pintura: { chaves: [], ponteiros: [], andam: [], ...d.pintura, vistos: [...e.de].filter(([, t]) => t !== estado[1].vazio).map(([c]) => c) } };
       }
       if (!notas.length) return d;
       const chave = notas.map((q) => `${q.chave}=${q.texto}`).join('|');
@@ -200,6 +216,118 @@ export function notasDeQuemUsa(passos: Passo[]): void {
   }
 }
 
+/** Quanto as colunas de um grafo podem encolher sem que um vértice, a nota dele ou o peso de uma ligação encoste no do lado. */
+function quantoAperta(c: Cena, sai: number): number {
+  const nos = new Map(c.pecas.filter(ehVertice).map((q) => [q.chave!, pesoDe(q)]));
+  const notas = new Map<string, number>();
+  for (const q of c.pecas) if (ehNota(q)) { const k = q.chave!.replace(/\.r\d+$/, ''); notas.set(k, Math.max(notas.get(k) ?? 0, (Math.max(3, q.texto!.length - (sai ? sai + 1 : 0))) * 7.2)); }
+  let k = 0.35;
+  const xs = [...nos].map(([chave, o]) => ({ ...o, largo: Math.max(o.w, notas.get(chave) ?? 0) }));
+  xs.forEach((a, i) => xs.slice(i + 1).forEach((b) => {
+    const dx = Math.abs(a.x - b.x);
+    if (dx > 1 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 24) k = Math.max(k, ((a.largo + b.largo) / 2 + 26) / dx);
+  }));
+  for (const q of c.pecas) {
+    const m = q.papel === 'etiqueta' ? /^([^<>]+)[<>-]([^<>]+)\.w$/.exec(q.chave ?? '') : null;
+    const [a, b] = [nos.get(m?.[1] ?? ''), nos.get(m?.[2] ?? '')];
+    if (!a || !b || Math.abs(a.x - b.x) < 1) continue;
+    const falta = (a.w + b.w) / 2 + (q.largura ?? 0) + 34;
+    const dy = Math.abs(a.y - b.y);
+    if (dy < falta) k = Math.max(k, Math.sqrt(falta * falta - dy * dy) / Math.abs(a.x - b.x));
+  }
+  return Math.min(1, k);
+}
+/** A mesma cena com as colunas mais perto uma da outra. As peças não mudam de tamanho. */
+function apertarColunas(c: Cena, k: number): Cena {
+  const xs = c.pecas.filter(ehVertice).map((q): [string, Peso] => [q.chave!, pesoDe(q)]);
+  if (k > 0.9 || !xs.length) return c;
+  const [x0, x1] = [Math.min(...xs.map(([, o]) => o.x)), Math.max(...xs.map(([, o]) => o.x))];
+  const vai = (x: number) => x0 + (x - x0) * k;
+  return { ...mudarLugares(c, new Map(xs.map(([chave, o]) => [chave, [vai(o.x), o.y]])), ([x, y]) => [vai(x), y]), largura: vai(x1) + c.largura - x1 };
+}
+/** A cena com cada vértice no lugar novo dele, e as ligações, os pesos e as notas junto. `ponto`: para onde vai o meio de uma ligação que faz curva; sem ele, todas ficam retas. */
+function mudarLugares(c: Cena, onde: Map<string, [number, number]>, ponto?: (p: [number, number]) => [number, number]): Cena {
+  const nos = new Map(c.pecas.filter(ehVertice).map((q) => [q.chave!, pesoDe(q)]));
+  const novos = new Map([...nos].map(([k, o]) => [k, { ...o, x: onde.get(k)![0], y: onde.get(k)![1] }]));
+  const pontas = (chave = '') => { const m = /^([^<>]+)[<>-]([^<>]+?)(?:\.w)?$/.exec(chave); return m && nos.has(m[1]) && nos.has(m[2]) ? [m[1], m[2]] : null; };
+  const dono = (q: Peca) => {
+    const seu = (q.chave ?? '').replace(/\.r\d+$/, '');
+    return nos.has(seu) ? seu : [...nos].reduce((a, b) => (Math.hypot(b[1].x - q.x!, b[1].y - q.y!) < Math.hypot(a[1].x - q.x!, a[1].y - q.y!) ? b : a))[0];
+  };
+  const pecas = c.pecas.map((q): Peca => {
+    if (ehVertice(q)) { const o = novos.get(q.chave!)!; return q.tipo === 'circulo' ? { ...q, cx: o.x, cy: o.y } : { ...q, x: o.x - o.w / 2, y: o.y - o.h / 2 }; }
+    const par = pontas(q.chave);
+    if (q.tipo === 'linha') {
+      if (!par) return q;
+      const [a, b] = par.map((k) => novos.get(k)!);
+      // a volta para o próprio vértice anda inteira com ele
+      if (a === b) { const o = nos.get(par[0])!; return { ...q, pontos: q.pontos!.map(([x, y]) => [x + a.x - o.x, y + a.y - o.y]) }; }
+      const meio = ponto ? (q.pontos ?? []).slice(1, -1).map(ponto) : [];
+      return { ...q, pontos: [beira(a, meio[0] ?? [b.x, b.y], 1), ...meio, beira(b, meio[meio.length - 1] ?? [a.x, a.y], 1)] };
+    }
+    if (q.x === undefined || q.y === undefined) return q;
+    const [mw, mh] = [(q.largura ?? 0) / 2, (q.altura ?? 0) / 2];
+    if (q.papel === 'etiqueta' && par) {
+      const [a, b] = par.map((k) => novos.get(k)!);
+      const [x, y] = ponto ? ponto([q.x + mw, q.y + mh]) : [(a.x + b.x) / 2, (a.y + b.y) / 2];
+      return { ...q, x: x - mw, y: y - mh };
+    }
+    const k = dono(q);
+    return { ...q, x: q.x + novos.get(k)!.x - nos.get(k)!.x, y: q.y + novos.get(k)!.y - nos.get(k)!.y };
+  });
+  return { ...c, pecas };
+}
+
+/**
+ * `vizinhas[casa]` de um tabuleiro numerado por linhas: quando as ligações são exatamente as de uma
+ * grade, o 0 fica no alto à esquerda e os números andam para a direita e para baixo, como no programa.
+ */
+export function gradesEmOrdem(passos: Passo[]): void {
+  const colunas = new Map<number, number>();
+  const vistas = new Set<unknown>();
+  const [largo, linhas] = [new Map<number, number>(), new Map<number, number>()];
+  const pontasDe = (q: Peca) => (q.tipo === 'linha' ? /^([^<>]+)[<>-]([^<>]+)$/.exec(q.chave ?? '') : null);
+  const grafos = (p: Passo) => p.desenhos.filter((d) => d.forma === 'grafo' && d.cena && !d.pintura?.daLista);
+  for (const p of passos)
+    for (const d of grafos(p)) {
+      if (vistas.has(d.cena)) continue;
+      vistas.add(d.cena);
+      const vs = d.cena!.pecas.filter(ehVertice);
+      const numeros = new Map(vs.map((q) => [q.chave!, Number(/^\d+$/.exec(q.texto ?? '')?.[0] ?? NaN)]));
+      const n = vs.length;
+      if (n < 4 || n > 64 || [...numeros.values()].some((x) => !(x < n)) || new Set(numeros.values()).size < n) continue;
+      const pares = new Set<string>();
+      for (const q of d.cena!.pecas) { const m = pontasDe(q); if (m) pares.add([numeros.get(m[1])!, numeros.get(m[2])!].sort((a, b) => a - b).join()); }
+      for (let w = 2; w <= n / 2; w++) {
+        if (n % w || pares.size !== 2 * n - w - n / w) continue;
+        let tem = true;
+        for (let i = 0; i < n && tem; i++) tem = ((i + 1) % w === 0 || pares.has(`${i},${i + 1}`)) && (i + w >= n || pares.has(`${i},${i + w}`));
+        if (tem) colunas.set(d.id, w);
+      }
+      for (const q of d.cena!.pecas) {
+        if (ehNota(q)) [largo, linhas].forEach((m, k) => m.set(d.id, Math.max(m.get(d.id) ?? 0, k ? Number(/\d+$/.exec(q.chave!)![0]) + 1 : q.texto!.length * 7.2)));
+        else if (q.papel === 'etiqueta') largo.set(d.id, Math.max(largo.get(d.id) ?? 0, (q.largura ?? 0) + 40));
+      }
+    }
+  if (!colunas.size) return;
+  const feitos = new Map<unknown, Cena>();
+  for (const p of passos)
+    p.desenhos = p.desenhos.map((d) => {
+      const w = d.forma === 'grafo' && d.cena ? colunas.get(d.id) : undefined;
+      if (!w || !d.cena!.pecas.some(ehVertice) || d.cena!.pecas.some((q) => ehVertice(q) && !/^\d+$/.test(q.texto ?? ''))) return d;
+      let c = feitos.get(d.cena);
+      if (!c) {
+        const vs = d.cena!.pecas.filter(ehVertice);
+        const lado = Math.max(...vs.map((q) => pesoDe(q).w));
+        const [dx, dy] = [Math.max(84, lado + 40, (largo.get(d.id) ?? 0) + 30), Math.max(84, lado + 40) + 13 * (linhas.get(d.id) ?? 0)];
+        const onde = new Map(vs.map((q): [string, [number, number]] => { const i = Number(q.texto); return [q.chave!, [48 + (i % w) * dx, 48 + Math.floor(i / w) * dy]]; }));
+        c = { ...mudarLugares(d.cena!, onde), largura: 96 + (w - 1) * dx, altura: 96 + (Math.max(...vs.map((q) => Math.floor(Number(q.texto) / w)))) * dy + 13 * (linhas.get(d.id) ?? 0) };
+        feitos.set(d.cena, c);
+      }
+      return { ...d, cena: c, emOrdem: true };
+    });
+}
+
 /** Quando a única nota dos vértices tem um nome comprido, o nome sai de baixo de cada um e vai para a legenda do grafo; embaixo fica só o valor. */
 export function nomeNaLegenda(passos: Passo[]): void {
   const parte = (q: Peca) => /^([\p{L}_][\p{L}\d_]*) (.+)$/u.exec(q.texto ?? '');
@@ -217,13 +345,22 @@ export function nomeNaLegenda(passos: Passo[]): void {
     }
   if (![...servem.values()].some(Boolean)) return;
   const feitos = new Map<unknown, Desenho['cena']>();
+  // o núcleo deu às colunas a largura do nome repetido: sem ele, os vértices chegam mais perto, sempre do mesmo tanto
+  const aperta = new Map<number, number>();
+  for (const p of passos)
+    for (const d of grafos(p)) {
+      const nome = servem.get(d.id) ? vistas.get(d.cena) : undefined;
+      if (nome === undefined || feitos.has(d.cena)) continue;
+      feitos.set(d.cena, undefined);
+      aperta.set(d.id, Math.max(aperta.get(d.id) ?? 0, quantoAperta(d.cena!, (nome ?? '').length)));
+    }
+  feitos.clear();
   for (const p of passos)
     p.desenhos = p.desenhos.map((d) => {
       if (!servem.get(d.id) || d.forma !== 'grafo' || !d.cena) return d;
       // o lugar da legenda fica guardado do começo ao fim
       const embaixo = vistas.get(d.cena) ?? '';
-      if (!embaixo) return { ...d, embaixo };
-      const cena = feitos.get(d.cena) ?? { ...d.cena, pecas: d.cena.pecas.map((q) => (ehNota(q) ? { ...q, texto: parte(q)![2] } : q)) };
+      const cena = feitos.get(d.cena) ?? apertarColunas({ ...d.cena, pecas: embaixo ? d.cena.pecas.map((q) => (ehNota(q) ? { ...q, texto: parte(q)![2] } : q)) : d.cena.pecas }, aperta.get(d.id) ?? 1);
       feitos.set(d.cena, cena);
       return { ...d, embaixo, cena };
     });

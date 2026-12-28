@@ -3,7 +3,7 @@
 // Quem decide é o valor: uma variável anda no grafo quando tudo o que ela
 // guarda é nome de vértice.
 import { asPontas } from './nome';
-import { ehRef, recebidas, type Desenho, type Passo, type Peca, type Valor, type Variavel } from './rastro';
+import { ehRef, recebidas, variavel, type Desenho, type Passo, type Peca, type Valor, type Variavel } from './rastro';
 
 export interface NoGrafo {
   /** As variáveis que estão num vértice agora, com a chave da peça dele. A que andou por último vem primeiro. `fora`: só guarda um vértice, fora da função que está andando. */
@@ -81,6 +81,28 @@ export function andarNosGrafos(passos: Passo[]): NosGrafos {
       for (const n of d.nomes) nomes.get(d.id)!.add(n.split('.').pop()!);
     }
   if (!vertices.size) return { get };
+  /** `portas[p.sala]`: o campo que é índice do próprio grafo diz um vértice, como uma variável solta. */
+  const camposDe = new Map<Passo, Variavel[]>();
+  const doGrafo = new Set<string>();
+  for (const p of passos) {
+    const vs = new Map<string, Variavel>();
+    const f = p.quadros[p.quadros.length - 1]?.funcao ?? '';
+    for (const x of p.desenhos)
+      for (const a of x.apontados ?? []) {
+        if (a.eixo || a.item || a.guarda || a.limite || a.longe || !(a.campo || a.nome.includes('.')) || variavel(p, a.nome)) continue;
+        vs.set(a.nome, { nome: a.nome, valor: { tipo: 'inteiro', texto: String(a.valor) } });
+        for (const d of grafosDe(p)) if (d.id !== x.id && d.id % 1e9 === x.id && !d.pintura?.daLista) {
+          doGrafo.add(`${f}/${a.nome}`);
+          (ponteiros.get(d.id) ?? ponteiros.set(d.id, new Set()).get(d.id)!).add(`${f}/${a.nome}`);
+        }
+      }
+    if (vs.size) camposDe.set(p, [...vs.values()]);
+  }
+  for (const [p, vs] of camposDe) {
+    const f = p.quadros[p.quadros.length - 1]?.funcao ?? '';
+    const ficam = vs.filter((v) => doGrafo.has(`${f}/${v.nome}`));
+    if (ficam.length) camposDe.set(p, ficam); else camposDe.delete(p);
+  }
   // de cada grafo, as coleções em que o programa entra com um vértice: `ordem[p]` tem uma casa para
   // cada um, mas `p` é a vez dele na ordem, e o vértice é o que está guardado ali
   const porVertice = new Map<number, Set<string>>();
@@ -95,7 +117,7 @@ export function andarNosGrafos(passos: Passo[]): NosGrafos {
     }
 
   // que variáveis só guardam vértices, e quantos vértices diferentes
-  const doPasso = (p: Passo) => [...p.quadros.map((q, i) => ({ fundo: i, funcao: q.funcao, vs: q.variaveis })), { fundo: 0, funcao: p.quadros[0]?.funcao ?? '', vs: p.globais }];
+  const doPasso = (p: Passo) => [...p.quadros.map((q, i) => ({ fundo: i, funcao: q.funcao, vs: i === p.quadros.length - 1 && camposDe.has(p) ? [...q.variaveis, ...camposDe.get(p)!] : q.variaveis })), { fundo: 0, funcao: p.quadros[0]?.funcao ?? '', vs: p.globais }];
   const valores = new Map<string, Set<string>>();
   for (const p of passos)
     for (const q of doPasso(p))
@@ -327,7 +349,7 @@ export function andarNosGrafos(passos: Passo[]): NosGrafos {
       // olhar um vizinho, ou todos num laço, não é estar nele
       const vivos = topo > 0 && agora.some((a) => a.daqui) ? agora.filter((a) => a.daqui) : agora;
       const anda = vivos.filter((a) => !soGuarda(a));
-      const estao = daLista || apontam ? [] : d.pintura?.ponteiros.length ? anda.filter((a) => d.pintura!.andam.includes(a.nome)) : anda.filter((a) => !soMarcam.has(a.nome));
+      const estao = daLista || apontam ? [] : d.pintura?.ponteiros.length ? anda.filter((a) => d.pintura!.andam.includes(a.nome) || doGrafo.has(`${funcaoDe(p)}/${a.nome}`)) : anda.filter((a) => !soMarcam.has(a.nome));
       if (estao.some((a) => !s!.vistos.has(a.em))) s.vistos = new Set([...s.vistos, ...estao.map((a) => a.em)]);
       // quando o programa anota quem já visitou, vale o que ele anotou, e fica até ele começar outra vez
       const { vistos, escolhidas } = d.pintura ?? {};

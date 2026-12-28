@@ -220,10 +220,12 @@ export function anotarNomes(passos: Passo[]) {
 /** O mesmo nome dentro de uma frase: dois números juntos vêm entre parênteses, para não parecerem dois valores soltos. */
 export const nomeNaFrase = (p: Olhar, id: number) => nomeDeObjeto(p, id).replace(/^-?[\d.…]+(, -?[\d.…]+)+/, '($&)');
 
+/** `inteiro.maximo` tem dezenove algarismos: numa casa ele se lê pelo nome. */
+const LIMITES: Record<string, string> = { '9223372036854775807': 'máximo', '-9223372036854775808': 'mínimo' };
 /** Um valor por extenso, com os objetos pelo nome: `[Ana, Beto]`, `(3, 4)`. */
 export function emTexto(v: Valor | undefined, p: Olhar, nivel = 0): string {
   if (!v) return 'nulo';
-  if (!ehRef(v)) return v.tipo === 'real' ? numeroCurto(v.texto ?? '') : (v.texto ?? 'nulo');
+  if (!ehRef(v)) return v.tipo === 'real' ? numeroCurto(v.texto ?? '') : v.tipo === 'inteiro' ? (LIMITES[v.texto ?? ''] ?? v.texto ?? 'nulo') : (v.texto ?? 'nulo');
   const o = p.montao[String(v.ref)] as (Passo['montao'][string] & { curto?: string }) | undefined;
   if (!o) return `#${v.ref}`;
   if (o.campos) return ehOpcao(p, v.ref) ? semDono(o.classe!) : nomeDeObjeto(p, v.ref);
