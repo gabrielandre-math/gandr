@@ -3426,6 +3426,10 @@ fn contem_casa(e: &Expr, alvo: &Expr) -> bool {
                     s.push('.');
                     s.push_str(nome);
                 }
+                ExprK::CampoTupla(objeto, k) => {
+                    escrever(objeto, s)?;
+                    s.push_str(&format!(".{k}"));
+                }
                 ExprK::Indice(o, i) => {
                     escrever(o, s)?;
                     s.push('[');
