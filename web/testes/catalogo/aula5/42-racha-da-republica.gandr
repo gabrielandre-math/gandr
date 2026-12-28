@@ -1,0 +1,28 @@
+// quem pagou o que na republica e como acertar com poucos pix
+var moradores = ["Duda", "Enzo", "Flora", "Guto"];
+var contas = [(0, 200), (2, 88), (0, 40), (1, 60), (2, 12)];   // (quem pagou, quanto)
+
+var saldo = [0, 0, 0, 0];
+var total = 0;
+para cada (q, v) em contas { saldo[q] += v; total += v; }
+var parte = total / 4;
+para i em 0..4 { saldo[i] -= parte; }
+escreva("total", total, "da", parte, "para cada");
+escreva("saldos", saldo);
+
+funcao acertar(s: inteiro[], pix: inteiro): inteiro {
+    var credor = 0;
+    var devedor = 0;
+    para i em 1..s.tamanho() {
+        se s[i] > s[credor] { credor = i; }
+        se s[i] < s[devedor] { devedor = i; }
+    }
+    se s[credor] == 0 { retorna pix; }
+    var v = minimo(s[credor], -s[devedor]);
+    s[credor] -= v;
+    s[devedor] += v;
+    escreva("${moradores[devedor]} manda ${v} para ${moradores[credor]}");
+    retorna acertar(s, pix + 1);
+}
+
+escreva(acertar(saldo, 0), "pix no total");

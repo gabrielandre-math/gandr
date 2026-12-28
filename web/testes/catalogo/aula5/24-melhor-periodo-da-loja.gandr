@@ -1,0 +1,31 @@
+// Kadane, guardando onde comeca e onde termina
+funcao melhorPeriodo(saldo: inteiro[]): (inteiro, inteiro, inteiro) {
+    var melhor = saldo[0];
+    var (de, ate_) = (0, 0);
+    var atual = 0;
+    var comeco = 0;
+    para cada (dia, x) em saldo.enumerar() {
+        se atual <= 0 {
+            atual = x;
+            comeco = dia;
+        } senao {
+            atual += x;
+        }
+        se atual > melhor {
+            melhor = atual;
+            de = comeco;
+            ate_ = dia;
+        }
+    }
+    retorna (melhor, de, ate_);
+}
+
+var semanas = [
+    [-3, 4, 6, -2, 5, -9, 3, 2],
+    [-5, -2, -7, -4],
+    [10, -20, 8, 8, -1]
+];
+para cada s em semanas {
+    var (valor, a, b) = melhorPeriodo(s);
+    escreva("melhor soma ${valor}, do dia ${a + 1} ao ${b + 1}: ${s[a:b + 1]}");
+}

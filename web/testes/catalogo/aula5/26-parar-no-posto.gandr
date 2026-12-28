@@ -1,0 +1,29 @@
+// guloso: so para quando nao chega no proximo
+const TANQUE = 400;   // km com o tanque cheio
+const DESTINO = 1150;
+
+funcao paradas(postos: inteiro[]): inteiro[]? {
+    var lista: inteiro[] = [];
+    var cheioEm = 0;
+    var atual = 0;
+    para cada prox em postos + [DESTINO] {
+        se prox - atual > TANQUE { retorna nulo; }
+        se prox - cheioEm > TANQUE {
+            cheioEm = atual;
+            lista.adicionar(atual);
+        }
+        atual = prox;
+    }
+    retorna lista;
+}
+
+funcao viagem(nome: texto, postos: inteiro[]) {
+    se var p = paradas(postos) {
+        escreva(nome, "- abastece nos km", p);
+    } senao {
+        escreva(nome, "- fica sem gasolina no caminho");
+    }
+}
+
+viagem("pela BR", [120, 370, 550, 700, 880, 1010]);
+viagem("pelo litoral", [200, 390, 820, 1000]);

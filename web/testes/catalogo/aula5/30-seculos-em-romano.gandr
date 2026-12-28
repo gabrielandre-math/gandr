@@ -1,0 +1,32 @@
+var letras = {`I`: 1, `V`: 5, `X`: 10, `L`: 50, `C`: 100, `D`: 500, `M`: 1000};
+
+funcao paraRomano(n: inteiro): texto {
+    var tabela = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"),
+                  (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")];
+    var r = "";
+    para cada (valor, simbolo) em tabela {
+        enquanto n >= valor {
+            r += simbolo;
+            n -= valor;
+        }
+    }
+    retorna r;
+}
+
+funcao deRomano(s: texto): inteiro {
+    var total = 0;
+    var anterior = 0;
+    // de tras para frente: letra menor que a da direita desconta
+    para i de s.tamanho() - 1 ate 0 passo -1 {
+        var v = letras[s[i]];
+        se v < anterior { total -= v; } senao { total += v; }
+        anterior = v;
+    }
+    retorna total;
+}
+
+para cada ano em [1994, 2026, 449] {
+    var rom = paraRomano(ano);
+    escreva(ano, "=", rom, "e volta", deRomano(rom));
+}
+escreva("XIX =", deRomano("XIX"));

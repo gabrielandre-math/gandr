@@ -1,0 +1,74 @@
+// Arvore de busca com remocao (3 casos), sem recursao na remocao
+classe No {
+    chave: inteiro;
+    esq: No? = nulo;
+    dir: No? = nulo;
+    construtor(chave: inteiro) { isto.chave = chave; }
+}
+
+classe Arvore {
+    raiz: No? = nulo;
+
+    inserir(k: inteiro) {
+        var novoNo = novo No(k);
+        se isto.raiz == nulo { isto.raiz = novoNo; retorna; }
+        var p = isto.raiz!;
+        enquanto verdadeiro {
+            se k < p.chave {
+                se p.esq == nulo { p.esq = novoNo; retorna; }
+                p = p.esq!;
+            } senao {
+                se p.dir == nulo { p.dir = novoNo; retorna; }
+                p = p.dir!;
+            }
+        }
+    }
+
+    remover(k: inteiro): logico {
+        var pai: No? = nulo;
+        var p = isto.raiz;
+        enquanto p != nulo e p.chave != k {
+            pai = p;
+            p = se k < p.chave { p.esq } senao { p.dir };
+        }
+        se p == nulo { retorna falso; }
+        var alvo = p!;
+
+        se alvo.esq != nulo e alvo.dir != nulo {
+            // dois filhos: copia o menor da direita e apaga ele la embaixo
+            var paiSub = alvo;
+            var sub = alvo.dir!;
+            enquanto sub.esq != nulo {
+                paiSub = sub;
+                sub = sub.esq!;
+            }
+            alvo.chave = sub.chave;
+            se paiSub.dir == sub { paiSub.dir = sub.dir; } senao { paiSub.esq = sub.dir; }
+            retorna verdadeiro;
+        }
+
+        var filho = alvo.esq ?? alvo.dir;
+        se pai == nulo { isto.raiz = filho; }
+        senao se pai.esq == alvo { pai.esq = filho; }
+        senao { pai.dir = filho; }
+        retorna verdadeiro;
+    }
+
+    emOrdem(n: No?, saida: inteiro[]): inteiro[] {
+        se n != nulo {
+            isto.emOrdem(n.esq, saida);
+            saida.adicionar(n.chave);
+            isto.emOrdem(n.dir, saida);
+        }
+        retorna saida;
+    }
+}
+
+var a = novo Arvore();
+para cada k em [40, 20, 60, 10, 30, 50, 70, 65] { a.inserir(k); }
+escreva(a.emOrdem(a.raiz, []));
+para cada k em [10, 70, 40, 99] {
+    var ok = a.remover(k);
+    escreva("tirar", k, ok, a.emOrdem(a.raiz, []));
+}
+escreva("nova raiz:", a.raiz!.chave);

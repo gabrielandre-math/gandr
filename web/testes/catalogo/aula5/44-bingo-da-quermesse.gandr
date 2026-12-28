@@ -1,0 +1,42 @@
+classe Cartela {
+    dona: texto;
+    privado numeros: inteiro[][];
+    privado marcados: logico[][];
+
+    construtor(dona: texto, numeros: inteiro[][]) {
+        isto.dona = dona;
+        isto.numeros = numeros;
+        isto.marcados = [[falso, falso, falso], [falso, falso, falso], [falso, falso, falso]];
+    }
+
+    // marca e diz se fechou uma linha ou uma coluna
+    ouvir(n: inteiro): logico {
+        para l em 0..3 {
+            para c em 0..3 {
+                se isto.numeros[l][c] == n {
+                    isto.marcados[l][c] = verdadeiro;
+                    var linha = isto.marcados[l][0] e isto.marcados[l][1] e isto.marcados[l][2];
+                    var coluna = isto.marcados[0][c] e isto.marcados[1][c] e isto.marcados[2][c];
+                    retorna linha ou coluna;
+                }
+            }
+        }
+        retorna falso;
+    }
+}
+
+var jogo = [
+    novo Cartela("Vera", [[3, 17, 41], [8, 25, 50], [12, 29, 66]]),
+    novo Cartela("Zuleica", [[5, 17, 44], [9, 25, 58], [12, 30, 61]])
+];
+var globo = [17, 44, 12, 8, 25, 61, 30, 66];
+
+sorteio: para cada (vez, bola) em globo.enumerar() {
+    escreva("bola", bola);
+    para cada c em jogo {
+        se c.ouvir(bola) {
+            escreva("BINGO!", c.dona, "ganhou na bola", vez + 1);
+            sustar sorteio;
+        }
+    }
+}

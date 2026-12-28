@@ -1,0 +1,55 @@
+// arvore com qualquer numero de filhos usando so dois ponteiros:
+// primeiro filho e proximo irmao
+classe Opcao {
+    rotulo: texto;
+    preco: inteiro;
+    filho: Opcao? = nulo;
+    irmao: Opcao? = nulo;
+
+    construtor(rotulo: texto, preco: inteiro = 0) {
+        isto.rotulo = rotulo;
+        isto.preco = preco;
+    }
+
+    pendura(o: Opcao): Opcao {
+        se isto.filho == nulo {
+            isto.filho = o;
+        } senao {
+            var u = isto.filho!;
+            enquanto u.irmao != nulo { u = u.irmao!; }
+            u.irmao = o;
+        }
+        retorna o;
+    }
+}
+
+funcao mostrar(o: Opcao?, recuo: texto) {
+    enquanto var x = o {
+        escreva(recuo + x.rotulo + (x.preco > 0 ? " R$ " + texto(x.preco) : ""));
+        mostrar(x.filho, recuo + "  ");
+        o = x.irmao;
+    }
+}
+
+funcao maisCaro(o: Opcao): Opcao {
+    var melhor = o;
+    var f = o.filho;
+    enquanto f != nulo {
+        var m = maisCaro(f);
+        se m.preco > melhor.preco { melhor = m; }
+        f = f.irmao;
+    }
+    retorna melhor;
+}
+
+var menu = novo Opcao("cardapio");
+var bebidas = menu.pendura(novo Opcao("bebidas"));
+var pratos = menu.pendura(novo Opcao("pratos"));
+bebidas.pendura(novo Opcao("suco", 8));
+bebidas.pendura(novo Opcao("cha", 5));
+var massas = pratos.pendura(novo Opcao("massas"));
+massas.pendura(novo Opcao("lasanha", 32));
+massas.pendura(novo Opcao("nhoque", 28));
+pratos.pendura(novo Opcao("omelete", 19));
+mostrar(menu, "");
+escreva("mais caro:", maisCaro(menu).rotulo);

@@ -1,0 +1,34 @@
+// vetor ordenado que foi girado: [30 35 41 | 5 9 12 18 24]
+// busca binaria mesmo assim, olhando qual metade esta em ordem
+funcao onde(v: inteiro[], x: inteiro): inteiro {
+    var a = 0;
+    var b = v.tamanho() - 1;
+    enquanto a <= b {
+        var m = (a + b) / 2;
+        se v[m] == x { retorna m; }
+        se v[a] <= v[m] {
+            // esquerda em ordem
+            se v[a] <= x < v[m] { b = m - 1; } senao { a = m + 1; }
+        } senao {
+            se v[m] < x <= v[b] { a = m + 1; } senao { b = m - 1; }
+        }
+    }
+    retorna -1;
+}
+
+funcao virada(v: inteiro[]): inteiro {
+    var a = 0;
+    var b = v.tamanho() - 1;
+    enquanto a < b {
+        var m = (a + b) / 2;
+        se v[m] > v[b] { a = m + 1; } senao { b = m; }
+    }
+    retorna a;
+}
+
+var horarios = [30, 35, 41, 5, 9, 12, 18, 24];
+escreva("menor na posicao", virada(horarios));
+para cada h em [9, 35, 24, 10] {
+    var p = onde(horarios, h);
+    se p < 0 { escreva(h, "nao tem"); } senao { escreva(h, "na posicao", p); }
+}

@@ -1,0 +1,45 @@
+registro Documento { dono: texto, paginas: inteiro }
+
+classe FilaDeImpressao {
+    privado docs: vetor<Documento?> = [nulo, nulo, nulo, nulo];
+    privado frente = 0;
+    privado quantos = 0;
+
+    mandar(d: Documento): logico {
+        se isto.quantos == isto.docs.tamanho() { retorna falso; }
+        var fundo = (isto.frente + isto.quantos) % isto.docs.tamanho();
+        isto.docs[fundo] = d;
+        isto.quantos += 1;
+        retorna verdadeiro;
+    }
+
+    imprimir(): Documento? {
+        se isto.quantos == 0 { retorna nulo; }
+        var d = isto.docs[isto.frente];
+        isto.docs[isto.frente] = nulo;
+        isto.frente = (isto.frente + 1) % isto.docs.tamanho();
+        isto.quantos -= 1;
+        retorna d;
+    }
+}
+
+var fila = novo FilaDeImpressao();
+var pedidos = [
+    Documento("Bia", 3), Documento("Caio", 10), Documento("Davi", 1),
+    Documento("Elis", 4), Documento("Fred", 2), Documento("Gil", 6)
+];
+var folhas = 0;
+para cada (i, p) em pedidos.enumerar() {
+    enquanto nao fila.mandar(p) {
+        escreva("fila cheia para", p.dono);
+        se var d = fila.imprimir() {
+            folhas += d.paginas;
+            escreva("  saiu o de", d.dono);
+        }
+    }
+}
+enquanto var d = fila.imprimir() {
+    folhas += d.paginas;
+    escreva("saiu o de", d.dono, "com", d.paginas);
+}
+escreva("folhas gastas:", folhas);

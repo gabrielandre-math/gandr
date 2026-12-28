@@ -1,0 +1,37 @@
+// Heap de maximo em que cada no tem ate 3 filhos.
+// pai de i: (i - 1) / 3      filhos: 3i+1, 3i+2, 3i+3
+var h: inteiro[] = [];
+
+funcao inserir(valor: inteiro) {
+    h.adicionar(valor);
+    var i = h.tamanho() - 1;
+    enquanto i > 0 e h[(i - 1) / 3] < valor {
+        h[i] = h[(i - 1) / 3];
+        i = (i - 1) / 3;
+    }
+    h[i] = valor;
+}
+
+funcao extrair(): inteiro {
+    var topo = h[0];
+    var fim = h.removerUltimo();
+    se h.vazio() { retorna topo; }
+    var i = 0;
+    enquanto 3 * i + 1 < h.tamanho() {
+        var maior = 3 * i + 1;
+        para f em 3 * i + 2 ..= minimo(3 * i + 3, h.tamanho() - 1) {
+            se h[f] > h[maior] { maior = f; }
+        }
+        se h[maior] <= fim { sustar; }
+        h[i] = h[maior];
+        i = maior;
+    }
+    h[i] = fim;
+    retorna topo;
+}
+
+para cada peso em [14, 52, 33, 8, 71, 26, 60, 45] { inserir(peso); }
+escreva("heap:", h);
+var saida: texto[] = [];
+enquanto nao h.vazio() { saida.adicionar(texto(extrair())); }
+escreva("do mais pesado ao mais leve:", saida.juntar(", "));

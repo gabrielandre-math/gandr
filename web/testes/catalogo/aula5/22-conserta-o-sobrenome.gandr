@@ -1,0 +1,42 @@
+// distancia de edicao com a lista do que foi preciso fazer
+funcao passos(de: texto, para_: texto) {
+    var m = de.tamanho();
+    var n = para_.tamanho();
+    var custo = [[0 para cada j em 0..=n] para cada i em 0..=m];
+    para i em 0..=m { custo[i][0] = i; }
+    para j em 0..=n { custo[0][j] = j; }
+    para i em 1..=m {
+        para j em 1..=n {
+            se de[i - 1] == para_[j - 1] {
+                custo[i][j] = custo[i - 1][j - 1];
+            } senao {
+                custo[i][j] = 1 + minimo(custo[i - 1][j - 1], custo[i - 1][j], custo[i][j - 1]);
+            }
+        }
+    }
+    escreva("${de} -> ${para_}: ${custo[m][n]} mudancas");
+
+    // volta pelo caminho mais barato
+    var i, j = m, n;
+    var feito: texto[] = [];
+    enquanto i > 0 ou j > 0 {
+        se i > 0 e j > 0 e de[i - 1] == para_[j - 1] {
+            i -= 1;
+            j -= 1;
+        } senao se i > 0 e j > 0 e custo[i][j] == custo[i - 1][j - 1] + 1 {
+            feito.adicionar("troca ${de[i - 1]} por ${para_[j - 1]}");
+            i -= 1;
+            j -= 1;
+        } senao se i > 0 e custo[i][j] == custo[i - 1][j] + 1 {
+            feito.adicionar("apaga ${de[i - 1]}");
+            i -= 1;
+        } senao {
+            feito.adicionar("poe ${para_[j - 1]}");
+            j -= 1;
+        }
+    }
+    para cada f em feito.inverter() { escreva("  " + f); }
+}
+
+passos("souza", "sousa");
+passos("vieira", "vera");

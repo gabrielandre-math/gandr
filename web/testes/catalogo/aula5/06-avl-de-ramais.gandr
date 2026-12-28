@@ -1,0 +1,62 @@
+// AVL so com funcoes. cada no guarda ramal e quem atende
+classe R { ramal: inteiro; quem: texto; h: inteiro = 1; l: R? = nulo; r: R? = nulo;
+    construtor(ramal: inteiro, quem: texto) { isto.ramal = ramal; isto.quem = quem; } }
+
+funcao alt(n: R?): inteiro { retorna n?.h ?? 0; }
+funcao acerta(n: R) { n.h = 1 + maximo(alt(n.l), alt(n.r)); }
+
+funcao giraDireita(y: R): R {
+    var x = y.l!;
+    y.l = x.r;
+    x.r = y;
+    acerta(y);
+    acerta(x);
+    retorna x;
+}
+
+funcao giraEsquerda(x: R): R {
+    var y = x.r!;
+    x.r = y.l;
+    y.l = x;
+    acerta(x);
+    acerta(y);
+    retorna y;
+}
+
+funcao poe(aqui: R?, ramal: inteiro, quem: texto): R {
+    se aqui == nulo { retorna novo R(ramal, quem); }
+    var n = aqui!;
+    se ramal < n.ramal { n.l = poe(n.l, ramal, quem); }
+    senao se ramal > n.ramal { n.r = poe(n.r, ramal, quem); }
+    senao { n.quem = quem; retorna n; }
+    acerta(n);
+    var fb = alt(n.l) - alt(n.r);
+    se fb > 1 {
+        se ramal > n.l!.ramal { n.l = giraEsquerda(n.l!); }
+        retorna giraDireita(n);
+    }
+    se fb < -1 {
+        se ramal < n.r!.ramal { n.r = giraDireita(n.r!); }
+        retorna giraEsquerda(n);
+    }
+    retorna n;
+}
+
+funcao deitada(n: R?, nivel: inteiro) {
+    se n != nulo {
+        deitada(n.r, nivel + 1);
+        escreva("    ".repetir(nivel) + texto(n.ramal) + " " + n.quem);
+        deitada(n.l, nivel + 1);
+    }
+}
+
+var central: R? = nulo;
+central = poe(central, 201, "RH");
+central = poe(central, 202, "TI");
+central = poe(central, 203, "Compras");
+central = poe(central, 100, "Portaria");
+central = poe(central, 150, "Copa");
+central = poe(central, 202, "Suporte");
+central = poe(central, 180, "Frota");
+deitada(central, 0);
+escreva("altura", alt(central));

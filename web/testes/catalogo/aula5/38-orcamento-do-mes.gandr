@@ -1,0 +1,37 @@
+// le: limite de cada categoria, depois os gastos ate a linha "fecha"
+var limites: dicionario<texto, decimal> = {:};
+var gastos: dicionario<texto, decimal> = {:};
+var n = leia.inteiro();
+para i de 1 ate n {
+    var p = leia().dividir(":");
+    limites[p[0]] = decimal(p[1]);
+    gastos[p[0]] = decimal(0);
+}
+
+funcao lancar(linha: texto) {
+    var [categoria, valor] = linha.dividir(":");
+    se nao limites.contem(categoria) { falhar ErroDeChave("categoria " + categoria + " nao existe"); }
+    var v = decimal(valor);
+    se v <= 0 { falhar ErroDeValor("gasto precisa ser maior que zero"); }
+    gastos[categoria] += v;
+    se gastos[categoria] > limites[categoria] {
+        escreva("!! passou em", categoria, gastos[categoria] - limites[categoria]);
+    }
+}
+
+var linha = leia();
+enquanto linha != "fecha" {
+    tente {
+        lancar(linha);
+    } pegue (erro: ErroDeChave | ErroDeValor) {
+        escreva("ignorado:", erro.mensagem);
+    }
+    linha = leia();
+}
+
+var total = decimal(0);
+para cada (c, g) em gastos {
+    escreva("${c}: ${g} de ${limites[c]}");
+    total += g;
+}
+escreva("total", total);

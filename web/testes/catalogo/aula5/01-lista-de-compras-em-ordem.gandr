@@ -1,0 +1,46 @@
+// Exercicio 1: lista ligada que ja insere em ordem alfabetica
+classe Item {
+    nome: texto;
+    prox: Item? = nulo;
+    construtor(nome: texto, prox: Item?) {
+        isto.nome = nome;
+        isto.prox = prox;
+    }
+}
+
+funcao poe(lista: Item?, nome: texto): Item {
+    se lista == nulo { retorna novo Item(nome, nulo); }
+    var l = lista!;
+    se nome < l.nome { retorna novo Item(nome, l); }
+    se nome != l.nome {
+        l.prox = poe(l.prox, nome);
+    }
+    retorna l;
+}
+
+funcao tira(lista: Item?, nome: texto): Item? {
+    se lista == nulo { retorna nulo; }
+    var l = lista!;
+    se l.nome == nome { retorna l.prox; }
+    l.prox = tira(l.prox, nome);
+    retorna l;
+}
+
+funcao mostra(lista: Item?) {
+    se var l = lista {
+        escreva(l.nome, fim: " > ");
+        mostra(l.prox);
+    } senao {
+        escreva("fim");
+    }
+}
+
+var compras: Item? = nulo;
+para cada n em ["leite", "arroz", "tomate", "banana", "leite", "ovo"] {
+    compras = poe(compras, n);
+}
+mostra(compras);
+compras = tira(compras, "arroz");
+compras = tira(compras, "tomate");
+compras = tira(compras, "uva");
+mostra(compras);

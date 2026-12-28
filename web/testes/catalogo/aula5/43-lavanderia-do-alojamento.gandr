@@ -1,0 +1,21 @@
+// lavanderia com 2 maquinas: gerador que entrega (aluno, inicio, fim, maquina) na ordem de chegada
+funcao lavagens(chegadas: (texto, inteiro, inteiro)[], maquinas: inteiro): Iteravel<(texto, inteiro, inteiro, inteiro)> {
+    var livreEm = [0 para cada m em 0..maquinas];
+    para cada (aluno, chegou, dura) em chegadas {
+        var m = livreEm.indice(livreEm.minimo())!;
+        var inicio = maximo(chegou, livreEm[m]);
+        livreEm[m] = inicio + dura;
+        produzir (aluno, inicio, inicio + dura, m + 1);
+    }
+}
+
+var alunos = [("Alan", 0, 40), ("Bete", 5, 30), ("Cris", 10, 25), ("Dudu", 38, 30), ("Eli", 90, 20), ("Fabi", 92, 35)];
+var esperaTotal = 0;
+var i = 0;
+para cada (quem, de, ate_, maq) em lavagens(alunos, 2) {
+    var espera = de - alunos[i].1;
+    esperaTotal += espera;
+    escreva("maquina ${maq}: ${quem} de ${de} a ${ate_}", se espera > 0 { "(esperou ${espera})" } senao { "" });
+    i += 1;
+}
+escreva("espera media:", formatar(real(esperaTotal) / alunos.tamanho(), casas: 1), "min");

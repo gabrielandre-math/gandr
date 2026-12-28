@@ -1,0 +1,41 @@
+// Colorir estados vizinhos com cores diferentes, com poucas tintas
+var estados = ["MG", "SP", "RJ", "ES", "BA", "GO"];
+var vizinhos: dicionario<texto, texto[]> = {
+    "MG": ["SP", "RJ", "ES", "BA", "GO"],
+    "SP": ["MG", "RJ"],
+    "RJ": ["MG", "SP", "ES"],
+    "ES": ["MG", "RJ", "BA"],
+    "BA": ["MG", "ES", "GO"],
+    "GO": ["MG", "BA"]
+};
+var tinta: dicionario<texto, texto> = {:};
+var voltas = 0;
+
+funcao pode(uf: texto, cor: texto): logico {
+    para cada v em vizinhos[uf] {
+        se tinta.contem(v) e tinta[v] == cor { retorna falso; }
+    }
+    retorna verdadeiro;
+}
+
+funcao pintar(k: inteiro, cores: texto[]): logico {
+    se k == estados.tamanho() { retorna verdadeiro; }
+    para cada cor em cores {
+        se pode(estados[k], cor) {
+            tinta[estados[k]] = cor;
+            se pintar(k + 1, cores) { retorna verdadeiro; }
+            tinta.remover(estados[k]);
+            voltas += 1;
+        }
+    }
+    retorna falso;
+}
+
+se nao pintar(0, ["azul", "verde"]) {
+    escreva("com 2 cores nao da, desfez", voltas, "vezes");
+}
+voltas = 0;
+se pintar(0, ["azul", "verde", "rosa"]) {
+    para cada (uf, cor) em tinta { escreva(uf, cor); }
+    escreva("desfez", voltas);
+}

@@ -1,0 +1,37 @@
+// frasco aberto serve 3 pessoas. idosos primeiro, depois por idade.
+// frasco que vence antes e aberto antes
+classe Frasco {
+    lote: texto;
+    vence: inteiro;     // dias
+    doses: inteiro = 3;
+    construtor(lote: texto, vence: inteiro) {
+        isto.lote = lote;
+        isto.vence = vence;
+    }
+}
+
+var pessoas = [("Ivone", 71), ("Kaua", 12), ("Lais", 34), ("Mauro", 66), ("Nair", 80), ("Oto", 45), ("Pepe", 29), ("Quiteria", 58)];
+var geladeira = [novo Frasco("L7", 20), novo Frasco("L3", 5), novo Frasco("L9", -2), novo Frasco("L5", 11)];
+
+// fila por insercao
+var fila: (texto, inteiro)[] = [];
+para cada p em pessoas {
+    var pos = 0;
+    enquanto pos < fila.tamanho() e fila[pos].1 >= p.1 { pos += 1; }
+    fila.inserir(pos, p);
+}
+
+var bons = geladeira.filtrar((f: Frasco) => f.vence >= 0).ordenadoPor((f: Frasco) => f.vence);
+escreva("jogar fora:", geladeira.tamanho() - bons.tamanho(), "frasco");
+
+var usado = 0;
+para cada (nome, idade) em fila {
+    enquanto usado < bons.tamanho() e bons[usado].doses == 0 { usado += 1; }
+    se usado == bons.tamanho() {
+        escreva("acabou antes de", nome);
+        sustar;
+    }
+    bons[usado].doses -= 1;
+    escreva(nome, "(${idade})", "lote", bons[usado].lote);
+}
+escreva("sobraram", somar([f.doses para cada f em bons]), "doses");

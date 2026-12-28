@@ -1,0 +1,74 @@
+/*
+  Porto com 3 pilhas de containers.
+  Para tirar um container do meio, os de cima vao para a pilha mais baixa.
+*/
+const ALTURA = 5;
+
+classe PilhaFixa {
+    privado casas: inteiro[];
+    privado topo: inteiro = -1;
+
+    construtor() { isto.casas = [0 para cada _ em 0..ALTURA]; }
+
+    empilha(c: inteiro) {
+        se isto.topo == ALTURA - 1 { falhar ErroDeValor("pilha cheia"); }
+        isto.topo += 1;
+        isto.casas[isto.topo] = c;
+    }
+
+    desempilha(): inteiro {
+        var c = isto.casas[isto.topo];
+        isto.casas[isto.topo] = 0;
+        isto.topo -= 1;
+        retorna c;
+    }
+
+    altura(): inteiro { retorna isto.topo + 1; }
+    noTopo(): inteiro { retorna isto.casas[isto.topo]; }
+
+    tem(c: inteiro): logico {
+        para i em 0..isto.altura() {
+            se isto.casas[i] == c { retorna verdadeiro; }
+        }
+        retorna falso;
+    }
+}
+
+var patio = [novo PilhaFixa(), novo PilhaFixa(), novo PilhaFixa()];
+patio[0].empilha(11);
+patio[0].empilha(12);
+patio[0].empilha(13);
+patio[0].empilha(14);
+patio[1].empilha(21);
+patio[1].empilha(22);
+patio[2].empilha(31);
+
+funcao maisBaixa(menos: inteiro): inteiro {
+    var melhor = -1;
+    para p em 0..patio.tamanho() {
+        se p == menos { continua; }
+        se melhor == -1 ou patio[p].altura() < patio[melhor].altura() { melhor = p; }
+    }
+    retorna melhor;
+}
+
+funcao retirar(c: inteiro) {
+    para p em 0..patio.tamanho() {
+        se patio[p].tem(c) {
+            var mexidos = 0;
+            enquanto patio[p].noTopo() != c {
+                patio[maisBaixa(p)].empilha(patio[p].desempilha());
+                mexidos += 1;
+            }
+            patio[p].desempilha();
+            escreva("container", c, "saiu depois de mover", mexidos);
+            retorna;
+        }
+    }
+    escreva("container", c, "nao esta no patio");
+}
+
+retirar(12);
+retirar(31);
+retirar(99);
+para cada p em patio { escreva("altura", p.altura()); }

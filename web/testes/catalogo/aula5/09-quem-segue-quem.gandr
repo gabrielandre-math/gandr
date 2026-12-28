@@ -1,0 +1,55 @@
+classe Rede {
+    segue: dicionario<texto, texto[]> = {:};
+
+    pessoa(nome: texto) {
+        se nao isto.segue.contem(nome) { isto.segue[nome] = []; }
+    }
+
+    seguir(a: texto, b: texto) {
+        isto.pessoa(a);
+        isto.pessoa(b);
+        isto.segue[a].adicionar(b);
+    }
+
+    seguidores(): dicionario<texto, inteiro> {
+        var conta: dicionario<texto, inteiro> = {:};
+        para cada (quem, lista) em isto.segue {
+            para cada alvo em lista {
+                conta[alvo] = conta.obter(alvo, 0) + 1;
+            }
+        }
+        retorna conta;
+    }
+
+    mutuos(): (texto, texto)[] {
+        var pares: (texto, texto)[] = [];
+        para cada (a, lista) em isto.segue {
+            para cada b em lista {
+                se a < b e a em isto.segue[b] { pares.adicionar((a, b)); }
+            }
+        }
+        retorna pares;
+    }
+
+    sugestoes(eu: texto): texto[] {
+        var r: texto[] = [];
+        para cada amigo em isto.segue[eu] {
+            para cada x em isto.segue[amigo] {
+                se x != eu e nao (x em isto.segue[eu]) e nao (x em r) { r.adicionar(x); }
+            }
+        }
+        retorna r;
+    }
+}
+
+var rede = novo Rede();
+rede.seguir("lia", "teo");
+rede.seguir("teo", "lia");
+rede.seguir("teo", "rui");
+rede.seguir("rui", "eva");
+rede.seguir("eva", "rui");
+rede.seguir("lia", "eva");
+rede.seguir("eva", "noa");
+para cada (nome, n) em rede.seguidores() { escreva(nome, "tem", n, "seguidores"); }
+escreva("se seguem:", rede.mutuos());
+escreva("para lia:", rede.sugestoes("lia"));

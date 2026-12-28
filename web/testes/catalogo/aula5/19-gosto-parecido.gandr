@@ -1,0 +1,34 @@
+/* Duas pessoas deram nota para os mesmos filmes.
+   Quantos pares de filmes elas poem em ordem trocada?
+   (inversoes, contadas dentro do merge) */
+funcao conta(v: inteiro[]): (inteiro[], inteiro) {
+    se v.tamanho() < 2 { retorna (v, 0); }
+    var meio = v.tamanho() / 2;
+    var (a, ia) = conta(v[:meio]);
+    var (b, ib) = conta(v[meio:]);
+    var junto: inteiro[] = [];
+    var trocas = ia + ib;
+    var i, j = 0, 0;
+    enquanto i < a.tamanho() e j < b.tamanho() {
+        se a[i] <= b[j] {
+            junto.adicionar(a[i]);
+            i++;
+        } senao {
+            junto.adicionar(b[j]);
+            j++;
+            trocas += a.tamanho() - i;
+        }
+    }
+    retorna (junto + a[i:] + b[j:], trocas);
+}
+
+var filmes = ["Bacurau", "Central", "Cidade", "Tropa", "Auto", "Estomago"];
+var ordemDaIris = [0, 1, 2, 3, 4, 5];
+var ordemDoJoca = [1, 0, 2, 4, 3, 5];
+var ordemDaNina = [5, 3, 4, 1, 2, 0];
+
+para cada (nome, ordem) em [("Joca", ordemDoJoca), ("Nina", ordemDaNina)] {
+    var (_, t) = conta(ordem);
+    escreva("Iris e ${nome}: ${t} pares trocados de 15");
+}
+escreva("favoritos:", filmes[ordemDaIris[0]], filmes[ordemDoJoca[0]], filmes[ordemDaNina[0]]);

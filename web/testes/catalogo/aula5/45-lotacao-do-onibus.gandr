@@ -1,0 +1,21 @@
+// cada passagem vendida: (sobe no ponto, desce no ponto, pessoas)
+var passagens = [(0, 3, 12), (1, 4, 15), (0, 2, 9), (3, 5, 20), (2, 5, 11), (1, 3, 6)];
+var pontos = ["Garagem", "Centro", "Feira", "Hospital", "Campus", "Praia"];
+var lugares = 40;
+
+var mudou = [0, 0, 0, 0, 0, 0];
+para cada p em passagens {
+    mudou[p.0] += p.2;
+    mudou[p.1] -= p.2;
+}
+
+var dentro = 0;
+var cheio: texto[] = [];
+para i de 0 ate 5 faca
+    dentro += mudou[i];
+    escreva(pontos[i].preencherDireita(10), "#".repetir(dentro / 5), dentro);
+    se dentro > lugares entao
+        cheio.adicionar(pontos[i]);
+    fimse
+fimpara
+se cheio.vazio() { escreva("todo mundo sentado"); } senao { escreva("gente em pe saindo de", cheio.juntar(" e ")); }

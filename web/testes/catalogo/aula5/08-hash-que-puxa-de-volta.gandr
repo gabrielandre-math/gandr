@@ -1,0 +1,57 @@
+// Tabela com sondagem linear. Ao remover, em vez de marcar a casa,
+// os vizinhos da frente voltam para o lugar deles.
+const M = 7;
+var chaves: vetor<texto?> = [nulo para cada i em 0..M];
+var fones: texto[] = ["" para cada i em 0..M];
+
+funcao espalha(s: texto): inteiro {
+    var soma = 0;
+    para cada c em s { soma += c.codigo(); }
+    retorna soma % M;
+}
+
+funcao acha(s: texto): inteiro {
+    var i = espalha(s);
+    enquanto chaves[i] != nulo {
+        se chaves[i] == s { retorna i; }
+        i = (i + 1) % M;
+    }
+    retorna -1 - i;    // negativo: nao achou, mas a casa livre e essa
+}
+
+funcao guarda(s: texto, fone: texto) {
+    var i = acha(s);
+    se i < 0 { i = -1 - i; }
+    chaves[i] = s;
+    fones[i] = fone;
+}
+
+funcao apaga(s: texto) {
+    var buraco = acha(s);
+    se buraco < 0 { escreva(s, "nao estava"); retorna; }
+    chaves[buraco] = nulo;
+    var j = (buraco + 1) % M;
+    enquanto chaves[j] != nulo {
+        var casa = espalha(chaves[j]!);
+        // distancia da casa certa ate j e ate o buraco
+        se (j - casa + M) % M >= (j - buraco + M) % M {
+            chaves[buraco] = chaves[j];
+            fones[buraco] = fones[j];
+            chaves[j] = nulo;
+            buraco = j;
+        }
+        j = (j + 1) % M;
+    }
+}
+
+guarda("ana", "9911");
+guarda("naa", "9922");
+guarda("bia", "9933");
+guarda("ivo", "9944");
+guarda("aan", "9955");
+escreva(chaves);
+apaga("ana");
+apaga("leo");
+escreva(chaves);
+var p = acha("aan");
+escreva("aan:", fones[p], "na casa", p);

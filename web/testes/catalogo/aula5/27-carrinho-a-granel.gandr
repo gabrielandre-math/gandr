@@ -1,0 +1,37 @@
+classe Granel implementa Comparavel<Granel> {
+    produto: texto;
+    quilos: real;
+    valor: real;
+
+    construtor(produto: texto, quilos: real, valor: real) {
+        isto.produto = produto;
+        isto.quilos = quilos;
+        isto.valor = valor;
+    }
+
+    obter porQuilo: real { retorna isto.valor / isto.quilos; }
+
+    // quem vale mais por quilo vem antes
+    comparar(outro: Granel): inteiro {
+        retorna outro.porQuilo.comparar(isto.porQuilo);
+    }
+}
+
+var barraca = [
+    novo Granel("castanha", 2.0, 90.0),
+    novo Granel("feijao", 10.0, 80.0),
+    novo Granel("cacau", 4.0, 120.0),
+    novo Granel("cafe", 3.0, 105.0),
+    novo Granel("milho", 8.0, 24.0)
+];
+
+var cabe = 11.0;
+var total = 0.0;
+para cada g em ordenado(barraca) {
+    se cabe <= 0 { sustar; }
+    var leva = minimo(cabe, g.quilos);
+    cabe -= leva;
+    total += leva * g.porQuilo;
+    escreva("${leva:.1} kg de ${g.produto}");
+}
+escreva("valor na sacola: ${total:.2}");
