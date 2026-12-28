@@ -33,6 +33,8 @@ export interface Objetos {
   nomesEmPe?: boolean;
   /** Cartões sem o nome da classe e com a letra dos campos menor: muitos iguais numa árvore. */
   curtos: boolean;
+  /** Só o que diz quem cada um é e o que muda: muitos cartões numa tela estreita. */
+  enxuto?: boolean;
   /** Os que um vetor guarda. */
   doVetor: Set<number>;
   /** Cada lista ligada em linhas, na ordem dela. */
@@ -94,13 +96,14 @@ const MUITAS_SETAS = 6;
 /** O construtor deste objeto ainda está rodando? */
 const emObra = (p: Passo, id: number) => p.quadros.some((q) => ehConstrutor(q.funcao) && q.variaveis.some((v) => v.nome === 'isto' && v.valor.ref === id));
 /** Os objetos que aparecem como linhas de uma tabela em cada passo. */
-export type NasLinhas = (p: Passo) => Set<number>;
+export type NasLinhas = ((p: Passo) => Set<number>) & { parados?: Set<string> };
 /** O campo leva a um objeto que já está numa tabela: em vez da seta, o cartão diz o nome dele. */
 const peloNome = (p: Passo, id: number, v: Valor, linhas: NasLinhas) => ehRef(v) && (linhas(p).has(v.ref) || !!p.donos?.has(id)) && p.montao[String(v.ref)]?.classe !== p.montao[String(id)].classe && nomeDeObjeto(p, v.ref).startsWith('"');
 /** O que um cartão escreve: os campos com um valor, sem a ligação de um nó que não leva a lugar nenhum nem o que o erro guarda para si. */
 export const camposDoCartao = (p: Passo, id: number, ligam: Set<string>, linhas: NasLinhas) => {
   // no meio do construtor, um campo nulo é só um que ainda não foi preenchido
-  const todos = Object.entries(p.montao[String(id)]?.campos ?? {}).filter(([, v]) => !ehRef(v) || ehOpcao(p, v.ref) || peloNome(p, id, v, linhas));
+  const classe = p.montao[String(id)]?.classe;
+  const todos = Object.entries(p.montao[String(id)]?.campos ?? {}).filter(([n, v]) => (!ehRef(v) || ehOpcao(p, v.ref) || peloNome(p, id, v, linhas)) && !linhas.parados?.has(`${classe}.${n}`));
   const cs = emObra(p, id) ? todos.filter(([, v]) => v.tipo !== 'nulo') : todos;
   const nomes = Object.keys(p.montao[String(id)]?.campos ?? {});
   const erro = nomes.includes('mensagem') && nomes.includes('pilha');
@@ -137,6 +140,40 @@ function linhasDoCartao(p: Passo, id: number, ligam: Set<string>, linhasDe: NasL
     return { nome, linhas, y };
   });
   return { campos, h, mais: cs.length - campos.length };
+}
+/**
+ * Os campos (`Livro.codigo`) que o programa nunca muda depois de criar o objeto. O primeiro texto diz
+ * quem ele é, e por isso não conta; e nenhum cartão fica sem campo nenhum.
+ */
+export function camposParados(passos: Passo[], soltos: (p: Passo) => number[]): Set<string> {
+  const eram = new Map<string, string>();
+  const [todos, mudam, titulo] = [new Map<string, Set<string>>(), new Set<string>(), new Map<string, string>()];
+  const vistos = new Map<number, unknown[]>();
+  for (const p of passos)
+    for (const id of soltos(p)) {
+      const o = p.montao[String(id)];
+      if (!o?.campos || !o.classe || emObra(p, id)) continue;
+      const dentro = Object.values(o.campos).map((v) => (ehRef(v) ? p.montao[String(v.ref)] : undefined));
+      const antes = vistos.get(id);
+      if (antes && antes[0] === o && dentro.every((x, k) => antes[k + 1] === x)) continue;
+      vistos.set(id, [o, ...dentro]);
+      const deles = todos.get(o.classe) ?? todos.set(o.classe, new Set()).get(o.classe)!;
+      for (const [n, v] of Object.entries(o.campos)) {
+        const c = ehRef(v) ? p.montao[String(v.ref)] : undefined;
+        // o que leva a outro objeto é uma seta, e a coleção de objetos, várias
+        if (c && (c.campos ? !ehOpcao(p, v.ref!) : !c.itens?.length && !c.entradas || [...(c.itens ?? []), ...(c.entradas ?? []).flat()].some(ehRef))) { mudam.add(`${o.classe}.${n}`); continue; }
+        const vale = c?.itens ? c.itens.map((x) => x.texto).join() : c?.entradas ? c.entradas.map(([a, b]) => `${a.texto}:${b.texto}`).join() : c ? (c.classe ?? '') : (v.texto ?? '');
+        if (v.tipo === 'texto' && !titulo.has(o.classe)) titulo.set(o.classe, n);
+        const k = `${id}.${n}`;
+        if (eram.has(k) && eram.get(k) !== vale) mudam.add(`${o.classe}.${n}`);
+        eram.set(k, vale);
+        deles.add(n);
+      }
+    }
+  return new Set([...todos].flatMap(([classe, ns]) => {
+    const saem = [...ns].filter((n) => !mudam.has(`${classe}.${n}`) && titulo.get(classe) !== n);
+    return saem.length === ns.size ? [] : saem.map((n) => `${classe}.${n}`);
+  }));
 }
 export function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[], gs: Guardados, nasLinhas: NasLinhas): Elenco | null {
   const pesos: [Passo, number][] = [];

@@ -15,7 +15,7 @@ import { doLado, emCimaDe, emEscala, type Bloco, type Ordem } from './planta';
 import { cercoDe, comPapeis, dividir, type Enquadre, enquadrar, type Fixas, juntar, type Montavel, naVaga, planejar, type Plano, quantasMexem, unir, type Vagas } from './vagas';
 import { blocoDaAnonima, blocoDeRecolhidas, blocoDeVariaveis, type CaixaDeVariavel, type VagasDasCaixas, caixasDe, emLinhas, LARGURAS, MAXIMO_DE_CAIXAS, nomesDaAnonima, osQueCabem, recolher, type Recolhida } from './caixas';
 import { atras, cruzam, pelosVaos } from './desvio';
-import { arrumarObjetos, blocoDeObjetos, curva, daCasa, type Objetos, reunirObjetos, soltosDe } from './cartoes';
+import { arrumarObjetos, blocoDeObjetos, camposParados, curva, daCasa, type NasLinhas, type Objetos, reunirObjetos, soltosDe } from './cartoes';
 import { acharGuardados, medidaDoGuardado, nosGuardados, repartir } from './guardados';
 import { acharFichas, blocosDeFicha, nasFichas } from './ficha';
 import { acharComparados, acharParalelos, classesDeFuncao } from './juntos';
@@ -112,6 +112,19 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         const o = arrumarObjetos(elenco, larg, descendo, curtos);
         if (!os.some((x) => Math.abs(x.w - o.w) < 4 && Math.abs(x.h - o.h) < 4)) os.push(o);
       }
+    // muitos cartões no telefone: o que o programa nunca muda sai deles antes de a letra diminuir
+    const parados = estreita && !elenco.filas && !elenco.umaClasse && elenco.usados.length > 8 ? camposParados(passos, soltos) : new Set<string>();
+    if (parados.size) {
+      const linhas: NasLinhas = Object.assign((p: Passo) => nasLinhas(p), { parados });
+      const classeDe = (id: number) => elenco.depois.get(id)?.montao[String(id)]?.classe;
+      const enxuto = reunirObjetos(passos, soltos, new Map([...guardados].filter(([, g]) => !parados.has(`${classeDe(g.dono)}.${g.campo}`))), linhas);
+if (enxuto)
+        for (const descendo of [true, false])
+          for (const larg of [600, 780, 920, 1060, 1240]) {
+            const o = arrumarObjetos(enxuto, larg, descendo, false);
+            if (!os.some((x) => x.enxuto && Math.abs(x.w - o.w) < 4 && Math.abs(x.h - o.h) < 4)) os.push({ ...o, enxuto: true });
+          }
+    }
     // um embaixo do outro, o nome fica do lado; lado a lado, a largura é dos cartões
     const ladoALado = (o: Objetos) => { const ys = [...new Set(o.onde.values())].map((l) => Math.round(l.y)); return new Set(ys).size < ys.length; };
     return estreita ? os.map((o) => ({ ...o, nomesEmPe: ladoALado(o) })) : os;
@@ -628,7 +641,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const r = recortes.get(`${faseDe(p)}/${i}`);
     return r ? { ...b, w: Math.max(200, r.w), h: r.h + (b.h - objetos[i].h), por: (m, x, y) => b.por(m, x - r.x, y - r.y) } : b;
   };
-  const formasDosObjetos = (e: Montagem) => objetos.map((o, i) => ({ ...noRecorte(blocoDeObjetos(e, o, ultimo, soltos), e.passo, i), perde: (i ? 0.03 : 0) + (o.curtos ? 0.12 : 0) + ([...o.guardados.values()].flat().some((g) => g.n <= 8 && medidaDoGuardado(g, o.largo).linhas > 1) ? 0.3 : 0) }));
+  const formasDosObjetos = (e: Montagem) => objetos.map((o, i) => ({ ...noRecorte(blocoDeObjetos(e, o, ultimo, soltos), e.passo, i), perde: (i ? 0.03 : 0) + (o.curtos ? 0.12 : 0) + (o.enxuto ? 0.1 : 0) + ([...o.guardados.values()].flat().some((g) => g.n <= 8 && medidaDoGuardado(g, o.largo).linhas > 1) ? 0.3 : 0) }));
   /** As caixas e as estruturas recolhidas, cada uma em mais de uma largura. */
   const formasDasCaixas = (cs: CaixaDeVariavel[], p: Passo, escondidas: number): Bloco[] => {
     // uma variável que só ganha caixa quando a estrutura dela vira uma linha também precisa do lugar inteiro
@@ -714,7 +727,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const caixas = caixasDe(p, (id) => seguros.has(id) || soNoPlano.has(id) || (tem && guardados.has(id)) || (tem && !!comLugar?.has(id)), estreita, ordem, comNome).filter((c) => !noVertice.has(c.nome) && !nosNos.has(c.nome) && !vista.semCaixa?.includes(c.nome));
     const soltas = caixas.filter((c) => !daAnonima.has(c.nome));
     const cs = asQueCabem(soltas, p);
-    if (soltas.length < caixas.length) ms.push({ papel: 'anonima', formas: [blocoDaAnonima([...daAnonima].flatMap((n) => caixas.filter((c) => c.nome === n)), maximo, cortar(p.pronta?.nome ?? nomeDaChamada(p, p.quadros.length - 1), 24))] });
+    if (soltas.length < caixas.length) ms.push({ papel: 'anonima', formas: (estreita ? [maximo, 620, 460] : [maximo]).map((m, i) => ({ ...blocoDaAnonima([...daAnonima].flatMap((n) => caixas.filter((c) => c.nome === n)), m, cortar(p.pronta?.nome ?? nomeDaChamada(p, p.quadros.length - 1), 24)), ...(i && { id: `a${m}` }) })) });
     if (recolhidas.length) ms.push({ papel: 'recolhidas', formas: formasDasRecolhidas(recolhidas), peso: 0.4 });
     const dasCaixas = formasDasCaixas(cs, p, soltas.length - cs.length);
     if (dasCaixas[0].w) ms.push({ papel: 'caixas', formas: dasCaixas, peso: 0.6 });
@@ -966,7 +979,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
             const cede = [...la.lugares].some(([papel, l]) => papel !== 'chamadas' && (daqui.lugares.get(papel)?.id !== l.id || daqui.lugares.get(papel)!.escala < l.escala * 0.97));
             if (cede) return false;
           }
-          return menor >= (estreita ? 0.33 : como === 'todas' ? 0.5 : 0.43) || menor >= Math.max(x.planta.menor * 0.85, 0.36);
+          return menor >= (como === 'todas' ? (estreita ? 0.33 : 0.5) : estreita ? 0.3 : 0.43) || menor >= Math.max(x.planta.menor * 0.85, 0.36);
         });
         if (!cabem) continue;
         chamadasEm = como;
