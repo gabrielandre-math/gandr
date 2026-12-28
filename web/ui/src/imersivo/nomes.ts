@@ -1,5 +1,6 @@
 // Os nomes das variáveis em cima dos nós de um desenho do núcleo: qual é o da
 // chamada de agora, e para onde cada um volta quando uma chamada acaba.
+import { posicoesDosNos } from './acesos';
 import { ehRef, variavel, type Caixa, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 
 /** De cada nome que aponta para um nó: o nome, o nó e a chave do texto dele. O segundo `p` da cena é `nome:p~1`. */
@@ -11,6 +12,36 @@ export function nomesDosNos(d: Pick<Desenho, 'apontam'>): { nome: string; no: st
     const mais = n ? `~${n}` : '';
     return { nome, no, texto: `nome:${nome}${mais}`, linha: `nome:${nome}.l${mais}` };
   });
+}
+
+/**
+ * De que nó é cada texto do desenho: o nome é de quem ele aponta, e a nota, do nó em que ela foi escrita.
+ * Quem muda os nós de lugar leva o texto junto por aqui: o nó mais perto pode ser o do lado.
+ */
+export type Donos = { get(q: Peca): string | undefined };
+export function donosDosTextos(d: Pick<Desenho, 'apontam'>): Donos {
+  const nomes = new Map(nomesDosNos(d).flatMap((x) => [[x.texto, x.no], [x.linha, x.no]]));
+  return { get: (q) => nomes.get(q.chave ?? '') ?? (q.tipo === 'texto' ? /^(.+)\.r\d*$/.exec(q.chave ?? '')?.[1] : undefined) };
+}
+
+/** De onde a onde vai um texto do desenho. */
+const larguraDoNome = (q: Peca): [number, number] => {
+  const w = (q.texto ?? '').length * 7.4;
+  const x = q.ancora === 'middle' ? q.x! - w / 2 : q.ancora === 'end' ? q.x! - w : q.x!;
+  return [x, x + w];
+};
+/**
+ * Um nome que cairia em cima do nome de outro nó, no vão entre duas fileiras. Empilhado, ele ficaria mais
+ * perto do outro nó que do dele: vai um pouco para o lado ou para o outro lado do nó. Nada quando os que já
+ * estão ali são todos do mesmo nó, ou quando não há outro lugar.
+ */
+export function semBaterEmOutro(novo: Peca, pecas: Peca[], no: string, donos: Donos, [cx, cy]: [number, number]): Peca | null {
+  const nomes = pecas.filter((q) => q.tipo === 'texto' && q.chave?.startsWith('nome:') && q.chave !== novo.chave);
+  const bate = (a: Peca) => nomes.filter((q) => Math.abs(q.y! - a.y!) < 13 && larguraDoNome(q)[0] < larguraDoNome(a)[1] + 3 && larguraDoNome(a)[0] < larguraDoNome(q)[1] + 3);
+  if (!bate(novo).some((q) => donos.get(q) !== no)) return null;
+  const naPeca = (a: Peca) => pecas.some((q) => (q.tipo === 'caixa' || q.tipo === 'circulo') && Math.abs(meio(q)[1] - a.y! + 4) < (q.altura ?? q.r! * 2) / 2 + 7 && meio(q)[0] - (q.largura ?? q.r! * 2) / 2 < larguraDoNome(a)[1] && larguraDoNome(a)[0] < meio(q)[0] + (q.largura ?? q.r! * 2) / 2);
+  const outroLado: Peca = novo.ancora === 'middle' ? { ...novo, y: 2 * cy - novo.y! + 8 } : { ...novo, x: 2 * cx - novo.x!, ancora: novo.ancora === 'end' ? 'start' : 'end' };
+  return [...[5, -5, 10, -10].map((dx) => ({ ...novo, x: novo.x! + dx })), outroLado].find((q) => !bate(q).length && !naPeca(q)) ?? null;
 }
 
 /** Com dois nomes iguais à vista, os que são de outra chamada: só o da chamada de agora fica forte. */
@@ -25,6 +56,12 @@ export function nomesDeFora(d: Desenho, p: Passo): string[] {
 }
 
 const meio = (q: Peca): [number, number] => (q.tipo === 'circulo' ? [q.cx!, q.cy!] : [q.x! + (q.largura ?? 0) / 2, q.y! + (q.altura ?? 0) / 2]);
+/** O nó `no` em que o nome está: no meio de uma troca o mesmo objeto está em duas casas (`o3` e `o3~1`), e vale a do nome. */
+export const noDoNome = (pecas: Peca[], no: string, texto: Peca | undefined): Peca | undefined => {
+  const nos = pecas.filter((q) => (q.tipo === 'caixa' || q.tipo === 'circulo') && q.chave?.replace(/~\d+$/, '') === no);
+  const longe = (q: Peca) => Math.hypot(meio(q)[0] - texto!.x!, meio(q)[1] - texto!.y!);
+  return nos.length < 2 || !texto ? nos[0] : nos.reduce((a, b) => (longe(b) < longe(a) ? b : a));
+};
 const levar = (q: Peca, dx: number, dy: number): Peca => ({ ...q, ...(q.cx === undefined ? {} : { cx: q.cx + dx, cy: q.cy! + dy }), ...(q.x === undefined ? {} : { x: q.x + dx, y: q.y! + dy }), pontos: q.pontos?.map(([x, y]): [number, number] => [x + dx, y + dy]) });
 
 /**
@@ -50,6 +87,9 @@ export function comNomesDeQuemVoltou(d: Desenho, dele: Desenho, p: Passo): Desen
     // num monte, a variável diz a posição, e o nome fica no item que está nela agora
     const naPosicao = v?.tipo === 'inteiro' ? p.montao[String(d.id % 1e9)]?.itens?.[Number(v.texto)] : undefined;
     if (ehRef(naPosicao) && nos.has(`o${naPosicao.ref}`)) return [{ ...x, no: `o${naPosicao.ref}`, era: x.no }];
+    // na árvore de um vetor de números, é o nó da posição
+    const naCasa = v?.tipo === 'inteiro' && !/^o\d+$/.test(x.no) ? posicoesDosNos(d, p).find((o) => o.k === Number(v.texto))?.no : undefined;
+    if (naCasa) return [{ ...x, no: naCasa, era: x.no }];
     const no = /^o\d+$/.test(x.no) && ehRef(v) && !eram.some((o) => o !== x && o.nome === x.nome) ? `o${v.ref}` : x.no;
     return nos.has(no) ? [{ ...x, no, era: x.no }] : [];
   });
@@ -61,8 +101,10 @@ export function comNomesDeQuemVoltou(d: Desenho, dele: Desenho, p: Passo): Desen
   const pecas = d.cena.pecas.filter((q) => !deNomes.has(q.chave ?? ''));
   /** Quantos nomes cada nó já tem, para o próximo ficar em cima. */
   const postos = new Map<string, number>();
+  const donos = donosDosTextos({ apontam: [...vao, ...daChamada].map((x): [string, string] => [x.nome, x.no]) });
   for (const x of vao) {
-    const [texto, antes, agora] = [antigos.get(x.texto), antigos.get(x.era), nos.get(x.no)!];
+    const [texto, agora] = [antigos.get(x.texto), nos.get(x.no)!];
+    const antes = noDoNome(dele.cena.pecas, x.era, texto);
     if (!texto || !antes) continue;
     const [[x0, y0], [x1, y1]] = [meio(antes), meio(agora)];
     const n = postos.get(x.no) ?? 0;
@@ -71,6 +113,11 @@ export function comNomesDeQuemVoltou(d: Desenho, dele: Desenho, p: Passo): Desen
     // outro nome já está ali
     const ja = pecas.filter((q) => q.tipo === 'texto' && q.chave?.startsWith('nome:') && Math.abs(q.x! - novo.x!) < 40 && Math.abs(q.y! - novo.y!) < 13);
     const paraCima = novo.y! < y1;
+    const aoLado = semBaterEmOutro(novo, pecas, x.no, donos, [x1, y1]);
+    if (aoLado) {
+      pecas.push(aoLado);
+      continue;
+    }
     pecas.push(ja.length ? { ...novo, y: paraCima ? Math.min(...ja.map((q) => q.y!)) - 14 : Math.max(...ja.map((q) => q.y!)) + 14 } : novo);
     const linha = antigos.get(x.linha);
     if (linha && !n) pecas.push(levar(linha, x1 - x0, y1 - y0));
@@ -115,10 +162,16 @@ function comOsPonteirosDe(d: Desenho, de: Desenho): Desenho {
   const novos = nomesDosNos(de).filter((x) => !tem.has(x.nome) && nos.has(x.no) && la.has(x.no) && la.has(x.texto));
   if (!novos.length) return d;
   const pecas = [...d.cena!.pecas];
+  const donos = donosDosTextos({ apontam: [...(d.apontam ?? []), ...novos.map((x): [string, string] => [x.nome, x.no])] });
   for (const x of novos) {
     const [[x0, y0], [x1, y1]] = [meio(la.get(x.no)!), meio(nos.get(x.no)!)];
     const novo = levar(la.get(x.texto)!, x1 - x0, y1 - y0);
     const ja = pecas.filter((q) => q.tipo === 'texto' && q.chave?.startsWith('nome:') && Math.abs(q.x! - novo.x!) < 40 && Math.abs(q.y! - novo.y!) < 32);
+    const aoLado = semBaterEmOutro(novo, pecas, x.no, donos, [x1, y1]);
+    if (aoLado) {
+      pecas.push(aoLado);
+      continue;
+    }
     pecas.push(ja.length ? { ...novo, y: Math.min(...ja.map((q) => q.y!)) - 14 } : novo);
     const linha = la.get(x.linha);
     if (linha && !ja.length) pecas.push(levar(linha, x1 - x0, y1 - y0));

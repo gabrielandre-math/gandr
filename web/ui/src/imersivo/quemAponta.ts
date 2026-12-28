@@ -1,5 +1,6 @@
 // Os nomes que apontam para as peças de um desenho do núcleo, levados de um
 // passo para o outro: a função acabou, mas a linha que se vê ainda é dela.
+import { donosDosTextos, noDoNome, semBaterEmOutro } from './nomes';
 import type { Desenho, Peca } from './rastro';
 
 const centro = (q: Peca): [number, number] => (q.tipo === 'circulo' ? [q.cx!, q.cy!] : [q.x! + (q.largura ?? 0) / 2, q.y! + (q.altura ?? 0) / 2]);
@@ -23,15 +24,17 @@ export function comOsNomesDe(d: Desenho, antes: Desenho, posicao: (nome: string)
   let pecas = d.cena.pecas;
   const ficam: [string, string][] = [];
   for (const [nome, chave] of faltam) {
-    const la = antes.cena.pecas.find((q) => q.chave === chave);
+    const mais = antes.cena.pecas.filter(doNome(nome));
+    const texto = mais.find((q) => q.tipo === 'texto');
+    const la = noDoNome(antes.cena.pecas, chave, texto);
     const lugar = posicao(nome);
     const noLugar = pecas.find((q) => lugar && q.chave === lugar) ?? (la && lugar !== null ? pecas.find((q) => q.tipo === la.tipo && q.chave && Math.hypot(centro(q)[0] - centro(la)[0], centro(q)[1] - centro(la)[1]) < 1) : undefined);
     const aqui = noLugar ?? pecas.find((q) => q.chave === chave);
-    const mais = antes.cena.pecas.filter(doNome(nome));
-    const texto = mais.find((q) => q.tipo === 'texto');
     if (!la || !aqui || !texto) continue;
     const [[x0, y0], [x1, y1]] = [centro(la), centro(aqui)];
-    const novo = andar(texto, x1 - x0, y1 - y0);
+    const reto = andar(texto, x1 - x0, y1 - y0);
+    const aoLado = semBaterEmOutro(reto, pecas, aqui.chave!, donosDosTextos({ apontam: [...(d.apontam ?? []), ...ficam] }), [x1, y1]);
+    const novo = aoLado ?? reto;
     // no lugar dele há uma peça: escrito em cima dela, ninguém o leria
     const meia = novo.texto!.length * 3.8;
     const [cx, cy] = [novo.x! + (novo.ancora === 'start' ? meia : novo.ancora === 'end' ? -meia : 0), novo.y!];
@@ -41,8 +44,8 @@ export function comOsNomesDe(d: Desenho, antes: Desenho, posicao: (nome: string)
     const nomes = pecas.filter((q) => q.tipo === 'texto' && q.chave?.startsWith('nome:') && Math.abs(q.x! - novo.x!) < Math.max(40, (q.texto!.length + novo.texto!.length) * 3.8 + 4));
     const sentido = novo.y! < y1 ? -1 : 1;
     let y = novo.y!;
-    for (let ja = nomes.find((q) => Math.abs(q.y! - y) < 14); ja; ja = nomes.find((q) => Math.abs(q.y! - y) < 14)) y = ja.y! + 15 * sentido;
-    pecas = y !== novo.y ? [...pecas, { ...novo, y }] : [...pecas, novo, ...mais.filter((q) => q !== texto).map((q) => andar(q, x1 - x0, y1 - y0))];
+    for (let ja = aoLado ? undefined : nomes.find((q) => Math.abs(q.y! - y) < 14); ja; ja = nomes.find((q) => Math.abs(q.y! - y) < 14)) y = ja.y! + 15 * sentido;
+    pecas = aoLado || y !== novo.y ? [...pecas, { ...novo, y }] : [...pecas, novo, ...mais.filter((q) => q !== texto).map((q) => andar(q, x1 - x0, y1 - y0))];
     ficam.push([nome, aqui.chave!]);
   }
   if (!ficam.length) return d;

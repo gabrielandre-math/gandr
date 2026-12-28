@@ -4,7 +4,7 @@ import { novo, type Ator } from './arranjo';
 import { arvoreDeitada, deLado, deOutroJeito, emDuasColunas, grafoDeitado, grafoEmPe, notasEmbaixo } from './emPe';
 import { noGrafo, type NoGrafo } from './grafo';
 import { ehRef, type Desenho, type Passo, type Peca } from './rastro';
-import { nomesDeFora } from './nomes';
+import { donosDosTextos, nomesDeFora, type Donos } from './nomes';
 import { emEscala, type Bloco } from './planta';
 import { cenasDe, comPares, CRESCE, estaPronta, larguraDe, naTela, type Tamanhos, titulo } from './medidas';
 
@@ -171,7 +171,7 @@ export function fileirasDeNos(c: CenaDoNucleo) {
  * Uma fila de nós mais larga do que a tela continua na linha de baixo, com
  * `porLinha` nós em cada uma e a ligação pela margem.
  */
-export function dobrar(c: CenaDoNucleo, porLinha: number): CenaDoNucleo {
+export function dobrar(c: CenaDoNucleo, porLinha: number, donos?: Donos): CenaDoNucleo {
   const { fs, maior } = fileirasDeNos(c);
   const nos = fs[maior]?.nos.sort((a, b) => meioDe(a).x - meioDe(b).x) ?? [];
   const dobras = Math.ceil(nos.length / porLinha);
@@ -186,9 +186,17 @@ export function dobrar(c: CenaDoNucleo, porLinha: number): CenaDoNucleo {
   const comAndares = c.pecas.some((q) => /\.p\d+$/.test(q.chave ?? ''));
   const alto = Math.min(baixo, c.altura) - Math.max(cima, 0) + 26 + (comAndares ? 7 * Math.max(...c.pecas.map(andarDe)) + 8 : 0);
   const comeca = [0, ...cortes.map((k) => k - 28)];
-  const vai = ([x, y]: [number, number], l: number): [number, number] => [x - comeca[l], y > cima && y < baixo ? y + l * alto : y >= baixo ? y + (dobras - 1) * alto : y];
+  const vai = ([x, y]: [number, number], l: number, dela = y): [number, number] => [x - comeca[l], dela > cima && dela < baixo ? y + l * alto : dela >= baixo ? y + (dobras - 1) * alto : y];
+  /** O nome que está no vão entre duas fileiras vai com o nó dele, e não com a fileira mais perto. */
+  const doDono = (q: Peca) => { const no = donos?.get(q); const o = no && c.pecas.find((x) => ehNo(x) && x.chave === no); return o ? meioDe(o) : undefined; };
   const largura = Math.max(...[...cortes, c.largura].map((fim, i) => fim - comeca[i])) + 20;
   const pecas = c.pecas.map((q): Peca => {
+    const dono = doDono(q);
+    if (dono && q.tipo === 'texto') {
+      const [x, y] = vai([q.x!, q.y!], linhaDe(dono.x), dono.y);
+      return { ...q, x, y };
+    }
+    if (dono && q.tipo === 'linha') return { ...q, pontos: q.pontos?.map((p) => vai(p, linhaDe(dono.x), dono.y)) };
     if (q.tipo !== 'linha') {
       const l = linhaDe(q.tipo === 'texto' ? q.x! : meioDe(q).x);
       const [x, y] = vai(q.tipo === 'circulo' ? [q.cx!, q.cy!] : [q.x!, q.y!], l);
@@ -361,7 +369,7 @@ export function blocosDaCena(desenho: Desenho, p: Passo, t: Tamanhos, estreita: 
   const larga = recuada ? Math.max(...t.fases.map((f) => f.cena.get(d.id)?.[0] ?? 0)) : 0;
   const lista = recuada && larga > (seguro ? 420 : 620) ? deLado(d, p) : null;
   if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, p, g, daChamada.get(p), apagadas), id: 'recuada', perde: d.irmaos ? 0.05 : !seguro ? 0.6 : recuada!.varios ? 0.2 : 0.4 });
-  c.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(naTela(d, false), porLinha), [w, h], t, p, g, daChamada.get(p), apagadas), id: `dobra${i}`, perde: 0.05 * (i + 1) }));
+  c.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(naTela(d, false), porLinha, donosDosTextos(d)), [w, h], t, p, g, daChamada.get(p), apagadas), id: `dobra${i}`, perde: 0.05 * (i + 1) }));
   // a que não se quebra pode vir com a letra menor, para as outras não encolherem junto
   const menores = (b: Bloco) => [0.8, 0.64, 0.5].map((k) => ({ ...emEscala(b, k), id: `${b.id ?? 0}/${k}`, k }));
   const lugarVirado = c.virados.get(d.id);
