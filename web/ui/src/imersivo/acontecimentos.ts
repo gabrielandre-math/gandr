@@ -1702,8 +1702,23 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     /** Os objetos que a linha de quem chamou mudou no mesmo passo em que a última linha da função acabou. */
     let esperam = new Set<number>();
     /** A última linha de uma função que não devolve nada: o que ela mudou aparece nela, antes de a função acabar. */
+    let permutou = false;
+    /** `v[i], v[j] = v[j], v[i]`: os dois trocam de lugar de uma vez. Na última linha de uma função, antes de ela voltar. */
+    const permutar = () => {
+      const permuta = permutou || troca ? null : permutaEm(a, b);
+      if (!permuta) return;
+      permutou = true;
+      const v = itens(b, permuta.id)!;
+      const [x, y] = [oValor(v[permuta.q], b), oValor(v[permuta.p], b)];
+      const d = b.desenhos.find((z) => z.id === permuta.id)!;
+      contarTroca(permuta);
+      feitos.add(permuta.id);
+      por(k, 'permuta', agora(), 1200, [`${maiuscula(x)} e ${y} trocam de lugar. `, `Agora ${y} está na posição ${permuta.p} e ${x} na ${permuta.q}.`], { alvo: { pecas: [chaveDaCasa(d, b, pecas, 0, permuta.p), chaveDaCasa(d, b, pecas, 0, permuta.q)] }, marco: 'troca' });
+      ultimaTroca.fim = saida.length;
+    };
     const contarOFim = (dele: number | undefined) => {
       voltando = true;
+      if (dele === undefined) permutar();
       // o construtor não devolve nada, e o que muda fora do objeto é da linha que o recebe: `fila.adicionar(novo Senha(x))`
       const mudou = (id: string) => Object.entries(b.montao[id].campos ?? {}).flatMap(([n, v]) => (a.montao[id]?.campos && !mesmo(a.montao[id].campos![n], v) ? [n] : []));
       if (A - B > 1) esperam = new Set(Object.keys(b.montao).filter((id) => a.montao[id] !== b.montao[id] && ((ns) => ns.length && !ns.some((n) => new RegExp(`(?:^|[^\\p{L}\\d_])${literalmente(n)}(?![\\p{L}\\d_])`, 'u').test(trecho)))(mudou(id))).map(Number));
@@ -2015,16 +2030,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       }
       continue;
     }
-    const permuta = permutaEm(a, b);
-    if (permuta) {
-      const v = itens(b, permuta.id)!;
-      const [x, y] = [oValor(v[permuta.q], b), oValor(v[permuta.p], b)];
-      const d = b.desenhos.find((z) => z.id === permuta.id)!;
-      contarTroca(permuta);
-      feitos.add(permuta.id);
-      por(k, 'permuta', em(k + 1), 1200, [`${maiuscula(x)} e ${y} trocam de lugar. `, `Agora ${y} está na posição ${permuta.p} e ${x} na ${permuta.q}.`], { alvo: { pecas: [chaveDaCasa(d, b, pecas, 0, permuta.p), chaveDaCasa(d, b, pecas, 0, permuta.q)] }, marco: 'troca' });
-      ultimaTroca.fim = saida.length;
-    }
+    permutar();
 
     // `var x = fila.remover(0)`: o item sai da fila, e só depois a variável o recebe
     const saem = !voltou && fonte ? mudadosNaLinha(a, b, fonte) : null;
@@ -2342,7 +2348,8 @@ function aindaSem(p: Passo, nomes: Set<string>, ids: Set<number>, antes: Passo, 
 const dizPosicao = (p: Passo, d: Desenho) => (nome: string) => {
   const v = variavel(p, nome);
   const item = v?.tipo === 'inteiro' ? itens(p, d.id - 1e9)?.[Number(v.texto)] : undefined;
-  return v?.tipo !== 'inteiro' ? null : ehRef(item) ? `o${item.ref}` : '';
+  // na árvore de um vetor de números ou de textos, a ordem dos nós é a das casas
+  return v?.tipo !== 'inteiro' ? null : ehRef(item) ? `o${item.ref}` : ((d.forma === 'árvore' && d.id > 1e9 && d.ordem?.[Number(v.texto)]) || '');
 };
 
 /** Os nomes de uma estrutura na última linha da função: o campo que a guarda agora e as variáveis da função que ainda apontam para ela. */

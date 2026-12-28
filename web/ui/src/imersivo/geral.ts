@@ -179,7 +179,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   /** As variáveis que já estão escritas num vértice à vista: não repetem o valor numa caixa. */
   // na lista e na árvore guardadas em vetores, e nas casas de um nó, o nome já está no lugar que ele diz
   const nosEmVetores = (p: Passo, quais?: Set<number>) => p.desenhos.flatMap((d) => (!d.pintura && d.cena && !naoCabem.has(d.id) && (!quais || quais.has(d.id)) ? (d.apontam ?? []).flatMap(([nome, em]) => (/^o\d+:/.test(em) || (d.id > 1e9 && d.id < 2e9) ? [nome] : [])) : []));
-  const nosVertices = (p: Passo, quais?: Set<number>) => new Set([...[...(grafos.get(p.passo) ?? [])].flatMap(([id, g]) => (!naoCabem.has(id) && (!quais || quais.has(id)) ? g.agora.map((a) => a.nome) : [])), ...nosEmVetores(p, quais)]);
+  const nosVertices = (p: Passo, quais?: Set<number>) => new Set([...[...(grafos.get(p) ?? [])].flatMap(([id, g]) => (!naoCabem.has(id) && (!quais || quais.has(id)) ? g.agora.map((a) => a.nome) : [])), ...nosEmVetores(p, quais)]);
   {
     for (const p of passos) for (const v of daEspera.get(p)?.variaveis ?? []) if (!ordem.has(v.nome)) ordem.set(v.nome, ordem.size);
     const feitas = new Set<string>();
@@ -414,7 +414,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const s = new Set<number>();
     // os objetos que as variáveis da linha seguram, e os que ela leu ou mudou, como peças de um desenho
     const seguros = new Set([...variaveisDe(p).filter((v) => nomes.has(v.nome) && ehRef(v.valor)).map((v) => v.valor.ref!), ...(p.objetos?.escritas ?? []), ...(p.objetos?.lidas ?? [])]);
-    for (const d of aVista(p)) if (temObjeto(d, seguros) || d.apontam?.some(([n]) => nomes.has(n.split('.').pop()!)) || d.daVez !== undefined || d.marcas?.lidas.length || d.marcas?.escritas.length || d.nomes.some((n) => nomes.has(n.split('.').pop()!)) || grafos.get(p.passo)?.get(d.id)?.agora.some((a) => nomes.has(a.nome))) s.add(d.id);
+    for (const d of aVista(p)) if (temObjeto(d, seguros) || d.apontam?.some(([n]) => nomes.has(n.split('.').pop()!)) || d.daVez !== undefined || d.marcas?.lidas.length || d.marcas?.escritas.length || d.nomes.some((n) => nomes.has(n.split('.').pop()!)) || grafos.get(p)?.get(d.id)?.agora.some((a) => nomes.has(a.nome))) s.add(d.id);
     for (const [id, f] of fichas) if (aVista(p).some((d) => d.id === id) && ([...(p.objetos?.escritas ?? []), ...(p.objetos?.lidas ?? [])].some((x) => f.membros.has(x)) || variaveisDe(p).some((v) => nomes.has(v.nome) && ehRef(v.valor) && f.membros.has(v.valor.ref)))) s.add(id);
     if (temObjetos(p) && (p.desenhos.some((d) => guardados.has(d.id) && (d.marcas?.lidas.length || d.marcas?.escritas.length)) || p.objetos?.escritas.length || p.objetos?.lidas.length || variaveisDe(p).some((v) => nomes.has(v.nome) && ehRef(v.valor) && comLugar!.has(v.valor.ref)))) s.add(OBJETOS);
     return s;
@@ -510,7 +510,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const usados = new Set<number>();
     const comTabela = new Set<string>();
     const ms: Montavel[] = [];
-    const g = grafos.get(p.passo);
+    const g = grafos.get(p);
     for (const d of ds) {
       if (usados.has(d.id)) continue;
       const juntos = paralelos.has(d.id) ? ds.filter((x) => !usados.has(x.id) && paralelos.get(d.id) === paralelos.get(x.id)).slice(0, 6) : [d];

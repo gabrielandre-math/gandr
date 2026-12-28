@@ -228,3 +228,63 @@ export function nomeNaLegenda(passos: Passo[]): void {
       return { ...d, embaixo, cena };
     });
 }
+
+/**
+ * Duas buscas no mesmo grafo, cada uma com o seu vetor de marcas (`visto` na ida, `grupo` na volta): a
+ * cor de quem já foi visitado é a do vetor que a busca de agora lê e escreve, e não a da que já acabou.
+ * Marca é o vetor com uma casa por vértice em que cada casa sai uma vez de "ainda não" (falso, -1, 0).
+ */
+export function marcasDeCadaBusca(passos: Passo[]): void {
+  const grafos = (p: Passo) => p.desenhos.filter((d) => d.forma === 'grafo' && d.cena && !d.pintura?.daLista && (d.pintura?.chaves.length ?? 0) > 2);
+  const tamanhos = new Set(passos.flatMap((p) => grafos(p).map((d) => d.pintura!.chaves.length)));
+  if (!tamanhos.size) return;
+  /** De cada vetor, o que quer dizer "ainda não" nele. Nulo quando ele não é de marcas. */
+  const vazio = new Map<number, string | null>();
+  const antes = new Map<number, Valor[]>();
+  const usos = new Map<string, Map<number, { le?: boolean; escreve?: boolean }>>();
+  const funcaoDe = (p: Passo) => p.quadros[p.quadros.length - 1]?.funcao ?? '';
+  const uso = (f: string, id: number) => {
+    const m = usos.get(f) ?? usos.set(f, new Map()).get(f)!;
+    return m.get(id) ?? m.set(id, {}).get(id)!;
+  };
+  passos.forEach((p, i) => {
+    for (const d of p.desenhos) {
+      if (d.forma !== 'vetor') continue;
+      const xs = p.montao[String(d.id)]?.itens;
+      if (!xs || !tamanhos.has(xs.length) || vazio.get(d.id) === null) continue;
+      if (d.marcas?.lidas.length) uso(funcaoDe(p), d.id).le = true;
+      const era = antes.get(d.id);
+      if (era === xs) continue;
+      antes.set(d.id, xs);
+      if (!era) {
+        const [t] = new Set(xs.map((v) => v.texto));
+        vazio.set(d.id, /^(falso|-1|0)$/.test(t ?? '') ? t! : null);
+        continue;
+      }
+      const mudou = xs.some((v, k) => v.texto !== era[k]?.texto);
+      // a volta que começa tudo de novo limpa todas de uma vez
+      if (xs.some((v, k) => v.texto !== era[k]?.texto && era[k]?.texto !== vazio.get(d.id))) vazio.set(d.id, null);
+      else if (mudou && i) uso(funcaoDe(passos[i - 1]), d.id).escreve = true;
+    }
+  });
+  const logico = (id: number) => vazio.get(id) === 'falso';
+  const deCada = [...usos.values()].flatMap((m) => {
+    const ids = [...m].filter(([id, u]) => u.le && u.escreve && vazio.get(id) != null).map(([id]) => id);
+    const sins = ids.filter(logico);
+    return ids.length ? [new Set(sins.length ? sins : ids)] : [];
+  });
+  if (deCada.length < 2 || deCada.every((s) => [...s].every((id) => deCada[0].has(id)))) return;
+  let agora: Set<number> | undefined;
+  for (const p of passos) {
+    const mexe = p.desenhos.filter((d) => d.forma === 'vetor' && (d.marcas?.lidas.length || d.marcas?.escritas.length)).map((d) => d.id);
+    if (!agora || !mexe.some((id) => agora!.has(id))) agora = deCada.find((s) => mexe.some((id) => s.has(id))) ?? agora;
+    if (!agora || !grafos(p).length) continue;
+    const vetores = [...agora].flatMap((id) => (p.montao[String(id)]?.itens ? [[id, p.montao[String(id)]!.itens!] as const] : []));
+    p.desenhos = p.desenhos.map((d) => {
+      const chaves = d.pintura?.chaves;
+      const deles = vetores.filter(([, xs]) => xs.length === chaves?.length);
+      if (d.forma !== 'grafo' || !chaves || d.pintura!.daLista || !deles.length) return d;
+      return { ...d, pintura: { ...d.pintura!, vistos: chaves.filter((_, k) => deles.some(([id, xs]) => xs[k].texto !== vazio.get(id))) } };
+    });
+  }
+}

@@ -178,6 +178,8 @@ export interface Desenho {
   titulo?: string;
   /** Em que o núcleo se baseou para escolher a forma. */
   porque?: string;
+  /** As chaves dos nós na ordem da estrutura: as casas de um vetor, os nós de uma lista. */
+  ordem?: string[];
   /** O item em que está o `para cada` que percorre o dicionário ou o conjunto. */
   daVez?: number;
   /** O mesmo num vetor, que já marca as casas lidas: diz só que parte dele fica à vista. */

@@ -7,7 +7,7 @@ import { ehRef, recebidas, type Desenho, type Passo, type Peca, type Valor, type
 
 export interface NoGrafo {
   /** As variáveis que estão num vértice agora, com a chave da peça dele. A que andou por último vem primeiro. `fora`: só guarda um vértice, fora da função que está andando. */
-  agora: { nome: string; em: string; fora?: boolean }[];
+  agora: { nome: string; em: string; fora?: boolean; fundo?: number }[];
   /** A ligação entre os dois últimos. */
   ligacao: string | null;
   vistos: Set<string>;
@@ -15,6 +15,12 @@ export interface NoGrafo {
   andadas: Set<string>;
   /** As variáveis que guardam uma ligação, com a chave da linha dela. */
   naLigacao?: { nome: string; em: string }[];
+  /** O programa anda em outro grafo: neste não há marca nenhuma. */
+  parado?: boolean;
+}
+/** O que acontece em cada grafo no momento `p`. */
+export interface NosGrafos {
+  get(p: Passo): Map<number, NoGrafo> | undefined;
 }
 
 /** O que diz em que vértice a variável está: o texto dela, ou o objeto. */
@@ -22,9 +28,29 @@ const texto = (v: Valor) => (ehRef(v) ? `#${v.ref}` : v.tipo === 'nulo' || v.tip
 /** Um grafo maior do que isto não cabe na tela de um jeito que dê para seguir. */
 const PECAS = 600;
 
-/** De cada passo, pelo número dele, o que acontece em cada grafo. */
-export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo>> {
+export function andarNosGrafos(passos: Passo[]): NosGrafos {
   const saida = new Map<number, Map<number, NoGrafo>>();
+  const naRecursao = new Set<number>();
+  /**
+   * De volta a quem chamou, a memória é a do passo de agora e as variáveis são as de bem antes: quem
+   * está em cada vértice é da chamada que voltou, e quem já foi visitado é o que o programa anotou até aqui.
+   */
+  const voltas = new WeakMap<Passo, Map<number, NoGrafo>>();
+  const get = (p: Passo) => {
+    const agora = saida.get(p.passo);
+    const antes = p.molde && p.molde.passo < p.passo ? saida.get(p.molde.passo) : undefined;
+    if (!agora || !antes) return agora;
+    let m = voltas.get(p);
+    if (!m) voltas.set(p, (m = new Map([...agora].map(([id, g]) => {
+      const quem = antes.get(id);
+      const deFora = g.agora.filter((a) => !a.fundo);
+      if (!quem) return [id, { ...g, agora: deFora, ligacao: null }] as const;
+      if (quem.parado) return [id, quem] as const;
+      const marcas = g.parado || naRecursao.has(id) ? quem : g;
+      return [id, { ...marcas, agora: [...quem.agora.filter((a) => a.fundo), ...deFora], ligacao: quem.ligacao, naLigacao: quem.naLigacao }] as const;
+    }))));
+    return m;
+  };
   const vertices = new Map<number, Set<string>>();
   const nomes = new Map<number, Set<string>>();
   /** Um vértice de nome comprido vem numa caixa. */
@@ -51,7 +77,7 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       }
       for (const n of d.nomes) nomes.get(d.id)!.add(n.split('.').pop()!);
     }
-  if (!vertices.size) return saida;
+  if (!vertices.size) return { get };
   // de cada grafo, as coleções em que o programa entra com um vértice: `ordem[p]` tem uma casa para
   // cada um, mas `p` é a vez dele na ordem, e o vértice é o que está guardado ali
   const porVertice = new Map<number, Set<string>>();
@@ -111,7 +137,6 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
     const andadas = abertas.slice(1).flatMap((b, i) => [`${abertas[i]}>${b}`, `${b}>${abertas[i]}`].filter((k, volta) => (volta ? ligadas.get(k) === false : ligadas.has(k))));
     return { vistos: new Set(abertas), andadas: new Set(andadas) };
   };
-  const naRecursao = new Set<number>();
   /** Um número por vértice que começa diferente em cada um diz os grupos: quando dois ficam iguais, eles se juntaram. */
   const porGrupo = new Set<number>();
   const gruposDe = (d: Desenho): number | undefined => {
@@ -212,7 +237,7 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
         [s.vistos, s.andadas] = [new Set(), new Set()];
       }
       const topo = p.quadros.length - 1;
-      const agora: { nome: string; em: string; i: number; veio: string | null; daqui?: boolean }[] = [];
+      const agora: { nome: string; em: string; i: number; veio: string | null; daqui?: boolean; fundo?: number }[] = [];
       const vivas = new Set<string>();
       const apontam = d.pintura?.apontam && new Map(d.pintura.apontam);
       // o grafo que sai de um vetor: o índice dele marca o vértice, sem contar como visita
@@ -238,7 +263,7 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
           // em `p = prox[p]` ela anda sozinha: a ligação é a do lugar de antes para o de agora
           const anda = antes && (passos[i - 1]?.daLinha ?? []).filter((n) => n === v.nome).length > 1 ? (peca.get(antes[0]) ?? null) : null;
           if (!antes || antes[0] !== t) s.quando.set(k, [t, i, anda]);
-          if (q.fundo === topo || q.vs === p.globais || d.pintura?.deTodos) if (!agora.some((a) => a.nome === v.nome)) agora.push({ nome: v.nome, em: ali ?? peca.get(t)!, i: s.quando.get(k)![1], veio: s.quando.get(k)![2], daqui: q.fundo === topo });
+          if (q.fundo === topo || q.vs === p.globais || d.pintura?.deTodos) if (!agora.some((a) => a.nome === v.nome)) agora.push({ nome: v.nome, em: ali ?? peca.get(t)!, i: s.quando.get(k)![1], veio: s.quando.get(k)![2], daqui: q.fundo === topo, fundo: q.vs === p.globais ? 0 : q.fundo });
         }
       // a variável do laço que a linha acabou de olhar continua no vértice, mesmo quando a resposta tira o programa dali
       const daAnterior = new Set(passos[i - 1]?.quadros.length === p.quadros.length ? passos[i - 1].daLinha : []);
@@ -311,14 +336,14 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       const vistosAgora = s.anotados ?? (anotados ? new Set<string>() : s.vistos);
       const andadas = objetos.escolhidas.length ? new Set(objetos.escolhidas) : s.escolhidas ?? (daLista ? s.aceitas : s.anotados || anotados || apontam ? new Set<string>() : s.andadas);
       if (outroEmUso(p, d) || parado(p, d)) {
-        m.set(d.id, { agora: [], ligacao: null, vistos: new Set(), andadas: new Set() });
+        m.set(d.id, { agora: [], ligacao: null, vistos: new Set(), andadas: new Set(), parado: true });
         continue;
       }
-      m.set(d.id, { agora: agora.map((a) => ({ nome: a.nome, em: a.em, ...(anda.includes(a) ? {} : { fora: true }) })), ligacao, vistos: vistosAgora, andadas, naLigacao: objetos.uma });
+      m.set(d.id, { agora: agora.map((a) => ({ nome: a.nome, em: a.em, fundo: a.fundo, ...(anda.includes(a) ? {} : { fora: true }) })), ligacao, vistos: vistosAgora, andadas, naLigacao: objetos.uma });
     }
     if (m.size) saida.set(p.passo, m);
   });
-  return saida;
+  return { get };
 }
 
 /** Como o vértice e a ligação aparecem agora. */
