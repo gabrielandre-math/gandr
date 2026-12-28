@@ -722,6 +722,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     usadosEm.forEach((s, i) => s.forEach((x) => usa.set(x, i + 1)));
     // perguntar quantos itens ela tem não é olhar para ela, mas ainda é falar dela: a cena não muda antes disso
     passos.forEach((p, i) => p.soTamanho?.length && aVista(p).forEach((d) => d.nomes.some((n) => p.soTamanho!.includes(n.split('.').pop()!)) && usa.set(papelDe(d.id), Math.max(usa.get(papelDe(d.id)) ?? 0, i + 1))));
+    /** O primeiro passo que usa cada uma, fora o que a cria. */
+    const comeca = new Map<string, number>();
+    usadosEm.forEach((s, i) => s.forEach((x) => { if (!comeca.has(x) && i > (nasce.get(x) ?? 0) + 1) comeca.set(x, i); }));
     const quando = new Map<number, number>();
     for (const [m, vale] of [[nasce, 2], [some, 2], [usa, 1]] as const) for (const i of m.values()) if (i > 0 && i < N) quando.set(i, (quando.get(i) ?? 0) + vale);
     passos.forEach((p, i) => i && t.faseDe.get(p) !== t.faseDe.get(passos[i - 1]) && quando.set(i, (quando.get(i) ?? 0) + 3));
@@ -828,6 +831,17 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       let tentados: string[] = [];
       // a última cena nunca fica só com linhas de texto: o que sobra nela é o resultado
       const doFim = b === cortes.length - 1 && (de === undefined || de === classeDe(ultimo)) ? papeisEm[N - 1] : new Set<string>();
+      // no telefone, o que a linha usa não fica miúdo ao lado do que já foi largado ou ainda nem começou: esses saem juntos, antes de tudo
+      if (estreita && plano.planta.menor < 0.36) {
+        const parados = podem.filter((x) => !emUso(x) && !plano.fora.has(x));
+        for (const [saem, vale] of [[parados.filter((x) => largados.includes(x)), 1.05], [parados.filter((x) => (comeca.get(x) ?? N) >= cortes[b]), 1.1]] as [string[], number][]) {
+          if (!saem.length || (doFim.size && [...doFim].every((y) => plano.fora.has(y) || saem.includes(y)))) continue;
+          const sem = planoCom(new Set([...plano.fora, ...saem]));
+          if (sem.planta.menor < plano.planta.menor * vale) continue;
+          plano = sem;
+          perdido += saem.reduce((n, y) => n + custaPouco(y), 0);
+        }
+      }
       for (const x of podem) {
         if (doFim.has(x) && [...doFim].every((y) => y === x || plano.fora.has(y) || tentados.includes(y))) continue;
         const parte = emUso(x);

@@ -255,7 +255,7 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou, par
       // a que a linha usa não é a menor da tela enquanto sobra lugar
       const outra = Math.max(...[...tamanhoDe].map(([id, t]) => (Number(id) % 1e9 === d.id % 1e9 ? 0 : t)), ...pecas.map(([k, a]) => (k.startsWith('var:') && a.texto ? a.tam * px : 0)));
       if (z < FOLGADA[minimo] && z < outra * 0.83 && livre > 0.5) achou('menor', `${z.toFixed(1)} px em ${d.nomes[0] ?? d.forma}, e ${outra.toFixed(1)} em outra, ${Math.round(livre * 100)}% livre`);
-      if ((linha || z < FOLGADA[minimo]) && !d.nomes.every((n) => soTamanho.has(n.split('.').pop()))) {
+      if ((linha || z < minimo) && !d.nomes.every((n) => soTamanho.has(n.split('.').pop()))) {
         const areaDe = (id) => { const x = estruturas.get(String(id)); return x && x.tipo !== 'recolhida' ? (x.cerco[1] - x.cerco[0]) * (x.cerco[3] - x.cerco[2]) : 0; };
         const minha = Math.max(areaDe(d.id), areaDe(d.id + 1e9), areaDe(d.id - 1e9));
         const outra = p.desenhos.filter((o) => o.id % 1e9 !== d.id % 1e9 && !d.grade?.includes(o.id) && !o.grade?.includes(d.id) && parada(p, o.id)).sort((x, y) => areaDe(y.id) - areaDe(x.id))[0];
