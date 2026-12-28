@@ -118,6 +118,14 @@ export function anotarVertices(passos: Passo[]): void {
   const usa = new Map<string, Set<string>>();
   const funcaoDe = (p: Passo) => p.quadros[p.quadros.length - 1]?.funcao ?? '';
   for (const p of passos) for (const n of p.daLinha ?? []) (usa.get(funcaoDe(p)) ?? usa.set(funcaoDe(p), new Set()).get(funcaoDe(p))!).add(n);
+  /** `recado(p, sabe)` e depois `recado(cand, teste)`: a mesma função, com outro vetor de marcas em cada busca. */
+  const trocam = new Map<string, Set<number>>();
+  const marcas = (p: Passo) => {
+    const q = p.quadros.length > 1 ? p.quadros[p.quadros.length - 1] : undefined;
+    return (q?.variaveis ?? []).flatMap((v) => (ehRef(v.valor) && (p.montao[String(v.valor.ref)]?.itens ?? []).length > 2 && p.montao[String(v.valor.ref)]!.itens!.every((x) => x.tipo === 'lógico') ? [{ k: `${q!.funcao}/${v.nome}`, nome: v.nome, id: v.valor.ref }] : []));
+  };
+  for (const p of passos) for (const x of marcas(p)) (trocam.get(x.k) ?? trocam.set(x.k, new Set()).get(x.k)!).add(x.id);
+  const emUso = new Map<number, { nome: string; id: number }>();
   for (const p of passos) {
     const nomes = doPasso.get(p);
     if (!nomes) continue;
@@ -151,7 +159,12 @@ export function anotarVertices(passos: Passo[]): void {
         }
         k++;
       }
-      if (!comVistos.has(d.id)) {
+      const [daChamada] = marcas(p).filter((x) => trocam.get(x.k)!.size > 1 && doVertice(p, d, x.id, x.nome, vertices, ponteiros.get(d.id)!));
+      if (daChamada) emUso.set(d.id, daChamada);
+      const desta = emUso.get(d.id);
+      const dela = desta && doVertice(p, d, desta.id, desta.nome, vertices, ponteiros.get(d.id)!);
+      if (dela) d = { ...d, pintura: { chaves: [], ponteiros: [], andam: [], ...d.pintura, vistos: [...dela.de].filter(([, t]) => t === 'verdadeiro').map(([c]) => c) } };
+      else if (!comVistos.has(d.id)) {
         // o sim que o programa anota em cada um diz quem já foi visitado
         const marca = [...m].find(([id, x]) => x.tipo === 'sim' && x.cheio && nomes.has(id) && !recusadas.has(`${d.id}/${x.nome}`));
         const r = marca && doVertice(p, d, marca[0], marca[1].nome, vertices, ponteiros.get(d.id)!);
@@ -163,6 +176,26 @@ export function anotarVertices(passos: Passo[]): void {
       let r = doDesenho.get(chave);
       if (!r || r.pintura !== d.pintura || r.apontam !== d.apontam) doDesenho.set(chave, (r = { ...d, cena: { ...original.cena!, altura: original.cena!.altura + (k - jaTem) * ALTO + (jaTem ? 0 : 6), pecas: [...original.cena!.pecas, ...notas] } }));
       return r;
+    });
+  }
+}
+
+/** `longe` é da busca que roda em `isto.liga`: no grafo de `balsas.liga`, que é o do outro objeto, ela não diz nada. */
+export function notasDeQuemUsa(passos: Passo[]): void {
+  const feitas = new Map<unknown, Map<string, Desenho['cena']>>();
+  for (const p of passos) {
+    if (p.quadros.length < 2) continue;
+    const campos = new Set(p.desenhos.flatMap((d) => (d.forma === 'grafo' && d.cena ? d.nomes.flatMap((n) => (n.startsWith('isto.') ? [n.slice(5)] : [])) : [])));
+    if (!campos.size) continue;
+    const locais = p.quadros[p.quadros.length - 1].variaveis.flatMap((v) => (ehRef(v.valor) ? [v.nome] : []));
+    p.desenhos = p.desenhos.map((d) => {
+      if (d.forma !== 'grafo' || !d.cena || !d.nomes.length || !d.nomes.every((n) => !n.startsWith('isto.') && campos.has(n.slice(n.indexOf('.') + 1)))) return d;
+      const minha = (q: Peca) => ehNota(q) && locais.some((n) => q.texto!.startsWith(`${n} `) || q.texto === n);
+      if (!d.cena.pecas.some(minha)) return d;
+      const porNome = feitas.get(d.cena) ?? feitas.set(d.cena, new Map()).get(d.cena)!;
+      const chave = locais.join();
+      if (!porNome.has(chave)) porNome.set(chave, { ...d.cena, pecas: d.cena.pecas.filter((q) => !minha(q)) });
+      return { ...d, cena: porNome.get(chave) };
     });
   }
 }

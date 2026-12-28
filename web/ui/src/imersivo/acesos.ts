@@ -56,7 +56,8 @@ export function nosDasPosicoes(p: Passo): NoDaCasa[] {
     if (!itens || !nos.length) continue;
     // o núcleo dá os nós na ordem das casas; a primeira pode ficar de fora, quando a raiz é a casa 1
     const serve = (c: number) => nos.length + c <= itens.length && nos.every((q, k) => q.texto === (itens[k + c].texto ?? q.texto));
-    let comeco = [0, 1].find(serve);
+    // com todos os valores iguais as duas servem: quem sabe onde está a raiz é a conta dos filhos
+    let comeco = (/2i e 2i \+ 1/.test(d.porque ?? '') ? [1, 0] : [0, 1]).find(serve);
     if (comeco === undefined) {
       // o heap de um pedaço do vetor, `dados[ini + p]`: vale quando só há um pedaço com estes valores
       const outros = Array.from({ length: Math.max(0, itens.length - nos.length - 1) }, (_, i) => i + 2).filter(serve);
