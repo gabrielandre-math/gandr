@@ -226,6 +226,56 @@ impl Indicios {
         achados
     }
 
+    /// Os do programa e mais o caso vazio de uma enumeração de nós (`Folha`)
+    /// e o objeto sem campo nenhum que vários nós dividem: cada um é um valor
+    /// só na memória, e como nó juntaria ramos que não têm nada um com o outro.
+    pub fn ninguem_na_cena(&self, r: &Retrato) -> HashMap<u64, String> {
+        let mut achados = self.ninguem_no_retrato(r);
+        let mut vazios: HashMap<u64, usize> = HashMap::new();
+        for (id, c) in &r.montao {
+            let Caixa::Objeto { classe, campos } = &**c else {
+                continue;
+            };
+            if !campos.is_empty() || achados.contains_key(id) {
+                continue;
+            }
+            if r.classes.tipo_da_ligacao(classe).is_none() {
+                continue;
+            }
+            match classe.rsplit_once('.') {
+                Some((_, caso)) if r.classes.e_o_vazio(classe) => {
+                    achados.insert(*id, caso.to_string());
+                }
+                // `Um` e `Dois`, numa conta, são valores: cada um é um nó
+                _ if r.classes.eh_variante(classe) => {}
+                _ => {
+                    vazios.insert(*id, 0);
+                }
+            }
+        }
+        if vazios.is_empty() {
+            return achados;
+        }
+        for (_, c) in &r.montao {
+            let Caixa::Objeto { classe, campos } = &**c else {
+                continue;
+            };
+            for (_, v) in campos {
+                let Visto::Ref(id) = v else { continue };
+                let Some(n) = vazios.get_mut(id) else {
+                    continue;
+                };
+                *n += usize::from(r.classes.tipo_da_ligacao(classe).is_some());
+                if *n == 2 {
+                    if let Some(Caixa::Objeto { classe, .. }) = r.caixa(*id) {
+                        achados.insert(*id, classe.to_string());
+                    }
+                }
+            }
+        }
+        achados
+    }
+
     pub fn tem_voltas(&self) -> bool {
         !self.da_volta.is_empty()
     }

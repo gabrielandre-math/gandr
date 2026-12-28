@@ -162,6 +162,9 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
     let mut ctx = Ctx::novo(r);
     ctx.usos = Some(&r.usos);
     ctx.cena = cena;
+    if cena {
+        ctx.ninguem = r.classes.indicios.ninguem_na_cena(r);
+    }
     ctx.no_ar = cena.then_some(&r.no_ar);
     let mut m = Montador {
         r,

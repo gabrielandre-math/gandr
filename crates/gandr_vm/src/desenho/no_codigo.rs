@@ -180,7 +180,10 @@ impl<'a> Ctx<'a> {
                     && matches!(v, Visto::Simples { tipo, texto } if *tipo != "nulo" && !texto.contains("infinit"));
                 let t = match ainda_nao(v) && !vale {
                     true => "?".to_string(),
-                    false => self.resumo(v),
+                    false => match self.limite(v) {
+                        Some(t) => t.to_string(),
+                        None => self.resumo(v),
+                    },
                 };
                 (k.clone(), t)
             });
@@ -352,6 +355,21 @@ impl<'a> Ctx<'a> {
         r.notas.sort_by_key(|n| n.0);
         r.notas.truncate(NOTAS);
         r
+    }
+
+    /// `inteiro.maximo` e `inteiro.minimo` pelo nome: por extenso eles não
+    /// cabem embaixo de um nó.
+    pub(super) fn limite(&self, v: &Visto) -> Option<&'static str> {
+        match v {
+            Visto::Simples { texto, tipo } if self.cena && *tipo == "inteiro" => {
+                match texto.parse::<i64>() {
+                    Ok(i64::MAX) => Some("máximo"),
+                    Ok(i64::MIN) => Some("mínimo"),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
     }
 
     /// Como o programa chama a estrutura agora.

@@ -216,7 +216,7 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
 
 /// O nome dos nós que o programa usa no lugar do nulo: `{"4": "NADA"}`.
 fn com_ninguem(j: &mut Json, r: &Retrato) {
-    let achados = r.classes.indicios.ninguem_no_retrato(r);
+    let achados = r.classes.indicios.ninguem_na_cena(r);
     if achados.is_empty() {
         return;
     }

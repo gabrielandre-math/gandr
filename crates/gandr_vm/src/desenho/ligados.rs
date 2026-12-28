@@ -13,8 +13,8 @@ use gandr_diagnosticos::visualizar::Visualizar;
 
 use super::extrair::{normal, sem_aspas, Ctx};
 use super::reconhecer::{
-    abre_em_dois, em_correntes, forma_dos_nos, muda_de_corrente, papeis, para_frente, FormaDosNos,
-    Liga, Papeis, TipoCampo,
+    abre_em_dois, em_correntes, forma_dos_nos, muda_de_corrente, papeis, para_frente, so_voltam,
+    vai_sem_volta, FormaDosNos, Liga, Papeis, TipoCampo,
 };
 use super::{Aresta, Arvore, CorNo, Corpo, Desenho, Elemento, No, NoDeLista, Passeio, Seta, Usado};
 use crate::{Caixa, Txt, Visto};
@@ -703,10 +703,17 @@ impl<'a> Ctx<'a> {
             .filter(|(c, _)| !fora.contains(&&**c))
             .filter_map(|(c, v)| match v {
                 Visto::Simples { texto, tipo } if *tipo != "nulo" => {
-                    Some((c, texto.as_str(), *tipo))
+                    Some((c, self.limite(v).unwrap_or(texto.as_str()), *tipo))
                 }
                 // a opção de uma enumeração é um valor, como um número
                 Visto::Ref(i) => match self.montao.get(i).copied() {
+                    Some(Caixa::Objeto { classe, .. })
+                        if self.cena
+                            && self.classes.e_o_vazio(classe)
+                            && self.ninguem.contains_key(i) =>
+                    {
+                        None
+                    }
                     Some(Caixa::Objeto { classe, campos }) if campos.is_empty() => {
                         let (_, opcao) = classe.rsplit_once('.')?;
                         Some((c, opcao, "opção"))
@@ -1110,9 +1117,14 @@ impl<'a> Ctx<'a> {
                     self.formas.get(&**c).copied(),
                     |_| None,
                 );
-                match self.pelo_codigo(c, &[&p], &[], Some(d)) {
+                let (f, porque) = match self.pelo_codigo(c, &[&p], &[], Some(d)) {
                     Some(f) => (f, String::new()),
                     None => forma_dos_nos(&[&p], &[]),
+                };
+                // a que ela tem com nós dentro
+                match self.cena {
+                    true => (self.forma_do_programa(c, 0, f), porque),
+                    false => (f, porque),
                 }
             }
             (Some(f), None) => (forma_do_nome(f), String::new()),
@@ -1511,6 +1523,9 @@ impl<'a> Ctx<'a> {
         if let Some(f) = self.por_dois_campos(classe, p, ligas) {
             return Some(f);
         }
+        if let Some(f) = self.lados_que_voltam(classe, p, ligas) {
+            return Some(f);
+        }
         // só um dos dois tem um nome conhecido (`seg` e `ant`)
         let sem_lados = p.filhos.is_empty()
             && [&p.esquerda, &p.direita, &p.pai]
@@ -1567,6 +1582,35 @@ impl<'a> Ctx<'a> {
                 esquerda: a.clone(),
                 direita: b.clone(),
             }
+        })
+    }
+
+    /// `esq` e `dir` são os lados de uma árvore, a não ser que um seja a volta
+    /// do outro: `x.dir.esq` é `x`. Aí é uma fila, com a esquerda à esquerda.
+    fn lados_que_voltam(&self, classe: &str, p: &Papeis, ligas: &[Liga]) -> Option<FormaDosNos> {
+        let todas: Vec<&String> = p.ligacoes().collect();
+        let com_lado = p.esquerda.is_some() || p.direita.is_some();
+        let ([a, b], true, true, true) = (
+            todas.as_slice(),
+            p.filhos.is_empty(),
+            p.pai.is_none(),
+            com_lado,
+        ) else {
+            return None;
+        };
+        let ind = &self.classes.indicios;
+        let par = ind.em_par(classe, a) && ind.em_par(classe, b);
+        let fila = par && !abre_em_dois(a, b, ligas) && !vai_sem_volta(a, b, ligas);
+        if !(fila || so_voltam(a, b, ligas)) {
+            return None;
+        }
+        let tras = |c: &String| p.esquerda.as_ref() == Some(c) || p.anterior.as_ref() == Some(c);
+        let frente = |c: &String| p.direita.as_ref() == Some(c) || p.proximo.as_ref() == Some(c);
+        let vira = tras(a) || frente(b);
+        let (a, b) = if vira { (b, a) } else { (a, b) };
+        Some(FormaDosNos::ListaDupla {
+            proximo: a.to_string(),
+            anterior: b.to_string(),
         })
     }
 

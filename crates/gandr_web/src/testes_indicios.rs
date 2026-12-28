@@ -718,3 +718,115 @@ escreva(topo.valor);
     let doze = d.textos().iter().filter(|t| **t == "12").count();
     assert_eq!(doze, 1, "{:?}", d.textos());
 }
+
+const PARADAS: &str = "classe Parada {
+    nome: texto;
+    left: Parada? = nulo;
+    right: Parada? = nulo;
+    construtor(nome: texto) { isto.nome = nome; }
+}
+classe Linha {
+    ponta: Parada? = nulo;
+    fim: Parada? = nulo;
+    abre(nome: texto) {
+        var p = novo Parada(nome);
+        se isto.fim == nulo { isto.ponta = p; } senao { p.left = isto.fim; isto.fim!.right = p; }
+        isto.fim = p;
+    }
+    fecha() {
+        isto.ponta = isto.ponta!.right;
+        se isto.ponta == nulo { isto.fim = nulo; } senao { isto.ponta!.left = nulo; }
+    }
+}
+var l = novo Linha();
+l.abre(\"norte\");
+";
+
+#[test]
+fn esquerda_e_direita_que_voltam_uma_na_outra_sao_uma_fila() {
+    let codigo = format!("{PARADAS}l.abre(\"centro\");\nl.abre(\"sul\");\nescreva(\"fim\");\n");
+    let d = no_fim(&codigo, "l");
+    assert_eq!(d.forma, "lista_dupla");
+    let textos = d.textos();
+    let onde = |t: &str| textos.iter().position(|x| x.contains(t)).unwrap();
+    assert!(onde("norte") < onde("centro") && onde("centro") < onde("sul"));
+    // com um nó só, e vazia de novo, ela continua uma fila
+    let codigo = format!("{PARADAS}l.fecha();\nescreva(\"fim\");\n");
+    for d in passos(&codigo).iter().flatten().filter(|d| d.nome == "l") {
+        assert_eq!(d.forma, "lista_dupla");
+        assert!(!d.textos().iter().any(|t| t.contains("árvore")));
+    }
+}
+
+#[test]
+fn esquerda_e_direita_de_uma_arvore_que_gira_continuam_arvore() {
+    let codigo = "classe Galho { v: inteiro; esq: Galho? = nulo; dir: Galho? = nulo; construtor(v: inteiro) { isto.v = v; } }
+funcao gira(x: Galho): Galho { var y = x.esq!; y.dir = x; x.esq = nulo; retorna y; }
+var r = novo Galho(8);
+r.esq = novo Galho(4);
+r.esq!.esq = novo Galho(2);
+r = gira(r);
+escreva(r.v);
+";
+    for d in passos(codigo).iter().flatten().filter(|d| d.nome == "r") {
+        assert_eq!(d.forma, "árvore");
+    }
+}
+
+#[test]
+fn arvore_com_fio_para_o_proximo_continua_arvore() {
+    let codigo = "classe Fio { k: inteiro; esq: Fio? = nulo; dir: Fio? = nulo; fio: logico = falso; construtor(k: inteiro) { isto.k = k; } }
+var alto: Fio? = nulo;
+funcao poe(k: inteiro) {
+    var nv = novo Fio(k);
+    se alto == nulo { alto = nv; retorna; }
+    var a = alto!;
+    enquanto verdadeiro {
+        se k < a.k {
+            se a.esq == nulo { a.esq = nv; nv.dir = a; nv.fio = verdadeiro; retorna; }
+            a = a.esq!;
+        } senao {
+            se a.dir == nulo ou a.fio { nv.dir = a.dir; nv.fio = a.fio; a.dir = nv; a.fio = falso; retorna; }
+            a = a.dir!;
+        }
+    }
+}
+para cada k em [50, 30, 70, 20, 40, 60] { poe(k); }
+escreva(alto!.k);
+";
+    let fim = passos(codigo).pop().unwrap();
+    assert!(
+        fim.iter().any(|d| d.forma == "árvore"),
+        "{:?}",
+        fim.iter()
+            .map(|d| (&d.nome, &d.titulo, &d.forma))
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn o_caso_vazio_da_enumeracao_nao_junta_os_ramos() {
+    let arvore = "enumeracao Mato { Nada, Pe(esq: Mato, val: inteiro, dir: Mato) }
+funcao pe(v: inteiro): Mato { retorna Mato.Pe(Mato.Nada, v, Mato.Nada); }
+var m = Mato.Pe(pe(3), 5, Mato.Pe(Mato.Nada, 8, pe(9)));
+escreva(\"fim\");
+";
+    let d = no_fim(arvore, "Mato");
+    assert_eq!(d.forma, "árvore");
+    assert!(
+        !d.textos().iter().any(|t| t.contains("Nada")),
+        "{:?}",
+        d.textos()
+    );
+    // `Um` e `Dois` são valores: cada um aparece
+    let conta = "enumeracao Expr { Um, Dois, Soma(a: Expr, b: Expr) }
+var x = Expr.Soma(Expr.Soma(Expr.Um, Expr.Dois), Expr.Um);
+escreva(\"fim\");
+";
+    let d = no_fim(conta, "Expr");
+    let textos = d.textos();
+    assert!(
+        ["Um", "Dois"].iter().all(|t| textos.iter().any(|x| x == t)),
+        "{textos:?}"
+    );
+}

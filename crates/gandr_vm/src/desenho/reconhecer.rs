@@ -95,6 +95,19 @@ impl Classes {
         self.variantes.contains(nome)
     }
 
+    /// O caso é o único da enumeração que não guarda nada (`Folha`): ele é o
+    /// lugar vazio, e não um valor como os outros.
+    pub fn e_o_vazio(&self, nome: &str) -> bool {
+        let Some((mae, _)) = nome.rsplit_once('.') else {
+            return false;
+        };
+        let sem_dados = |v: &&String| {
+            v.rsplit_once('.').is_some_and(|(m, _)| m == mae)
+                && self.campos.get(*v).is_none_or(|c| c.is_empty())
+        };
+        self.eh_variante(nome) && self.variantes.iter().filter(sem_dados).count() == 1
+    }
+
     pub fn conhece(&self, nome: &str) -> bool {
         self.campos.contains_key(nome)
     }
@@ -792,6 +805,27 @@ fn inversos(a: &str, b: &str, ligas: &[Liga]) -> bool {
         .iter()
         .filter(|l| l.campo == a)
         .any(|l| l.de != l.para && por.contains(&(l.para, l.de, b)))
+}
+
+/// Toda ligação de um dos dois campos tem a volta pelo outro, e há mais de uma?
+pub(super) fn so_voltam(a: &str, b: &str, ligas: &[Liga]) -> bool {
+    let por: HashSet<(u64, u64, &str)> = ligas.iter().map(|l| (l.de, l.para, &*l.campo)).collect();
+    let outro = |c: &str| if c == a { b } else { a };
+    ligas.len() > 1
+        && ligas
+            .iter()
+            .all(|l| l.de != l.para && por.contains(&(l.para, l.de, outro(&l.campo))))
+}
+
+/// Um nó a que outro leva vai a um terceiro que não volta para ele: numa fila,
+/// só no meio de uma troca. Aquele a que ninguém leva é o que saiu dela.
+pub(super) fn vai_sem_volta(a: &str, b: &str, ligas: &[Liga]) -> bool {
+    let por: HashSet<(u64, u64, &str)> = ligas.iter().map(|l| (l.de, l.para, &*l.campo)).collect();
+    let chegam: HashSet<u64> = ligas.iter().map(|l| l.para).collect();
+    let outro = |c: &str| if c == a { b } else { a };
+    ligas
+        .iter()
+        .any(|l| chegam.contains(&l.de) && !por.contains(&(l.para, l.de, outro(&l.campo))))
 }
 
 /// Dos dois campos de uma lista dupla, qual anda para a frente: o que leva do
