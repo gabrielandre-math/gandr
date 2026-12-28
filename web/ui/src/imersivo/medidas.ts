@@ -66,6 +66,8 @@ export interface Tamanhos {
   desiguais: Set<number>;
   /** Os dicionários que guardam coleções. */
   comColecao: Set<number>;
+  /** Os dicionários com uma chave de vários valores, `(cidade, vales)`. */
+  chaveComposta: Set<number>;
   /** Da fila, da pilha e do heap: o mais de casas que cada um chega a ter, e as letras da maior. */
   fileiras: Map<number, [number, number]>;
   /** As variáveis que já apontaram para uma linha e para uma coluna de cada tabela. */
@@ -664,7 +666,7 @@ function verQuadro(q: Quadro, xs: Valor[]) {
 const ehQuadro = (q: Quadro, itens: number) => q.serve && !(q.cresce && q.palavras && itens > 2 * Math.max(0, ...q.tamanhos)) && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), porNumero: new Map(passos.map((p) => [p.passo, p])), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), prontas: new Map(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), porNumero: new Map(passos.map((p) => [p.passo, p])), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), prontas: new Map(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), chaveComposta: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   const ultimos = new Map<string, Valor[]>();
@@ -718,6 +720,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
         maior(t.itens, d.id, xs.length);
         if (o.entradas && xs.some((x) => ehRef(x) && p.montao[String(x.ref)]?.itens)) t.comColecao.add(d.id);
         if (pelaClasse(xs, p)) t.pelaClasse.add(d.id);
+        if (o.entradas?.some(([k]) => ehRef(k))) t.chaveComposta.add(d.id);
         const escrita = escritaDe(p, t.pelaClasse.has(d.id));
         if (d.forma === 'vetor' && o.itens?.length) {
           const q = quadros.get(d.id) ?? { serve: true, tamanhos: new Set(), quase: false, sinais: true };

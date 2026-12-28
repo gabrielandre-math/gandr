@@ -14,7 +14,9 @@ export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t:
   const xs = p.montao[String(d.id)]?.entradas || [];
   const maximo = naMetade(t, d.id, p)?.itens || t.itens.get(d.id) || xs.length;
   const [wc, wv] = [tamanhoDaCasa(t.chaves.get(d.id) || 1), tamanhoDaCasa(t.letras.get(d.id) || 1, CASA, 30, t.comColecao.has(d.id) ? 560 : undefined)];
-  const w = wc.w + 5 + wv.w;
+  // a grossura da casa do valor cobriria o fim de uma chave de vários valores
+  const vao = t.chaveComposta.has(d.id) ? 24 : 5;
+  const w = wc.w + vao + wv.w;
   const cabem = Math.min(Math.max(1, maximo), estreita ? 20 : 30);
   const [de, ate] = janela(d, 0, xs.length, cabem, t, p);
   return [1, 2, 3, 4].filter((c) => c === 1 || Math.ceil(cabem / c) > 1).map((colunas) => {
@@ -36,7 +38,7 @@ export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t:
           // uma chave de vários valores é o que se procura na tabela: ela se lê tão bem quanto a resposta
           const composta = xs[k][0].ref !== undefined && xs[k][0].ref !== null;
           m.set(`chave:${chave}`, novo({ x: x0 + wc.w / 2, y: cy, w: wc.w, h, esp: 20, texto: cortar(naChave(xs[k][0], p), wc.cabe), tam: composta ? Math.max(wc.tam - 2, Math.min(wv.tam - 1, (wc.w - 12) / (0.6 * (t.chaves.get(d.id) || 1)))) : wc.tam - 2, apagado: d.daVez === undefined || k > d.daVez ? (composta ? 0.08 : 0.3) : 0, uso: k === d.daVez ? 1 : 0, usado: d.daVez !== undefined && k < d.daVez ? 1 : 0, entra: [-60, 0] }));
-          m.set(chave, novo({ x: x0 + wc.w + 5 + wv.w / 2, y: cy, w: wv.w, h, esp: 26, texto: cortar(escrita(xs[k][1]), wv.cabe), tam: wv.tam - 1, entra: [60, 0] }));
+          m.set(chave, novo({ x: x0 + wc.w + vao + wv.w / 2, y: cy, w: wv.w, h, esp: 26, texto: cortar(escrita(xs[k][1]), wv.cabe), tam: wv.tam - 1, entra: [60, 0] }));
         }
         if (!xs.length) m.set(`vazio:${d.id}`, novo({ x: x - W / 2 + w / 2, y: y - H / 2 + 44 + h / 2, w, h, oco: 1, apagado: 0.4 }));
         if (ate - de < xs.length) nota(m, `faixa:${d.id}`, `${num(de + 1)} a ${num(ate)} de ${num(xs.length)} chaves`, x, y + H / 2 - 12);

@@ -22,6 +22,8 @@ export interface CaixaDeVariavel {
   /** De quem chamou a função de agora, e ainda vai ser usada na linha que espera. */
   espera?: boolean;
 }
+/** `Folha`: o valor que o programa usa no lugar de um nó, e que não guarda nada. */
+const vazioDe = (p: Passo, v: Valor) => ehRef(v) && !!p.ninguem?.[v.ref] && !Object.keys(p.montao[String(v.ref)]?.campos ?? { x: 0 }).length;
 /** As variáveis da função que está rodando que não aparecem em nenhum bloco. */
 export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: boolean, ordem?: Map<string, number>, nomesNaCena?: Set<string>): CaixaDeVariavel[] {
   const indices = nomesNaCena ?? new Set([...indicesNaCena(p), ...emLetras(p).flatMap((x) => [x.nome, ...x.indices.filter((i) => !i.campo).map((i) => i.nome)])]);
@@ -36,6 +38,8 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
     .filter((v) => {
       if (indices.has(v.nome)) return false;
       if (!ehRef(v.valor)) return true;
+      // o caso vazio não tem nó: quem está nele fica numa caixa, como quem é nulo
+      if (vazioDe(p, v.valor)) return !v.nome.startsWith('isto');
       // o que já aparece num bloco não precisa de caixa
       const temDesenho = (id: number) => p.desenhos.some((d) => !d.espera && d.id === id);
       const o = p.montao[String(v.valor.ref)];
@@ -54,13 +58,21 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
       return rotulo ? { ...c, rotulo, w: Math.max(c.w, larguraDe(Math.min(rotulo.length, estreita ? 26 : 40), 23) + 10) } : c;
     });
   function umaCaixa(v: Variavel): CaixaDeVariavel {
+    // uma lista de funções: cada uma na linha dela
+    const os = ehRef(v.valor) ? p.montao[String(v.valor.ref)]?.itens : undefined;
+    const corpos = (os ?? []).map((x) => (ehRef(x) ? p.montao[String(x.ref)]?.curto : undefined));
+    if (corpos.length > 1 && corpos.length < 4 && corpos.every(Boolean)) {
+      const linhas = corpos.map((c) => corpoCurto(c!, estreita ? 32 : 44));
+      const tam = linhas.length > 2 ? 21 : 23;
+      return { nome: v.nome, texto: '', linhas, tam, nulo: false, espera: esperam.has(v), w: Math.max(92, larguraDe(Math.max(...linhas.map((l) => l.length)), tam) + (estreita ? 64 : 34), larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
+    }
     const curto = ehRef(v.valor) ? p.montao[String(v.valor.ref)]?.curto : undefined;
     if (curto && curto.length > 20) {
       // no telefone, a linha mais curta deixa a letra maior; o corpo comprido usa a linha toda
       const curtas = emAteTres(curto, 27);
       const linhas = estreita && !curtas.some((l) => l.endsWith('…')) ? curtas : emAteTres(curto, estreita ? 34 : 38);
       const tam = linhas === curtas ? 25 : linhas.length > 2 ? 21 : 23;
-      return { nome: v.nome, texto: '', linhas, tam, nulo: false, espera: esperam.has(v), w: Math.max(92, larguraDe(Math.max(...linhas.map((l) => l.length)), tam) + 30, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
+      return { nome: v.nome, texto: '', linhas, tam, nulo: false, espera: esperam.has(v), w: Math.max(92, larguraDe(Math.max(...linhas.map((l) => l.length)), tam) + (estreita && linhas.length > 2 ? 64 : 30), larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
     }
     // uma frase quebra em linhas antes de a letra diminuir ou de o meio sumir; com espaços que alinham colunas, ela não é uma frase
     const frase = v.valor.tipo === 'texto' ? emTexto(v.valor, p) : '';
@@ -72,7 +84,7 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
     const texto = pelasPontas(emTexto(v.valor, p), estreita ? 46 : 70);
     // um texto comprido vem em letra menor, para caber inteiro
     const tam = texto.length > (estreita ? 32 : 46) ? 20 : texto.length > 20 ? 25 : 34;
-    return { nome: v.nome, texto, tam, nulo: v.valor.tipo === 'nulo', espera: esperam.has(v), w: Math.max(92, larguraDe(texto.length, tam) + 34, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
+    return { nome: v.nome, texto, tam, nulo: v.valor.tipo === 'nulo' || vazioDe(p, v.valor), espera: esperam.has(v), w: Math.max(92, larguraDe(texto.length, tam) + 34, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
   }
 }
 /** Com dois objetos da mesma classe à vista, `isto.quantos` não diz de qual: vale o nome que quem chamou dá a ele. */
@@ -82,6 +94,11 @@ function doDono(p: Passo, nome: string): string | undefined {
   if (!classe || Object.values(p.montao).filter((o) => o.classe === classe).length < 2) return undefined;
   const dono = [...p.quadros.slice(0, -1).reverse().flatMap((q) => q.variaveis), ...p.globais].find((v) => v.nome !== 'isto' && v.valor.ref === isto!.ref)?.nome;
   return dono && `${dono}.${nome.slice(5)}`;
+}
+/** Uma função que não cabe perde o meio do corpo: o que ela guarda, ` (coluna = 0)`, diz qual delas é. */
+export function corpoCurto(s: string, n: number): string {
+  const guarda = / \([\p{L}_][\p{L}\d_]* = [^()]*\)$/u.exec(s)?.[0] ?? '';
+  return s.length <= n || !guarda || guarda.length > n * 0.6 ? cortar(s, n) : `${s.slice(0, n - guarda.length - 1).trimEnd()}…${guarda}`;
 }
 /** Um pedaço de código em até três linhas de `n` letras, quebrado entre as palavras: só o que passa disso é cortado. */
 export function emAteTres(s: string, n: number): string[] {
@@ -187,6 +204,7 @@ export function blocoDaAnonima(cs: CaixaDeVariavel[], maximo: number, nome: stri
   return {
     w: W,
     h: H,
+    letra: Math.min(1, b.letra ?? 1),
     por(m, x, y) {
       m.set('quadro:anonima', novo({ forma: 'moldura', x, y: y + 12, w: W, h: H - 24, apagado: 0.45, camada: -2 }));
       m.set('quadro:nome', novo({ forma: 'texto', x, y: y - H / 2 + 12, texto: nome, tam: 20, mono: false, apagado: 0.35, tapa: 1, camada: -1 }));
