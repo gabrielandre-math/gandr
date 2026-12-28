@@ -313,6 +313,9 @@ impl<'a> Ctx<'a> {
                 el.texto = self.nome_no_no(id, classe);
             }
         }
+        if let (true, true, Some(t)) = (g.lista, self.cena, self.de_quem_e(no, p)) {
+            el.texto = format!("{}\n{t}", el.texto);
+        }
         // o bloco de uma lista que guarda vários valores: uma casa para cada
         if let (true, true, Some(Visto::Ref(v))) = (g.lista, self.cena, valor) {
             if let Some(Caixa::Vetor(xs)) = self.montao.get(v).copied() {
@@ -371,6 +374,43 @@ impl<'a> Ctx<'a> {
         el.uso = self.uso_do_no(id, p);
         el.nomes = g.nomes.get(&id).cloned().unwrap_or_default();
         el
+    }
+
+    /// `j.time = grande`: o nó aponta direto para quem guarda a lista dele, e
+    /// o programa troca esse dono. O nome dele é o texto que ele tem ou o do
+    /// primeiro nó que ele guarda.
+    fn de_quem_e(&self, no: &Caixa, p: &Papeis) -> Option<String> {
+        let Caixa::Objeto { classe, campos } = no else {
+            return None;
+        };
+        let de_no = |t: Option<&TipoCampo>| {
+            matches!(t, Some(TipoCampo::Classe(c)) if self.classes.aparentadas(classe, c))
+        };
+        campos.iter().find_map(|(campo, v)| {
+            if p.eh_ligacao(campo) || !self.classes.indicios.muda(classe, campo) {
+                return None;
+            }
+            let Some(Caixa::Objeto {
+                classe: dono,
+                campos: dele,
+            }) = self.caixa(v)
+            else {
+                return None;
+            };
+            let guarda = |(c, _): &&(Txt, Visto)| de_no(self.classes.tipo(dono, c));
+            let primeiro = dele.iter().find(guarda)?;
+            let texto = |cs: &[(Txt, Visto)]| {
+                let textos = cs.iter().find(|(_, v)| {
+                    matches!(v, Visto::Simples { tipo, .. } if *tipo == "texto")
+                });
+                textos.map(|(_, v)| sem_aspas(&self.resumo(v)))
+            };
+            let nome = texto(dele).or_else(|| match self.caixa(&primeiro.1)? {
+                Caixa::Objeto { campos, .. } => texto(campos),
+                _ => None,
+            })?;
+            Some(format!("{} {nome}", nome_curto(campo)))
+        })
     }
 
     /// Uma casa para cada valor do vetor que o nó guarda.

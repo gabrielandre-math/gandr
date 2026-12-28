@@ -11,7 +11,7 @@ import { comRegua, porCima } from './regua';
 import { porPosicoes } from './posicoes';
 import { prepararCasas } from './casas';
 import { abrirConstrutores, dentroDasProntas, semSobras, semConstrutores, voltamDaPausa, vetoresDasPausadas } from './prontas';
-import { deOutroEixo, ehRef, linhasDe, pedaco, type Apontado, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
+import { deOutroEixo, ehRef, linhasDe, pedaco, type Apontado, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor, variaveisDe } from './rastro';
 
 export interface Trecho extends Rastro {
   /** O primeiro passo do trecho e o primeiro do seguinte, na execução inteira. */
@@ -487,6 +487,36 @@ function umaLeituraSo(passos: Passo[]) {
   }
 }
 
+/**
+ * O dono de uma lista para quem os nós também apontam (`j.time = grande`) tem
+ * dados dele e troca de lista: ele é um cartão, e não um pedaço do desenho dela.
+ */
+function donosEmCartao(passos: Passo[], doAluno: Set<string>) {
+  const donos = new Set<string>();
+  const classeDe = (p: Passo, v: Valor) => (ehRef(v) ? (p.montao[String(v.ref)]?.classe ?? '') : '');
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (!d.cobre || !/^lista/.test(d.forma)) continue;
+      const nos = new Set(d.cena?.pecas.flatMap((q) => (/^o\d+$/.test(q.chave ?? '') ? [Number(q.chave!.slice(1))] : [])));
+      for (const id of d.cobre) {
+        const o = p.montao[String(id)];
+        if (nos.has(id) || id === d.id || !doAluno.has(o?.classe ?? '') || donos.has(o!.classe!)) continue;
+        const leva = Object.values(o!.campos ?? {}).some((v) => ehRef(v) && nos.has(v.ref));
+        const eDeles = [...nos].some((n) => Object.values(p.montao[String(n)]?.campos ?? {}).some((v) => ehRef(v) && v.ref === id));
+        // sem uma variável com ele na mão, o programa não fala dele
+        if (leva && eDeles && variaveisDe(p).some((v) => ehRef(v.valor) && v.valor.ref === id)) donos.add(o!.classe!);
+      }
+    }
+  if (!donos.size) return;
+  for (const p of passos) {
+    const saem = new Set(Object.keys(p.montao).map(Number).filter((id) => donos.has(classeDe(p, { ref: id } as Valor))));
+    if (!saem.size) continue;
+    p.donos = saem;
+    p.cobertas = p.cobertas?.filter((id) => !saem.has(id));
+    p.desenhos = p.desenhos.map((d) => (d.cobre?.some((id) => saem.has(id)) ? { ...d, cobre: d.cobre.filter((id) => !saem.has(id)) } : d));
+  }
+}
+
 /** Os objetos ligados sem forma conhecida a cena desenha ela mesma, com os campos; as listas, árvores e grafos vêm do núcleo. */
 function escolherFormas(passos: Passo[], doAluno: Set<string>) {
   const outras = new Set(passos.flatMap((p) => p.desenhos.filter((d) => d.cobre && (!doAluno.has(d.titulo ?? '') || d.forma !== 'nós ligados')).map((d) => d.titulo)));
@@ -723,6 +753,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       camposDeFora(todos, [codigo, ...Object.values(arquivos || {})]);
       comIterador(todos, linhas);
       escolherFormas(todos, doAluno);
+      donosEmCartao(todos, doAluno);
       soNaArvore(todos);
       foraDoHeap(todos);
       vagasDosAneis(todos);

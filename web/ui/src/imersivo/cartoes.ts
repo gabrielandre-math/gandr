@@ -94,7 +94,7 @@ const emObra = (p: Passo, id: number) => p.quadros.some((q) => ehConstrutor(q.fu
 /** Os objetos que aparecem como linhas de uma tabela em cada passo. */
 export type NasLinhas = (p: Passo) => Set<number>;
 /** O campo leva a um objeto que já está numa tabela: em vez da seta, o cartão diz o nome dele. */
-const peloNome = (p: Passo, id: number, v: Valor, linhas: NasLinhas) => ehRef(v) && linhas(p).has(v.ref) && p.montao[String(v.ref)]?.classe !== p.montao[String(id)].classe && nomeDeObjeto(p, v.ref).startsWith('"');
+const peloNome = (p: Passo, id: number, v: Valor, linhas: NasLinhas) => ehRef(v) && (linhas(p).has(v.ref) || !!p.donos?.has(id)) && p.montao[String(v.ref)]?.classe !== p.montao[String(id)].classe && nomeDeObjeto(p, v.ref).startsWith('"');
 /** O que um cartão escreve: os campos com um valor, sem a ligação de um nó que não leva a lugar nenhum nem o que o erro guarda para si. */
 export const camposDoCartao = (p: Passo, id: number, ligam: Set<string>, linhas: NasLinhas) => {
   // no meio do construtor, um campo nulo é só um que ainda não foi preenchido
