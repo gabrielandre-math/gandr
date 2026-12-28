@@ -653,9 +653,11 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
         else
           quemAponta.forEach((n) => {
             const [topo, lado] = [cy - l.h / 2 - 24, l.w / 2 + 16];
-            const lugares: Ator['lugares'] = [[cx, topo, 'c'], [cx, topo - 30, 'c'], ...(o.emFilas ? [] : [[cx, topo - 58, 'c']] as NonNullable<Ator['lugares']>), ...(o.emFilas ? [[cx - lado, cy, 'd']] as NonNullable<Ator['lugares']> : []), [cx + lado, cy, 'e'], [cx - lado, cy, 'd'], [cx, cy + l.h / 2 + 30, 'c'], [cx + lado, cy + 29, 'e'], [cx - lado, cy + 29, 'd'], [cx, topo - 58, 'c']];
+            // embaixo dele, um nome parece do cartão de baixo: antes disso, em cima e encostado num canto
+            const cantos: NonNullable<Ator['lugares']> = [[cx - l.w / 2 + 8, topo, 'e'], [cx + l.w / 2 - 8, topo, 'd']];
+            const lugares: Ator['lugares'] = [[cx, topo, 'c'], [cx, topo - 30, 'c'], ...(o.emFilas ? [] : [[cx, topo - 58, 'c']] as NonNullable<Ator['lugares']>), ...(o.emFilas ? [[cx - lado, cy, 'd']] as NonNullable<Ator['lugares']> : []), [cx + lado, cy, 'e'], [cx - lado, cy, 'd'], ...cantos, [cx, cy + l.h / 2 + 30, 'c'], [cx + lado, cy + 29, 'e'], [cx - lado, cy + 29, 'd'], [cx, topo - 58, 'c']];
             // no telefone, um nome do lado do cartão tomaria a largura dos cartões: só em último caso
-            m.set(`nome:${n}`, novo({ forma: 'texto', x: cx, y: topo, texto: n, tam: 25, peso: 700, camada: 5, tapa: 1, lugares: o.nomesEmPe ? [...lugares, [cx, cy + l.h / 2 + 58, 'c'] as [number, number, 'c']].sort((a, b) => Number(a[2] !== 'c') - Number(b[2] !== 'c')) : lugares }));
+            m.set(`nome:${n}`, novo({ forma: 'texto', x: cx, y: topo, texto: n, tam: 25, peso: 700, camada: 5, tapa: 1, lugares: o.nomesEmPe ? [...lugares, [cx, cy + l.h / 2 + 58, 'c'] as [number, number, 'c']].sort((a, b) => Number(Math.abs(a[0] - cx) >= lado) - Number(Math.abs(b[0] - cx) >= lado)) : lugares }));
           });
         const la = { ...l, x: cx, y: cy };
         // os objetos da coleção que está neste cartão também são ligações dele
