@@ -1859,7 +1859,8 @@ impl<'a> Analise<'a> {
                 (e, fundo) = (sem_desembrulhar(o), fundo + 1);
             }
             let q = self.lugar(em, e)?;
-            let valor = fundo > usize::from(anda) || !anda && self.tipo(&q) == Tipo::Dado && c.de(&q).is_empty();
+            let valor = fundo > usize::from(anda)
+                || !anda && self.tipo(&q) == Tipo::Dado && c.de(&q).is_empty();
             valor.then_some(q)
         };
         if c.diretos.contains(l) {
@@ -1875,7 +1876,9 @@ impl<'a> Analise<'a> {
                     if matches!(n.as_str(), "maximo" | "máximo" | "minimo" | "mínimo"));
                 return extremo
                     && args.iter().any(|a| eh_ela(*f, &a.valor))
-                    && args.iter().any(|a| raiz(*f, &a.valor).is_some_and(|q| q != *l));
+                    && args
+                        .iter()
+                        .any(|a| raiz(*f, &a.valor).is_some_and(|q| q != *l));
             }
             let Some(de) = raiz(*f, e) else { return false };
             self.comparacoes.iter().any(|x| {

@@ -383,9 +383,7 @@ impl<'a> Ctx<'a> {
         let Caixa::Objeto { classe, campos } = no else {
             return None;
         };
-        let de_no = |t: Option<&TipoCampo>| {
-            matches!(t, Some(TipoCampo::Classe(c)) if self.classes.aparentadas(classe, c))
-        };
+        let de_no = |t: Option<&TipoCampo>| matches!(t, Some(TipoCampo::Classe(c)) if self.classes.aparentadas(classe, c));
         campos.iter().find_map(|(campo, v)| {
             if p.eh_ligacao(campo) || !self.classes.indicios.muda(classe, campo) {
                 return None;
@@ -400,9 +398,9 @@ impl<'a> Ctx<'a> {
             let guarda = |(c, _): &&(Txt, Visto)| de_no(self.classes.tipo(dono, c));
             let primeiro = dele.iter().find(guarda)?;
             let texto = |cs: &[(Txt, Visto)]| {
-                let textos = cs.iter().find(|(_, v)| {
-                    matches!(v, Visto::Simples { tipo, .. } if *tipo == "texto")
-                });
+                let textos = cs
+                    .iter()
+                    .find(|(_, v)| matches!(v, Visto::Simples { tipo, .. } if *tipo == "texto"));
                 textos.map(|(_, v)| sem_aspas(&self.resumo(v)))
             };
             let nome = texto(dele).or_else(|| match self.caixa(&primeiro.1)? {
@@ -1345,7 +1343,9 @@ impl<'a> Ctx<'a> {
             esperam: daqui.iter().filter(|s| s.espera).map(|s| s.no).collect(),
             duas_casas: self.cena
                 && forma == FormaDosNos::Arvore
-                && nos.iter().all(|n| self.duas_casas(*n, &papeis[n]).is_some()),
+                && nos
+                    .iter()
+                    .all(|n| self.duas_casas(*n, &papeis[n]).is_some()),
         };
         let mistura = nos
             .iter()
@@ -2106,8 +2106,10 @@ impl<'a> Ctx<'a> {
     /// O vetor de duas casas em que o nó guarda os filhos, e quem está em cada
     /// uma: a 0 é o lado esquerdo e a 1, o direito.
     fn duas_casas(&self, id: u64, p: &Papeis) -> Option<(u64, [Option<u64>; 2])> {
-        let ([campo], None) = (p.filhos.as_slice(), p.ligacoes().find(|c| p.pai.as_ref() != Some(c)))
-        else {
+        let ([campo], None) = (
+            p.filhos.as_slice(),
+            p.ligacoes().find(|c| p.pai.as_ref() != Some(c)),
+        ) else {
             return None;
         };
         let v = self.campo(self.montao.get(&id).copied()?, campo)?;

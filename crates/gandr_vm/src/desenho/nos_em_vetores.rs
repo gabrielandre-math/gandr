@@ -149,12 +149,7 @@ impl<'a> Ctx<'a> {
 
     /// Quem o programa tem na mão: a variável, o nó e se ela é da função de
     /// agora, de uma que espera ou de fora de todas.
-    fn na_mao(
-        &self,
-        r: &Retrato,
-        g: &Grupo<'_>,
-        todos: &Papeis<'_>,
-    ) -> (Vec<(Solto, bool)>, bool) {
+    fn na_mao(&self, r: &Retrato, g: &Grupo<'_>, todos: &Papeis<'_>) -> (Vec<(Solto, bool)>, bool) {
         let ind = &self.classes.indicios;
         let mut v: Vec<(Solto, bool)> = Vec::new();
         // uma variável que existe o programa inteiro guarda o começo?
