@@ -45,7 +45,11 @@ export function comNomesDeQuemVoltou(d: Desenho, dele: Desenho, p: Passo): Desen
     const v = variavel(p, x.nome) ?? campos.map((c) => c[campo]).find(Boolean);
     // a pilha ficou vazia durante a chamada: `topo` não aponta para mais ninguém
     if (/^o\d+$/.test(x.no) && v?.tipo === 'nulo') return [];
-    const no = /^o\d+$/.test(x.no) && ehRef(v) && !eram.some((o) => o !== x && o.nome === x.nome) ? `o${v.ref}` : x.no;
+    // `enquanto var g = atual`: o nome acabou com o laço
+    if (!v && !x.nome.includes('.')) return [];
+    // `p` diz uma posição do vetor: o nó é o de quem está nela agora
+    const naPosicao = v?.tipo === 'inteiro' && d.forma === 'árvore' && d.id > 1e9 ? p.montao[String(d.id - 1e9)]?.itens?.[Number(v.texto)] : undefined;
+    const no = ehRef(naPosicao) ? `o${naPosicao.ref}` : /^o\d+$/.test(x.no) && ehRef(v) && !eram.some((o) => o !== x && o.nome === x.nome) ? `o${v.ref}` : x.no;
     return nos.has(no) ? [{ ...x, no, era: x.no }] : [];
   });
   // o campo que era nulo e que a chamada preencheu já tem o nome dele no desenho dela

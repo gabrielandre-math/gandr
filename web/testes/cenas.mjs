@@ -3584,6 +3584,46 @@ escreva(tronco.n);
   confere(cenas.length > 20 && !soltas.length, `rotação (${onde}): nenhuma ligação solta do nó`, soltas.map((c) => c.ev.frase[0]).slice(0, 4));
 }
 
+// os nomes que um `caso` abre aparecem um a um, cada um com o valor dele, também dentro de outra chamada da mesma função
+for (const { onde, cenas } of await cenasDe(`enumeracao Mala { Vazia(cor: texto), Cheia(cor: texto, dentro: Mala, peso: inteiro) }
+funcao pesa(m: Mala): inteiro {
+    escolha m {
+        caso Vazia(_): retorna 0;
+        caso Cheia(c, d, p): retorna p + pesa(d);
+    }
+}
+escreva(pesa(Mala.Cheia("azul", Mala.Cheia("preta", Mala.Vazia("rosa"), 3), 5)));
+`)) {
+  const abre = cenas.filter((c) => /^c (começa com|era|passa)/.test(c.ev.frase[0]));
+  const errados = abre.filter((c) => c.ev.para.passo.quadros.at(-1).variaveis.find((v) => v.nome === 'c')?.valor.texto !== /"[^"]+"(?=\.$)/.exec(c.ev.frase[0].trim())?.[0]);
+  confere(abre.length === 2 && !errados.length, `nomes do caso (${onde}): cada um já tem o valor que a frase diz`, [abre.length, errados.map((c) => c.ev.frase[0])]);
+}
+// na volta da chamada, o nome que diz uma posição vai para o nó que está nela agora
+for (const { onde, cenas } of await cenasDe(`registro Nota { quem: texto; pts: inteiro; }
+var topo: Nota[] = [Nota("Ana", 9), Nota("Bia", 7), Nota("Caio", 5), Nota("Davi", 20)];
+funcao sobe(i: inteiro) {
+    se i == 0 { retorna; }
+    var acima = (i - 1) / 2;
+    se topo[acima].pts < topo[i].pts {
+        var t = topo[acima];
+        topo[acima] = topo[i];
+        topo[i] = t;
+        sobe(acima);
+    }
+}
+sobe(3);
+escreva(topo[0].quem);
+`)) {
+  const voltas = cenas.filter((c) => /terminou\. Volta para sobe/.test(c.ev.frase.join(' ')));
+  const errados = voltas.filter((c) => {
+    const p = c.ev.para.passo;
+    const d = p.desenhos.find((x) => x.apontam?.some(([n]) => n === 'acima'));
+    const onde1 = p.quadros.at(-1).variaveis.find((v) => v.nome === 'acima')?.valor.texto;
+    return d && onde1 !== undefined && d.apontam.find(([n]) => n === 'acima')[1] !== `o${p.montao[String(refDe(p, 'topo'))].itens[Number(onde1)].ref}`;
+  });
+  confere(voltas.length > 1 && !errados.length, `posição na volta (${onde}): o nome está no nó dela`, errados.map((c) => c.ev.frase[0]));
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');

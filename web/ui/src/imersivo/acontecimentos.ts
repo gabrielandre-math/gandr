@@ -2129,15 +2129,18 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     // `t = fila.tira()`: quando a variável recebe o valor, ele já saiu da fila
     const daVariavel = ditos.find((x) => x.nomes.some((n) => !deFora.has(n)))?.em ?? Infinity;
     for (const x of ditos) if (x.ids.length) x.em = Math.min(x.em, daVariavel);
-    const vistos = new Map<Passo, Passo>();
+    const vistos = new Map<Passo, Map<string, Passo>>();
     for (let i = antesDaqui; i < saida.length - 1 && ditos.length; i++) {
       const { para } = saida[i];
       const faltam = ditos.filter((x) => x.em > i);
       const [nomes, ids] = [new Set(faltam.flatMap((x) => x.nomes)), new Set(faltam.flatMap((x) => x.ids))];
       if (!nomes.size && !ids.size) continue;
       const chave = para.passo;
-      let passo = vistos.get(chave);
-      if (!passo) vistos.set(chave, (passo = aindaSem(chave, nomes, ids, comoEra ?? a.cena ?? a, B)));
+      // o que falta diminui a cada momento da mesma linha
+      const [quais, deles] = [`${[...nomes]}/${[...ids]}`, vistos.get(chave) ?? new Map<string, Passo>()];
+      vistos.set(chave, deles);
+      let passo = deles.get(quais);
+      if (!passo) deles.set(quais, (passo = aindaSem(chave, nomes, ids, comoEra ?? a.cena ?? a, B)));
       if (passo === chave) continue;
       // cada valor continua na peça em que estava
       const voltam = [...ids].filter((id) => pecasAntes[id] && passo!.montao[String(id)] !== chave.montao[String(id)]);
