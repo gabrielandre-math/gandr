@@ -16,5 +16,6 @@
 "janela":{"computador":[0,0],"telefone":[1,1]},
 "miuda":{"computador":[4,72],"telefone":[58,805]},
 "pulsa":{"computador":[78,89],"telefone":[86,126]},
-"menor":{"computador":[21,182],"telefone":[68,653]}
+"menor":{"computador":[21,182],"telefone":[68,653]},
+"cede":{"computador":[1,4],"telefone":[14,85]}
 }

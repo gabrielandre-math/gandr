@@ -46,8 +46,11 @@ export function andarNosGrafos(passos: Passo[]): NosGrafos {
       const deFora = g.agora.filter((a) => !a.fundo);
       if (!quem) return [id, { ...g, agora: deFora, ligacao: null }] as const;
       if (quem.parado) return [id, quem] as const;
+      // o vértice que a chamada apagou não segura mais o nome: ele volta a ser uma variável comum
+      const pecas = p.desenhos.find((d) => d.id === id)?.cena?.pecas;
+      const existe = (a: { em: string }) => !pecas || pecas.some((q) => q.chave === a.em);
       const marcas = g.parado || naRecursao.has(id) ? quem : g;
-      return [id, { ...marcas, agora: [...quem.agora.filter((a) => a.fundo), ...deFora], ligacao: quem.ligacao, naLigacao: quem.naLigacao }] as const;
+      return [id, { ...marcas, agora: [...quem.agora.filter((a) => a.fundo && existe(a)), ...deFora], ligacao: quem.ligacao, naLigacao: quem.naLigacao }] as const;
     }))));
     return m;
   };
