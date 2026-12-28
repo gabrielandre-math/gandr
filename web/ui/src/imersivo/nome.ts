@@ -5,7 +5,7 @@ import { parCurto, resumo } from '../paineis/usosDaGrade';
 
 /** `Forma.Circulo` vira `Circulo`. */
 export const semDono = (classe = 'objeto') => classe.split('.').pop() || classe;
-type Olhar = Pick<Passo, 'montao'> & Partial<Pick<Passo, 'desenhos' | 'semNome' | 'comClasse' | 'comDois'>>;
+type Olhar = Pick<Passo, 'montao'> & Partial<Pick<Passo, 'desenhos' | 'semNome' | 'comClasse' | 'comDois' | 'ninguem'>>;
 
 /** Uma opção de enumeração sem dados é um valor, e não um objeto. */
 export const ehOpcao = (p: Olhar, id: number) => {
@@ -104,6 +104,7 @@ const CURTO = 16;
 export function nomeDeObjeto(p: Olhar, id: number): string {
   const o = p.montao[String(id)];
   if (!o?.campos) return '';
+  if (p.ninguem?.[id]) return p.ninguem[id];
   const classe = semDono(o.classe);
   // a função que produz e está parada: ela é a chamada, e não o que guarda
   if (/\(\)$/.test(classe)) return classe;

@@ -8,6 +8,8 @@ interface PassoLido {
   montao: Montao;
   quadros: { variaveis: { nome: string; valor: Valor }[] }[];
   globais: { nome: string; valor: Valor }[];
+  /** O nó que faz papel de nulo no programa, com o nome que ele tem lá. */
+  ninguem?: Record<string, string>;
 }
 export interface Mudanca {
   frase: string;
@@ -73,6 +75,7 @@ export function mudancasDaMemoria(quais: Iterable<number>, raiz: { id: number; n
   const valor = (v: Valor, m: Montao): string => {
     if (v.tipo === 'nulo') return 'nulo';
     if (!ehRef(v)) return v.tipo === 'texto' ? (v.texto ?? '') : semAspas(v.texto ?? '');
+    if (b.ninguem?.[v.ref]) return b.ninguem[v.ref];
     const o = m[String(v.ref)];
     if (o?.campos) return quemE(v.ref, m, noDesenho);
     return resumo(v, m);

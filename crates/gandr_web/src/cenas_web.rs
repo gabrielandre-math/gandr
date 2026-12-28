@@ -152,6 +152,7 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
             let (desenhos, cobertas) = painel_da_cena_json(&r);
             j.inserir("desenhos", desenhos);
             j.inserir("cobertas", cobertas);
+            com_ninguem(&mut j, &r);
             j.inserir("objetos", objetos_json(&r.usos.objetos));
             j.inserir("contas", Json::Lista(std::mem::take(&mut da_biblioteca)));
             if let Some(f) = funcoes_json(p, &r, &mut corpos) {
@@ -199,6 +200,7 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
                 let (desenhos, cobertas) = painel_da_cena_json(&r);
                 f.inserir("desenhos", desenhos);
                 f.inserir("cobertas", cobertas);
+                com_ninguem(&mut f, &r);
                 if let Some(fs) = funcoes_json(p, &r, &mut corpos) {
                     f.inserir("funcoes", fs);
                 }
@@ -210,4 +212,17 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
         }
         j
     })
+}
+
+/// O nome dos nós que o programa usa no lugar do nulo: `{"4": "NADA"}`.
+fn com_ninguem(j: &mut Json, r: &Retrato) {
+    let achados = r.classes.indicios.ninguem_no_retrato(r);
+    if achados.is_empty() {
+        return;
+    }
+    let mut nomes = Json::objeto();
+    for (id, nome) in achados {
+        nomes.inserir(&id.to_string(), nome.as_str());
+    }
+    j.inserir("ninguem", nomes);
 }

@@ -284,6 +284,8 @@ export interface Passo {
   desenhos: Desenho[];
   /** Os objetos do montão que algum desenho já mostra. */
   cobertas?: number[];
+  /** O nó que o programa usa no lugar do nulo (`x != NADA`) e como ele o chama. */
+  ninguem?: Record<string, string>;
   /** Os campos simples de `isto` que a função usa e o desenho dele não mostra: cada um ganha uma caixa. */
   semLugar?: string[];
   /** Desses, os que são peça de dentro de uma estrutura da biblioteca. */

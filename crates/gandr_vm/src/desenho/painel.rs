@@ -357,7 +357,7 @@ impl<'a> Montador<'a> {
 
     fn visitar(&mut self, v: &Visto, nome: &str, fundura: usize, espera: bool) {
         let Some((id, c)) = self.caixa(v) else { return };
-        if self.ctx.ninguem.contains(&id) {
+        if self.ctx.ninguem.contains_key(&id) {
             return;
         }
         if let Some(&i) = self.posicao.get(&id) {
@@ -638,7 +638,7 @@ impl<'a> Montador<'a> {
         }
         for v in itens {
             match self.caixa(v) {
-                Some((no, _)) if self.ctx.ninguem.contains(&no) => {}
+                Some((no, _)) if self.ctx.ninguem.contains_key(&no) => {}
                 Some((no, Caixa::Objeto { .. })) if self.ctx.papeis_de(no).is_some() => {
                     self.soltos.push(Solto {
                         no,
@@ -1612,7 +1612,7 @@ impl<'a> Montador<'a> {
             .filter_map(|(nome, v)| {
                 let no = match v {
                     // o nó que quer dizer "ninguém" é a estrutura vazia
-                    Visto::Ref(i) if self.ctx.ninguem.contains(i) => None,
+                    Visto::Ref(i) if self.ctx.ninguem.contains_key(i) => None,
                     Visto::Ref(i) => self.ctx.papeis_de(*i).map(|_| *i),
                     _ => None,
                 };

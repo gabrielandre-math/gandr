@@ -4,7 +4,7 @@
 //! visitado uma vez e o tamanho desenhado tem limite.
 
 use crate::Txt;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 
 use gandr_diagnosticos::sem_acentos;
 use gandr_diagnosticos::visualizar::Visualizar;
@@ -174,7 +174,7 @@ impl<'a> Ctx<'a> {
 pub(super) struct Ctx<'a> {
     pub(super) montao: HashMap<u64, &'a Caixa>,
     /// O nó que o programa usa no lugar do nulo (`x != NADA`).
-    pub(super) ninguem: HashSet<u64>,
+    pub(super) ninguem: HashMap<u64, String>,
     /// Em que ordem os objetos foram criados, por identificador.
     pub(super) idades: &'a [(u64, u64)],
     pub(super) formas: HashMap<&'a str, &'a Visualizar>,

@@ -195,9 +195,10 @@ impl Indicios {
         self.ninguem.insert((classe.to_string(), nome.to_string()));
     }
 
-    /// Os nós que neste retrato querem dizer "ninguém".
-    pub fn ninguem_no_retrato(&self, r: &Retrato) -> HashSet<u64> {
-        let mut achados = HashSet::new();
+    /// Os nós que neste retrato querem dizer "ninguém", com o nome que o
+    /// programa deu a eles.
+    pub fn ninguem_no_retrato(&self, r: &Retrato) -> HashMap<u64, String> {
+        let mut achados = HashMap::new();
         if self.ninguem.is_empty() {
             return achados;
         }
@@ -207,7 +208,7 @@ impl Indicios {
         };
         for (n, v) in &r.globais {
             if let (Visto::Ref(id), true) = (v, eh("", n)) {
-                achados.insert(*id);
+                achados.insert(*id, n.to_string());
             }
         }
         if self.ninguem.iter().any(|(classe, _)| !classe.is_empty()) {
@@ -217,7 +218,7 @@ impl Indicios {
                 };
                 for (n, v) in campos {
                     if let (Visto::Ref(id), true) = (v, eh(classe, n)) {
-                        achados.insert(*id);
+                        achados.insert(*id, n.to_string());
                     }
                 }
             }

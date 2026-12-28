@@ -210,6 +210,7 @@ function escritoNo(p: Passo, id: number): string | undefined {
 const literal = (v: Valor | undefined, p: Passo): string => {
   if (!v) return '';
   if (!ehRef(v)) return v.texto ?? 'nulo';
+  if (p.ninguem?.[v.ref!]) return p.ninguem[v.ref!];
   const c = p.montao[String(v.ref)];
   if (/\(\)$/.test(c?.classe ?? '')) return c!.classe!;
   const escrito = c?.campos ? escritoNo(p, v.ref!) : undefined;
@@ -255,6 +256,7 @@ const semTexto = (id: number, p: Passo): string => {
 };
 /** Um valor dito por inteiro: `3`, `No 9`, `Ponto(2, 3)`. */
 const falar = (v: Valor, p: Passo): string => {
+  if (ehRef(v) && p.ninguem?.[v.ref!]) return p.ninguem[v.ref!];
   const caixa = ehRef(v) ? p.montao[String(v.ref)] : undefined;
   const classe = caixa?.classe;
   // uma coleção com objetos: cada um pelo mesmo nome que tem fora dela
@@ -285,6 +287,7 @@ const oValor = (v: Valor, p: Passo): string => {
 };
 /** Um nó: `o 9`, `Letra "c"`, `Galho sem simbolo`. */
 const oNo = (v: Valor, p: Passo) => {
+  if (ehRef(v) && p.ninguem?.[v.ref!]) return p.ninguem[v.ref!];
   const quem = literal(v, p);
   if (/^"?\[\]"?$/.test(quem)) return 'um nó vazio';
   // o `3` de `Casa(3, 1)` é só a linha dela: sem o desenho para dizer qual é, o objeto vai pelos campos
@@ -340,11 +343,13 @@ const noDesenho = (p: Passo, id: number) => p.desenhos.find((d) => d.cobre?.incl
 const naArvore = (p: Passo, id: number | null) => id !== null && (noDesenho(p, id)?.forma ?? 'árvore') === 'árvore' && filhosDe(p, id).length === 2 && !filhosDe(p, id).some((f) => f !== null && filhosDe(p, f).includes(id));
 
 /** A peça de uma casa: a chave que ela tem na cena. */
+/** Dois registros que começam igual, `Lance(casa, 1)` e `Lance(casa, 2)`, são duas chaves. */
+const daChave = (v: Valor | undefined, montao: Passo['montao']) => `${resumo(v!, montao)}${ehRef(v) && montao[String(v.ref)]?.campos ? `#${v.ref}` : ''}`;
 export function chaveDaCasa(d: Desenho, p: Passo, pecas: Record<string, number[]>, l: number, c: number): string {
   if (d.forma === 'matriz') return `casa:${d.id}:${l}:${c}`;
   const o = p.montao[String(d.id)];
-  if (o?.entradas) return `par:${d.id}:${resumo(o.entradas[c]?.[0], p.montao)}`;
-  if (d.forma === 'conjunto') return `peca:${d.id}:${resumo(o?.itens?.[c], p.montao)}`;
+  if (o?.entradas) return `par:${d.id}:${daChave(o.entradas[c]?.[0], p.montao)}`;
+  if (d.forma === 'conjunto') return `peca:${d.id}:${daChave(o?.itens?.[c], p.montao)}`;
   return `peca:${d.id}:${pecas[d.id]?.[c] ?? c}`;
 }
 

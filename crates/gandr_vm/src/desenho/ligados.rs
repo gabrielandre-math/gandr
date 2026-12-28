@@ -183,7 +183,7 @@ impl<'a> Ctx<'a> {
         let mut r = Vec::new();
         let mut por = |v: &Visto, campo: &Txt| {
             if let Visto::Ref(para) = v {
-                let ha = !self.ninguem.contains(para);
+                let ha = !self.ninguem.contains_key(para);
                 if ha && matches!(self.montao.get(para), Some(Caixa::Objeto { .. })) {
                     r.push(Liga {
                         de: id,
@@ -1600,7 +1600,7 @@ impl<'a> Ctx<'a> {
 
     fn seguir(&self, id: u64, campo: &str) -> Option<u64> {
         match self.campo(self.montao.get(&id).copied()?, campo)? {
-            Visto::Ref(x) if self.ninguem.contains(x) => None,
+            Visto::Ref(x) if self.ninguem.contains_key(x) => None,
             Visto::Ref(x) if matches!(self.montao.get(x), Some(Caixa::Objeto { .. })) => Some(*x),
             _ => None,
         }
@@ -2075,7 +2075,7 @@ impl<'a> Ctx<'a> {
             return None;
         };
         let no = |x: &Visto| match x {
-            Visto::Ref(x) if self.ninguem.contains(x) => Some(None),
+            Visto::Ref(x) if self.ninguem.contains_key(x) => Some(None),
             Visto::Ref(x) => Some(Some(*x)),
             Visto::Simples { tipo, .. } if *tipo == "nulo" => Some(None),
             Visto::Simples { .. } => None,
@@ -2133,7 +2133,7 @@ impl<'a> Ctx<'a> {
             return r;
         }
         let no = |v: &Visto| match v {
-            Visto::Ref(x) if self.ninguem.contains(x) => None,
+            Visto::Ref(x) if self.ninguem.contains_key(x) => None,
             Visto::Ref(x) if matches!(self.montao.get(x), Some(Caixa::Objeto { .. })) => Some(*x),
             _ => None,
         };
