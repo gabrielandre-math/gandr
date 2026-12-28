@@ -218,6 +218,14 @@ impl<'a> Montagem<'a> {
                 Some('{') => "dicionario",
                 _ => "vetor",
             }),
+            // `Cor.Verde` é um valor da enumeração, e não o campo de um objeto
+            ExprK::Membro { nome, .. }
+                if self
+                    .valor(e)
+                    .is_some_and(|v| v.rsplit('.').next() == Some(nome.as_str())) =>
+            {
+                None
+            }
             ExprK::Membro { objeto, .. } if !matches!(&objeto.tipo, ExprK::Nome(n) if n == "isto") => {
                 Some("objeto")
             }

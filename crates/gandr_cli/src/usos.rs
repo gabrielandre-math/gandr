@@ -321,6 +321,10 @@ fn nomes_da_volta(a: &Alvo) -> Vec<(Option<usize>, String)> {
 fn feita_ali(e: &Expr) -> bool {
     match &e.tipo {
         ExprK::Vetor(..) | ExprK::Texto(..) => true,
+        // `postos + [fim]`: o vetor que a soma faz também não tem nome
+        ExprK::Binaria(gandr_sintaxe::ast::OpBin::Soma, a, b) => [a, b]
+            .iter()
+            .any(|x| matches!(&sem_desembrulhar(x).tipo, ExprK::Vetor(..)) || feita_ali(x)),
         ExprK::Chamada { funcao, .. } => match &funcao.tipo {
             ExprK::Membro { nome, .. } => {
                 matches!(nome.as_str(), "dividir" | "linhas" | "palavras")

@@ -715,3 +715,36 @@ escreva(soma(faz(41), faz(52)));
         "{montao}"
     );
 }
+
+#[test]
+fn a_lista_de_uma_soma_diz_onde_a_volta_esta() {
+    let codigo = "var marcos = [4, 9];
+para cada m em marcos + [20] {
+    escreva(m);
+}
+";
+    let ls = campos(codigo, "listas");
+    let itens = |j: &Json| lista(&j.lista().unwrap()[0], "itens").len();
+    assert!(!ls.is_empty() && ls.iter().all(|j| itens(j) == 3));
+}
+
+#[test]
+fn a_funcao_de_dentro_aponta_para_o_vetor_da_de_fora() {
+    let codigo = "funcao contar(pesos: inteiro[]): inteiro {
+    var pares = 0;
+    funcao olha(i: inteiro) {
+        se i == tamanho(pesos) { retorna; }
+        se pesos[i] % 2 == 0 { pares++; }
+        olha(i + 1);
+    }
+    olha(0);
+    retorna pares;
+}
+escreva(contar([3, 8]));
+";
+    let v = vistas(codigo, "pesos");
+    let dentro = v.iter().filter(|(l, _)| (4..=6).contains(l));
+    let dentro: Vec<_> = dentro.map(|(_, d)| d).collect();
+    assert!(dentro.iter().all(|d| d.obter("espera").is_none()));
+    assert!(dentro.iter().any(|d| ponteiros(d) == "i=1"));
+}
