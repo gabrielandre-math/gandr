@@ -3624,6 +3624,22 @@ escreva(topo[0].quem);
   confere(voltas.length > 1 && !errados.length, `posição na volta (${onde}): o nome está no nó dela`, errados.map((c) => c.ev.frase[0]));
 }
 
+// a ligação que passa a chegar no próprio nó no meio do programa aparece dando a volta nele
+for (const { onde, cenas } of await cenasDe(`var time = ["Gil", "Ivo", "Lia", "Rui"];
+var segue = [2, 3, 1, 0];
+funcao junta(vez: inteiro, faltam: inteiro): texto {
+    se faltam == 0 { retorna ""; }
+    retorna time[vez] + junta(segue[vez], faltam - 1);
+}
+escreva(junta(0, 3));
+segue[0], segue[3] = segue[3], segue[0];
+escreva(junta(1, 3));
+`)) {
+  const voltas = cenas.flatMap((c) => chavesDe(c, /^cena:\d+:gvGil#0>gvGil#0$/).map(([, a]) => ({ ps: a.pontos, no: disco(c, 'Gil') })));
+  const sumidas = voltas.filter(({ ps, no }) => Math.max(...ps.map(([x, y]) => Math.hypot(x - no.x, y - no.y))) < no.w * 0.7);
+  confere(voltas.length > 3 && !sumidas.length, `ligação para o próprio nó (${onde}): dá a volta por fora`, [voltas.length, sumidas.length]);
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');

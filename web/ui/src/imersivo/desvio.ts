@@ -144,6 +144,10 @@ function comDesvios(c: Cena): Cena {
   const tracos: Ponto[][] = [];
   const pecas = c.pecas.map((q): Peca => {
     const m = q.tipo === 'linha' && q.pontos && q.pontos.length > 1 ? /^([^<>]+)([<>])([^<>]+)$/.exec(q.chave ?? '') : null;
+    if (m && m[1] === m[3] && nos.has(m[1]) && q.pontos!.every(([x, y]) => Math.hypot(x - q.pontos![0][0], y - q.pontos![0][1]) < 1)) {
+      mudou = true;
+      return { ...q, pontos: voltaNele(pesoDe(nos.get(m[1])!), m[1], c.pecas) };
+    }
     if (!m || !nos.has(m[1]) || !nos.has(m[3]) || m[1] === m[3]) return q;
     const so = noCaminho(c.pecas, m[1], m[3]);
     const nosDoMeio = so.filter((o) => !o.vale);
@@ -162,6 +166,24 @@ function comDesvios(c: Cena): Cena {
     return { ...q, pontos };
   });
   return mudou ? { ...c, largura, altura, pecas } : c;
+}
+
+/** A ligação que passou a sair de um nó e chegar nele mesmo: uma volta do lado em que há mais lugar. */
+function voltaNele(o: Peso, chave: string, pecas: Peca[]): Ponto[] {
+  const r = Math.max(o.w, o.h) / 2;
+  const saem = pecas.flatMap((q) => {
+    const m = q.tipo === 'linha' ? /^([^<>]+)[<>]([^<>]+)$/.exec(q.chave ?? '') : null;
+    const ps = q.pontos ?? [];
+    return !m || m[1] === m[2] || ps.length < 2 ? [] : m[1] === chave ? [ps[1]] : m[2] === chave ? [ps[ps.length - 2]] : [];
+  });
+  const nos = pecas.filter((q) => ehNo(q) && q.chave !== chave).map(pesoDe);
+  const perto = [...saem, ...nos.filter((n) => Math.hypot(n.x - o.x, n.y - o.y) < r * 6).map((n): Ponto => [n.x, n.y])].map(([x, y]) => Math.atan2(y - o.y, x - o.x));
+  const livre = (a: number) => Math.min(Math.PI, ...perto.map((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))));
+  // na beira de fora do desenho a volta sairia da cena
+  const lados = [-Math.PI / 2, 0, Math.PI, Math.PI / 2].filter((a) => o.x + Math.cos(a) * r * 2.2 > 0 && o.y + Math.sin(a) * r * 2.2 > 0);
+  const lado = (lados.length ? lados : [0]).reduce((a, b) => (livre(b) > livre(a) + 0.2 ? b : a));
+  const [cx, cy, raio] = [o.x + Math.cos(lado) * r * 1.35, o.y + Math.sin(lado) * r * 1.35, r * 0.72];
+  return Array.from({ length: 13 }, (_, k) => lado - 2.3 + (k * 4.6) / 12).map((a): Ponto => [cx + Math.cos(a) * raio, cy + Math.sin(a) * raio]);
 }
 
 const LETRA = 7.2;
