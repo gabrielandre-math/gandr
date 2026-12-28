@@ -12,6 +12,7 @@ import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade }
 import { comoSeDiz, comoVariante, contaDaLinha, contasDe, ehDados, ehObjeto, emBits, emEtapas, facil, fraseDaConta, fraseDaPronta, mostrar, perguntado, ultimasQueCabem, type Feita, type Linha } from './contas';
 import { asPontas, ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono, veioDepois } from './nome';
 import { compara as comparaDois, prontaEmVolta } from './prontas';
+import { comTabela, type TabelaDevolvida } from './tabelaDevolvida';
 import { comNomesDeQuemVoltou, semNomesNosNos } from './nomes';
 import { comOsNomesDe } from './quemAponta';
 import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variaveisVivas, variavel, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor, type Variavel } from './rastro';
@@ -978,7 +979,17 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   // o nó de uma lista de classes diferentes escreve também os números dele; na frase, basta o nome
   const comNumeros = new Map(ps.flatMap((p) => p.desenhos.flatMap((d) => (/^lista/.test(d.forma) ? (d.cena?.pecas ?? []) : []).flatMap((q) => (/^o\d+$/.test(q.chave ?? '') && q.texto?.includes('\n') ? [[q.texto, q.texto.split('\n')[0]] as const] : [])))));
   const semNumeros = (t: string) => { if (comNumeros.size) for (const [cheio, nome] of comNumeros) t = t.replaceAll(cheio, nome); return t; };
+  /** A tabela que o `retorna` escreveu, quantas casas já estão prontas e o passo em que isso foi. */
+  let naHora: { t: TabelaDevolvida; prontas: number; k: number } | null = null;
   const por = (k: number, tipo: Tipo, para: Estado, base: number, frase: [string, string], extra: Partial<Acontecimento> = {}) => {
+    if (naHora) {
+      if (naHora.k !== k) naHora = null;
+      else {
+        para = { ...para, passo: comTabela(para.passo, naHora.t, naHora.prontas) };
+        const colunas = naHora.t.linhas[0].length;
+        if (tipo === 'conta') frase = [`Casa [${Math.floor((naHora.prontas - 1) / colunas)}][${(naHora.prontas - 1) % colunas}] do resultado: ${frase[0].replace(/^Faz a conta\. $/, '')}`, frase[1]];
+      }
+    }
     frase = [limpar(semNumeros(frase[0])), limpar(semNumeros(frase[1]))];
     const p = ps[k];
     const trecho = pedaco(de(p.arquivo)[p.linha - 1] || '', p.coluna);
@@ -1761,7 +1772,15 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       if (calado) {
         // o item já apareceu com a resposta dele
       } else if (devolve && minha?.perguntas?.length) perguntar(k, minha, a, { ...estado, andares }, { usa });
-      else if (devolve && minha?.calculos?.length) calcular(k, minha, minha.calculos, a, { ...estado, andares }, { usa });
+      else if (devolve && minha?.calculos?.length) {
+        const t = ps[k].devolve;
+        if (t && t.contas.flat().length === minha.calculos.length) {
+          t.contas.forEach((contas, i) => {
+            naHora = { t, prontas: i + 1, k };
+            if (contas.length) calcular(k, minha!, contas, a, { ...estado, andares }, { usa });
+          });
+        } else calcular(k, minha, minha.calculos, a, { ...estado, andares }, { usa });
+      }
       if (devolve?.[1]) {
         valor = valorDito(minha?.deu, devolve[1].trim(), a, b);
       }

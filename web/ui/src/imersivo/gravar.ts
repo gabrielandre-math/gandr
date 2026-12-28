@@ -1,6 +1,7 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
+import { anotarDevolvidas } from './tabelaDevolvida';
 import { anotarVertices, nomeNaLegenda, notasDeQuemUsa } from './anotar';
 import { comIterador, indicesNosBaldes, semNomesNosNos } from './nomes';
 import { arco, atras, noCaminho, pesoDe } from './desvio';
@@ -777,6 +778,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       abrirConstrutores(todos, linhas);
       iteradoresEmEspera(todos);
       dentroDasProntas(todos, linhas);
+      anotarDevolvidas(todos, linhas);
       semClasseNosNos(todos);
       anotarNomes(todos);
       semConstrutores(todos);

@@ -3,6 +3,7 @@
 // Nada aqui sabe o nome do algoritmo.
 import type { Pronta } from './prontas';
 import type { Regua } from './regua';
+import { comTabela, type TabelaDevolvida } from './tabelaDevolvida';
 
 export interface Valor {
   tipo?: string;
@@ -286,6 +287,8 @@ export interface Passo {
   cobertas?: number[];
   /** Os objetos que guardam uma lista e para quem os nós dela também apontam: eles têm cartão, com o nome de cada nó que guardam. */
   donos?: Set<number>;
+  /** A tabela que o `retorna` desta linha escreve na hora. */
+  devolve?: TabelaDevolvida;
   /** O nó que o programa usa no lugar do nulo (`x != NADA`) e como ele o chama. */
   ninguem?: Record<string, string>;
   /** Os campos simples de `isto` que a função usa e o desenho dele não mostra: cada um ganha uma caixa. */
@@ -378,7 +381,13 @@ export function ordemDe(passos: Passo[]): { get(p: Passo): number | undefined } 
 /** Os passos com o fim do programa como um passo a mais, quando o trecho chega lá. */
 export function passosComFim(r: Rastro): Passo[] {
   let ps = comFim.get(r);
-  if (!ps) comFim.set(r, (ps = passosCrus(r).map((p) => p.cena ?? p)));
+  if (ps) return ps;
+  ps = passosCrus(r).map((p, k, todos) => {
+    // a tabela que o `retorna` escreve tem lugar guardado na cena desta função e na de quem a chamou
+    const t = p.devolve ?? todos[k - 1]?.devolve;
+    return t ? comTabela(p.cena ?? p, t) : (p.cena ?? p);
+  });
+  comFim.set(r, ps);
   return ps;
 }
 const comFim = new WeakMap<Rastro, Passo[]>();
