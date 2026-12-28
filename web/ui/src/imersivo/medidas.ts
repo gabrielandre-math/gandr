@@ -160,7 +160,11 @@ function paresInteiros(d: Desenho, p: Passo, cabem: number): Map<string, string>
     if (corte === t) continue;
     // o que passa do lugar sai do primeiro valor, nunca do que decide
     const sobra = letras.length - cabem;
-    const curto = sobra > 0 && vs.length > 1 ? `(${[cortar(vs[0], Math.max(4, vs[0].length - sobra)), ...vs.slice(1)].join(', ')})` : t;
+    // `(("3 andar", "tomada"), 2.0)`: o número que decide vem na frente, como nos nós de uma lista, e o par sem as marcas de fora
+    const [par, decide] = p.montao[String(x.ref)]?.itens ?? [];
+    const dentro = vs.length === 2 && /^(inteiro|real)$/.test(decide?.tipo ?? '') ? p.montao[String(par.ref)]?.itens : undefined;
+    const limpo = dentro && `${vs[1].replace(/\.0$/, '')}: ${dentro.map((v) => emTexto(v, p).replace(/^["`](.*)["`]$/, '$1')).join(', ')}`;
+    const curto = limpo ? cortar(limpo, cabem) : sobra > 0 && vs.length > 1 ? `(${[cortar(vs[0], Math.max(4, vs[0].length - sobra)), ...vs.slice(1)].join(', ')})` : t;
     for (const k of ['hv', 'hvv']) m.set(`${k}${corte}#${n}`, curto);
   }
   return m;
