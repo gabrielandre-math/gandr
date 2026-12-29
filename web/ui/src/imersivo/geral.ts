@@ -1511,7 +1511,8 @@ if (enxuto)
       const [w, h] = [Math.max(g.w + (estreita ? 36 : 110), estreita ? 400 : 700), Math.max(g.h + g.alto + 16, estreita ? 520 : 430)];
       const y = g.y - g.alto / 2;
       const zoom = Math.min(vista.w / w, vista.h / h);
-      const legivel = estreita ? 0.25 : 0.27;
+      // um pouco abaixo disso, a cena inteira ainda vale mais do que uma parte dela
+      const legivel = estreita ? 0.23 : 0.27;
       // sem nada em uso numa cena grande, a câmera mostra o começo dela
       const a = focoDe(e) ?? [...g.m.values()].find((x) => x.forma !== 'aresta' && x.forma !== 'moldura');
       // o que conta é a letra: uma cena em que todas as estruturas cresceram é maior sem ficar menos legível
