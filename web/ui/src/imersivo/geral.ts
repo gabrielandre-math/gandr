@@ -1263,6 +1263,12 @@ if (enxuto)
   const planosPorNumero = new Map(passos.map((p) => [p.passo, planosDe.get(p)!]));
   const quadrosPorNumero = new Map(passos.map((p) => [p.passo, quadros.get(p)]));
   const prontos = new WeakMap<Estado, { m: Atores; w: number; h: number; x: number; y: number; alto: number }>();
+  /** O lugar que a peça ocupa: um texto encostado num lado vai só para o outro. */
+  const naLargura = (a: Ator) => {
+    if (a.forma !== 'texto') return { x: a.x, y: a.y, w: Math.max(a.w, a.texto.length * a.tam * 0.5), h: Math.max(a.h, a.tam) };
+    const [e, r] = espacoDe(a);
+    return { x: a.x + (r - e) / 2, y: a.y, w: e + r, h: a.tam };
+  };
   /** As setas das casas de `d` até os cartões dos objetos, e se todas chegam livres, sem passar por dentro de outra peça nem cruzar outra. */
   const setasDe = (m: Atores, d: Desenho, { passo: p, pecas }: Montagem) => {
     const pares = (p.montao[String(d.id)]?.itens ?? p.montao[String(d.id)]?.entradas?.map((x) => x[1]) ?? []).slice(0, 300).flatMap((v, k) => {
@@ -1270,7 +1276,16 @@ if (enxuto)
       const [a, b] = [m.get(chave), ehRef(v) ? m.get(`no:${v.ref}`) : undefined];
       return a && b ? [{ chave, a, b, k, para: v.ref! }] : [];
     });
-    const outras = [...m].flatMap(([k, a]) => (a.forma === 'aresta' || a.forma === 'moldura' || /^(num|indice|nome|classe|valor|campo|rotulo):/.test(k) ? [] : [{ x: a.x, y: a.y, w: Math.max(a.w, a.texto.length * a.tam * 0.5), h: Math.max(a.h, a.tam) }]));
+    const outras = [...m].flatMap(([k, a]) => (a.forma === 'aresta' || a.forma === 'moldura' || /^(num|indice|nome|classe|valor|campo|rotulo):/.test(k) ? [] : [naLargura(a)]));
+    // por dentro de uma árvore ou de um grafo a seta pareceria mais uma ligação dele: ela passa por fora, se houver por onde
+    const desenhos = new Map<string, { e: number; d: number; c: number; b: number }>();
+    for (const [k, a] of m) {
+      const de = a.forma === 'aresta' || a.forma === 'moldura' ? undefined : /^cena:(\d+):/.exec(k)?.[1];
+      if (!de) continue;
+      const [q, r] = [naLargura(a), desenhos.get(de) ?? { e: Infinity, d: -Infinity, c: Infinity, b: -Infinity }];
+      desenhos.set(de, { e: Math.min(r.e, q.x - q.w / 2), d: Math.max(r.d, q.x + q.w / 2), c: Math.min(r.c, q.y - q.h / 2), b: Math.max(r.b, q.y + q.h / 2) });
+    }
+    const regioes = [...desenhos.values()].map(({ e, d, c, b }) => ({ x: (e + d) / 2, y: (c + b) / 2, w: d - e, h: b - c, vale: 0.4 }));
     // um nome que já tem o lugar certo, ao lado do cartão dele, também não se risca
     for (const [k, x] of m) if (k.startsWith('nome:') && !x.lugares && x.anc === 'd') outras.push({ x: x.x - (x.texto.length * x.tam * 0.3), y: x.y, w: x.texto.length * x.tam * 0.6, h: x.tam });
     // os números das posições e os nomes dos índices, em volta das casas: a seta sai depois deles
@@ -1293,10 +1308,10 @@ if (enxuto)
       const dela = [...embaixo, ...doLadoDela];
       const [x0, y1] = [Math.min(a.x - a.w / 2, ...doLadoDela.map((x) => x.x - x.w / 2)), Math.max(a.y + a.h / 2, ...embaixo.map((x) => x.y + x.h / 2))];
       const casa = { ...a, x: (x0 + a.x + a.w / 2) / 2, w: a.x + a.w / 2 - x0, y: (a.y - a.h / 2 + y1) / 2, h: y1 - a.y + a.h / 2, no: true };
-      const nela = [...outras.filter((c) => (c.x !== b.x || c.y !== b.y) && (c.x !== a.x || c.y !== a.y)), ...escritos.filter((x) => !dela.includes(x)).map((x) => ({ ...x, vale: x.nome ? 1 : 0.25 }))];
+      const nela = [...outras.filter((c) => (c.x !== b.x || c.y !== b.y) && (c.x !== a.x || c.y !== a.y)), ...regioes, ...escritos.filter((x) => !dela.includes(x)).map((x) => ({ ...x, vale: x.nome ? 1 : 0.25 }))];
       const desce = b.y - b.h / 2 >= casa.y + casa.h / 2 + 12;
       const reta = desce ? daCasa(casa, { ...b, no: true }, a.x) : curva(casa, { ...b, no: true }, 0);
-      const duras = nela.filter((c) => !('nome' in c));
+      const duras = nela.filter((c) => !('nome' in c) && !('vale' in c));
       const tapada = atras(reta.slice(1, -1), nela, 4) > 6;
       const cruzes = (ps: [number, number][]) => feitos.filter((f) => cruzam(ps, f)).length;
       const quantas = cruzes(reta);
