@@ -245,7 +245,7 @@ if (enxuto)
       const daAnonima = nomesDaAnonima(p);
       const naFicha = nasFichas(p, fichas);
       const todas = caixasDe(p, (id) => !daRepetida.has(id) && (naFicha.has(id) || soNoPlano.has(id) || guardados.has(id) || !!comLugar?.has(id)), estreita, ordem);
-      for (const c of todas) if (daAnonima.has(c.nome)) naAnonima.set(c.nome, Math.max(naAnonima.get(c.nome) ?? 0, c.w));
+      for (const c of todas) if (estreita && daAnonima.has(c.nome)) naAnonima.set(c.nome, Math.max(naAnonima.get(c.nome) ?? 0, c.w));
       if (daAnonima.size) nomesNaAnonima.set(p, todas.flatMap((c) => (daAnonima.has(c.nome) ? [c.nome] : [])).join());
       const cs = todas.filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
       nomesDasCaixas.set(p, cs.map((c) => c.nome));

@@ -61,8 +61,8 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
   function umaCaixa(v: Variavel): CaixaDeVariavel {
     // no quadro de uma função anônima, que é pequeno, a que ela recebeu se conhece pelo que guarda: `(coluna = 0)`
     const guardada = estreita && daAnonima.has(v.nome) && ehRef(v.valor) ? p.montao[String(v.valor.ref)]?.curto : undefined;
-    const breve = guardada && guardada.length > 27 ? corpoCurto(guardada, 27) : '';
-    if (breve.endsWith(')') && / \([^()]* = [^()]*\)$/.test(breve)) return { nome: v.nome, texto: breve, tam: 25, nulo: false, espera: esperam.has(v), w: larguraDe(breve.length, 25) + 34 };
+    const guarda = guardada && guardada.length > 27 ? / \([^()]* = [^()]*\)$/.exec(guardada)?.[0] : undefined;
+    if (guarda && guarda.length < 22) return { nome: v.nome, texto: `função${guarda}`, tam: 25, nulo: false, espera: esperam.has(v), w: larguraDe(guarda.length + 6, 25) + 34 };
     // uma lista de funções: cada uma na linha dela
     const os = ehRef(v.valor) ? p.montao[String(v.valor.ref)]?.itens : undefined;
     const corpos = (os ?? []).map((x) => (ehRef(x) ? p.montao[String(x.ref)]?.curto : undefined));
