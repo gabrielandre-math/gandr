@@ -537,3 +537,112 @@ escreva(mesa[0][2]);
     assert_eq!(linhas(2), [(false, 1), (false, 0)]);
     viagem_fechar();
 }
+
+/// O objeto no meio de dois vértices escreve na ligação o que ele diz: o
+/// rumo de cada lado e, quando é o mesmo dos dois, uma vez só.
+#[test]
+fn a_ligacao_diz_os_textos_do_objeto_que_a_faz() {
+    let codigo = "classe Comodo { nome: texto; saidas: Passagem[] = []; construtor(nome: texto) { isto.nome = nome; } }
+classe Passagem { rumo: texto; leva: Comodo; construtor(rumo: texto, leva: Comodo) { isto.rumo = rumo; isto.leva = leva; } }
+classe Robo {
+    aqui: Comodo;
+    construtor(aqui: Comodo) { isto.aqui = aqui; }
+    anda(rumo: texto) {
+        para cada s em isto.aqui.saidas {
+            se s.rumo == rumo { isto.aqui = s.leva; retorna; }
+        }
+        escreva(\"parede\");
+    }
+}
+const sala = novo Comodo(\"sala\");
+const copa = novo Comodo(\"copa\");
+const quarto = novo Comodo(\"quarto\");
+sala.saidas.adicionar(novo Passagem(\"direita\", copa));
+copa.saidas.adicionar(novo Passagem(\"esquerda\", sala));
+sala.saidas.adicionar(novo Passagem(\"frente\", quarto));
+quarto.saidas.adicionar(novo Passagem(\"tras\", sala));
+var r = novo Robo(sala);
+r.anda(\"direita\");
+r.anda(\"frente\");
+r.anda(\"esquerda\");
+r.anda(\"frente\");
+escreva(r.aqui.nome);
+";
+    let c = cena_do_fim(codigo, "grafo");
+    for x in ["o1>o2.a", "o1>o2.b", "direita", "esquerda"] {
+        assert!(c.contains(x), "{x}: {c}");
+    }
+    let c = cena_do_fim("classe Cidade { nome: texto; rotas: Rota[] = []; construtor(nome: texto) { isto.nome = nome; } }
+classe Rota { para_: Cidade; km: inteiro; construtor(para_: Cidade, km: inteiro) { isto.para_ = para_; isto.km = km; } }
+const a = novo Cidade(\"Apodi\");
+const b = novo Cidade(\"Bacabal\");
+const c = novo Cidade(\"Caico\");
+a.rotas.adicionar(novo Rota(b, 40));
+b.rotas.adicionar(novo Rota(c, 15));
+a.rotas.adicionar(novo Rota(c, 70));
+var total = 0;
+var onde = a;
+enquanto nao onde.rotas.vazio() {
+    var r = onde.rotas[0];
+    total += r.km;
+    onde = r.para_;
+}
+escreva(total);
+", "grafo");
+    assert!(c.contains(".w\"") && !c.contains(".a\""), "{c}");
+}
+
+/// O nó de uma lista que guarda um objeto escreve o campo que o programa
+/// compara ao andar, e a lista presa a um nó de árvore leva o nome do dono.
+#[test]
+fn o_que_mora_dentro_do_no_fica_a_vista() {
+    let c = cena_do_fim("classe Cliente { nome: texto; idade: inteiro; construtor(nome: texto, idade: inteiro) { isto.nome = nome; isto.idade = idade; } }
+classe Vez { quem: Cliente; depois: Vez?; construtor(quem: Cliente) { isto.quem = quem; } }
+var comeco: Vez? = nulo;
+funcao chega(c: Cliente) {
+    var n = novo Vez(c);
+    se comeco == nulo ou comeco!.quem.idade < c.idade { n.depois = comeco; comeco = n; retorna; }
+    var v = comeco!;
+    enquanto v.depois != nulo e v.depois!.quem.idade >= c.idade { v = v.depois!; }
+    n.depois = v.depois;
+    v.depois = n;
+}
+chega(novo Cliente(\"Lia\", 40));
+chega(novo Cliente(\"Davi\", 71));
+chega(novo Cliente(\"Noa\", 55));
+escreva(comeco!.quem.nome);
+", "lista");
+    assert!(c.contains("idade 71"), "{c}");
+    let c = cena_do_fim("classe Nota { dia: inteiro; antes: Nota?; construtor(dia: inteiro, antes: Nota?) { isto.dia = dia; isto.antes = antes; } }
+classe Livro {
+    titulo: texto; menor: Livro?; maior: Livro?; saidas: Nota?;
+    construtor(titulo: texto) { isto.titulo = titulo; }
+}
+var estante: Livro? = nulo;
+funcao guarda(n: Livro?, titulo: texto): Livro {
+    se n == nulo { retorna novo Livro(titulo); }
+    se titulo < n!.titulo { n!.menor = guarda(n!.menor, titulo); }
+    senao { n!.maior = guarda(n!.maior, titulo); }
+    retorna n!;
+}
+funcao acha(titulo: texto): Livro? {
+    var n = estante;
+    enquanto n != nulo e n!.titulo != titulo { n = se titulo < n!.titulo { n!.menor } senao { n!.maior }; }
+    retorna n;
+}
+funcao empresta(titulo: texto, dia: inteiro) {
+    var l = acha(titulo)!;
+    l.saidas = novo Nota(dia, l.saidas);
+}
+para cada t em [\"iara\", \"dom\", \"sagarana\"] { estante = guarda(estante, t); }
+empresta(\"dom\", 3);
+empresta(\"dom\", 9);
+empresta(\"sagarana\", 12);
+var s = acha(\"dom\")!.saidas;
+enquanto s != nulo { escreva(s!.dia); s = s!.antes; }
+", "lista");
+    assert!(
+        c.contains("dom.saidas") && c.contains("sagarana.saidas"),
+        "{c}"
+    );
+}

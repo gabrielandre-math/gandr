@@ -4164,6 +4164,221 @@ escreva(pior(Canteiro.Vaso(3)));
   }
 }
 
+// uma estrutura dentro de outra, com os dados em campos de objetos: o que decide fica à vista, ligado ao dono
+{
+  const textos = (c, re) => chavesDe(c, re).filter(([, a]) => a.alfa > 0.05).map(([, a]) => a.texto).filter(Boolean);
+  const nosDe = (c) => chavesDe(c, /^cena:\d+:o\d+$/);
+  // o nó que guarda um objeto escreve o campo que o programa compara ao andar pela lista
+  for (const { onde, cenas } of await cenasDe(`classe Cliente { nome: texto; idade: inteiro; construtor(nome: texto, idade: inteiro) { isto.nome = nome; isto.idade = idade; } }
+classe Vez { quem: Cliente; depois: Vez?; construtor(quem: Cliente) { isto.quem = quem; } }
+var comeco: Vez? = nulo;
+funcao chega(c: Cliente) {
+    var n = novo Vez(c);
+    se comeco == nulo ou comeco!.quem.idade < c.idade { n.depois = comeco; comeco = n; retorna; }
+    var v = comeco!;
+    enquanto v.depois != nulo e v.depois!.quem.idade >= c.idade { v = v.depois!; }
+    n.depois = v.depois;
+    v.depois = n;
+}
+chega(novo Cliente("Lia", 40));
+chega(novo Cliente("Davi", 71));
+chega(novo Cliente("Noa", 55));
+escreva(comeco!.quem.nome);
+`)) {
+    const c = cenas.find((x) => /menor que 55|40 é maior ou igual a 55/.test(x.ev.frase.join('')));
+    confere(c && textos(c, /^cena:/).some((t) => /idade 40/.test(t)), `objeto num nó de lista (${onde}): a idade que decide o lugar aparece no nó`, c && textos(c, /^cena:/));
+  }
+  // a lista que mora num nó da árvore é desenhada desde a cabeça, com o nome do dono, e fica até o fim
+  for (const { onde, cenas } of await cenasDe(`classe Nota { dia: inteiro; antes: Nota?; construtor(dia: inteiro, antes: Nota?) { isto.dia = dia; isto.antes = antes; } }
+classe Livro {
+    titulo: texto; menor: Livro?; maior: Livro?; saidas: Nota?;
+    construtor(titulo: texto) { isto.titulo = titulo; }
+}
+var estante: Livro? = nulo;
+funcao guarda(n: Livro?, titulo: texto): Livro {
+    se n == nulo { retorna novo Livro(titulo); }
+    se titulo < n!.titulo { n!.menor = guarda(n!.menor, titulo); }
+    senao { n!.maior = guarda(n!.maior, titulo); }
+    retorna n!;
+}
+funcao acha(titulo: texto): Livro? {
+    var n = estante;
+    enquanto n != nulo e n!.titulo != titulo { n = se titulo < n!.titulo { n!.menor } senao { n!.maior }; }
+    retorna n;
+}
+funcao empresta(titulo: texto, dia: inteiro) {
+    var l = acha(titulo)!;
+    l.saidas = novo Nota(dia, l.saidas);
+}
+para cada t em ["iara", "dom", "sagarana"] { estante = guarda(estante, t); }
+empresta("dom", 3);
+empresta("dom", 9);
+empresta("sagarana", 12);
+var s = acha("dom")!.saidas;
+enquanto s != nulo { escreva(s!.dia); s = s!.antes; }
+`)) {
+    const u = cenas.at(-1);
+    confere(textos(u, /./).includes('dom.saidas') && ['9', '3'].every((t) => nosDe(u).some(([, a]) => a.texto === t)), `lista presa a um nó da árvore (${onde}): com o dono e inteira`, textos(u, /nome:|^cena:/));
+  }
+  // o objeto que guarda um vértice num campo está nele, e a porta diz o rumo de cada lado
+  for (const { onde, cenas } of await cenasDe(`classe Comodo { nome: texto; saidas: Passagem[] = []; construtor(nome: texto) { isto.nome = nome; } }
+classe Passagem { rumo: texto; leva: Comodo; construtor(rumo: texto, leva: Comodo) { isto.rumo = rumo; isto.leva = leva; } }
+classe Robo {
+    aqui: Comodo;
+    construtor(aqui: Comodo) { isto.aqui = aqui; }
+    anda(rumo: texto) {
+        para cada s em isto.aqui.saidas {
+            se s.rumo == rumo { isto.aqui = s.leva; retorna; }
+        }
+        escreva("parede");
+    }
+}
+const sala = novo Comodo("sala");
+const copa = novo Comodo("copa");
+const quarto = novo Comodo("quarto");
+sala.saidas.adicionar(novo Passagem("direita", copa));
+copa.saidas.adicionar(novo Passagem("esquerda", sala));
+sala.saidas.adicionar(novo Passagem("frente", quarto));
+quarto.saidas.adicionar(novo Passagem("tras", sala));
+var r = novo Robo(sala);
+r.anda("direita");
+r.anda("frente");
+r.anda("esquerda");
+r.anda("frente");
+escreva(r.aqui.nome);
+`)) {
+    const u = cenas.at(-1);
+    const nome = chavesDe(u, /^vertice:\d+:r\.aqui$/)[0]?.[1];
+    const la = nome && nosDe(u).map(([, a]) => a).sort((a, b) => Math.hypot(a.x - nome.x, a.y - nome.y) - Math.hypot(b.x - nome.x, b.y - nome.y))[0];
+    confere(la?.texto === 'quarto', `campo que aponta para um vértice (${onde}): o nome está no vértice`, la?.texto);
+    const rumos = textos(u, /^cena:\d+:o\d+>o\d+\.[ab]$/).sort();
+    confere(rumos.join() === 'direita,esquerda,frente,tras', `objeto no meio da ligação (${onde}): o rumo de cada lado está escrito`, rumos);
+  }
+  // com um número só na ligação, continua o peso no meio dela
+  for (const { onde, cenas } of await cenasDe(`classe Cidade { nome: texto; rotas: Rota[] = []; construtor(nome: texto) { isto.nome = nome; } }
+classe Rota { para_: Cidade; km: inteiro; construtor(para_: Cidade, km: inteiro) { isto.para_ = para_; isto.km = km; } }
+const a = novo Cidade("Apodi");
+const b = novo Cidade("Bacabal");
+const c = novo Cidade("Caico");
+a.rotas.adicionar(novo Rota(b, 40));
+b.rotas.adicionar(novo Rota(c, 15));
+a.rotas.adicionar(novo Rota(c, 70));
+var total = 0;
+var onde = a;
+enquanto nao onde.rotas.vazio() {
+    var r = onde.rotas[0];
+    total += r.km;
+    onde = r.para_;
+}
+escreva(total);
+`)) {
+    const u = cenas.at(-1);
+    confere(textos(u, /\.w$/).sort().join() === '15,40,70' && !chavesDe(u, /^cena:\d+:o\d+>o\d+\.[ab]$/).length, `peso da ligação (${onde}): só o número, no meio`, textos(u, /\.w$/));
+  }
+  // dividir e juntar com registros: cada cartão da árvore de chamadas diz quem está no pedaço
+  for (const { onde, cenas } of await cenasDe(`registro Jogo { nome: texto; ano: inteiro; }
+funcao une(a: Jogo[], b: Jogo[]): Jogo[] {
+    var r: Jogo[] = [];
+    enquanto nao a.vazio() e nao b.vazio() {
+        se a[0].ano <= b[0].ano { r.adicionar(a.remover(0)); } senao { r.adicionar(b.remover(0)); }
+    }
+    retorna r + a + b;
+}
+funcao porAno(xs: Jogo[]): Jogo[] {
+    se xs.tamanho() < 2 { retorna xs; }
+    var k = xs.tamanho() / 2;
+    retorna une(porAno(xs.fatiar(0, k)), porAno(xs.fatiar(k, xs.tamanho())));
+}
+var js = [Jogo("Pong", 1972), Jogo("Doom", 1993), Jogo("Zelda", 1986), Jogo("Tetris", 1984)];
+para cada j em porAno(js) { escreva(j.nome); }
+`)) {
+    const u = cenas.at(-1);
+    const ditos = textos(u, /^(texto:)?chamada:/);
+    confere(ditos.includes('Tetris Zelda') && ditos.includes('Pong Doom'), `árvore de chamadas com registros (${onde}): os nomes de cada pedaço`, ditos);
+  }
+  // o nó montado na volta da recursão aparece antes de alguém guardar a lista
+  for (const { onde, cenas } of await cenasDe(`classe Elo { v: inteiro; prox: Elo?; construtor(v: inteiro, prox: Elo? = nulo) { isto.v = v; isto.prox = prox; } }
+funcao costura(a: Elo?, b: Elo?): Elo? {
+    se a == nulo { retorna b; }
+    retorna novo Elo(a!.v, costura(b, a!.prox));
+}
+var x = novo Elo(1, novo Elo(3));
+var y = novo Elo(2, novo Elo(4));
+var t = costura(x, y);
+enquanto t != nulo { escreva(t!.v); t = t!.prox; }
+`)) {
+    const c = cenas.find((x) => /recebe o resultado Elo 2/.test(x.ev.frase.join('')));
+    confere(c && nosDe(c).length > 4, `nó devolvido na volta (${onde}): já está na cena, com o que vem depois dele`, c && nosDe(c).map(([, a]) => a.texto));
+  }
+  // o objeto que saiu da estrutura e está numa variável mostra o campo que o programa muda nele
+  for (const { onde, cenas } of await cenasDe(`classe Massa {
+    nome: texto; peso: inteiro; resta: inteiro;
+    construtor(nome: texto, peso: inteiro, resta: inteiro) { isto.nome = nome; isto.peso = peso; isto.resta = resta; }
+}
+classe Balcao {
+    v: Massa[] = [];
+    poe(m: Massa) {
+        isto.v.adicionar(m);
+        var i = isto.v.tamanho() - 1;
+        enquanto i > 0 e isto.v[i].peso > isto.v[(i - 1) / 2].peso { isto.v.trocar(i, (i - 1) / 2); i = (i - 1) / 2; }
+    }
+    pega(): Massa {
+        isto.v.trocar(0, isto.v.tamanho() - 1);
+        var m = isto.v.removerUltimo();
+        var i = 0;
+        enquanto 2 * i + 1 < isto.v.tamanho() {
+            var f = 2 * i + 1;
+            se f + 1 < isto.v.tamanho() e isto.v[f + 1].peso > isto.v[f].peso { f += 1; }
+            se isto.v[f].peso <= isto.v[i].peso { retorna m; }
+            isto.v.trocar(i, f);
+            i = f;
+        }
+        retorna m;
+    }
+}
+var b = novo Balcao();
+b.poe(novo Massa("broa", 4, 2));
+b.poe(novo Massa("sonho", 9, 1));
+b.poe(novo Massa("rosca", 6, 2));
+enquanto nao b.v.vazio() {
+    var agora = b.pega();
+    agora.resta -= 1;
+    se agora.resta > 0 { b.poe(agora); } senao { escreva(agora.nome); }
+}
+`)) {
+    const c = cenas.find((x) => /^agora\.resta (muda|passa|agora)|resta/.test(x.ev.frase.join('')) && textos(x, /./).some((t) => /^peso \d+, resta \d+$/.test(t)));
+    confere(c, `variável com um objeto (${onde}): os campos que o programa usa aparecem`, textos(cenas[Math.floor(cenas.length / 2)], /caixa|texto/));
+  }
+  // somada dentro da conta do índice, a variável é um número à parte, e não um ponteiro
+  for (const { onde, cenas } of await cenasDe(`var casas: texto[] = ["", "", "", "", "", "", ""];
+funcao poe(c: texto) {
+    var h = c.tamanho() * 3 % casas.tamanho();
+    var tenta = 0;
+    enquanto casas[(h + tenta) % casas.tamanho()] != "" { tenta += 1; }
+    casas[(h + tenta) % casas.tamanho()] = c;
+}
+para cada c em ["uva", "figo", "kiwi", "caju", "lima"] { poe(c); }
+escreva(casas);
+`)) confere(cenas.every((c) => !chavesDe(c, /^indice:.*:tenta$/).length) && cenas.some((c) => chavesDe(c, /^indice:.*:h$/).length), `variável dentro da conta do índice (${onde}): não aponta para casa nenhuma`);
+  // cada caso da enumeração diz o nome dele na pilha
+  for (const { onde, cenas } of await cenasDe(`enumeracao Gesto { Pinta(cor: texto), Apaga(quantos: inteiro), Gira }
+var feitos: Gesto[] = [];
+feitos.empilhar(Gesto.Pinta("azul"));
+feitos.empilhar(Gesto.Gira);
+feitos.empilhar(Gesto.Apaga(2));
+enquanto nao feitos.vazio() {
+    escolha feitos.removerUltimo() {
+        caso Pinta(c): escreva("tira", c);
+        caso Apaga(q): escreva("volta", q);
+        caso Gira: escreva("desvira");
+    }
+}
+`)) {
+    const c = cenas.find((x) => /Apaga/.test(x.ev.frase.join('')));
+    confere(c && ['Pinta azul', 'Gira'].every((t) => textos(c, /./).some((x) => x.startsWith(t))), `enumeração numa pilha (${onde}): o nome do caso fica inteiro`, c && textos(c, /./));
+  }
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');
