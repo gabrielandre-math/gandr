@@ -169,6 +169,9 @@ if (enxuto)
   const espacos = new Map<string, { w: number; h: number }[]>();
   /** As variáveis de cada passo que têm caixa. */
   const nomesDasCaixas = new Map<Passo, string[]>();
+  /** A largura da caixa de cada variável das funções anônimas, a do maior valor que ela chega a ter. */
+  const naAnonima = new Map<string, number>();
+  const nomesNaAnonima = new Map<Passo, string>();
   /** Uma função que passa a maior parte do tempo sem nenhuma caixa não guarda o lugar delas: a estrutura fica no meio da tela. */
   const semCaixas = new Set<Passo>();
   const ordem = new Map<string, number>();
@@ -241,7 +244,10 @@ if (enxuto)
       const noVertice = nosVertices(p);
       const daAnonima = nomesDaAnonima(p);
       const naFicha = nasFichas(p, fichas);
-      const cs = caixasDe(p, (id) => !daRepetida.has(id) && (naFicha.has(id) || soNoPlano.has(id) || guardados.has(id) || !!comLugar?.has(id)), estreita, ordem).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
+      const todas = caixasDe(p, (id) => !daRepetida.has(id) && (naFicha.has(id) || soNoPlano.has(id) || guardados.has(id) || !!comLugar?.has(id)), estreita, ordem);
+      for (const c of todas) if (daAnonima.has(c.nome)) naAnonima.set(c.nome, Math.max(naAnonima.get(c.nome) ?? 0, c.w));
+      if (daAnonima.size) nomesNaAnonima.set(p, todas.flatMap((c) => (daAnonima.has(c.nome) ? [c.nome] : [])).join());
+      const cs = todas.filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
       nomesDasCaixas.set(p, cs.map((c) => c.nome));
       const classe = classeDe(p);
       const v = vazios.get(classe) ?? { passos: [], vezes: 0, vazio: null, total: 0 };
@@ -744,7 +750,7 @@ if (enxuto)
     const caixas = caixasDe(p, (id) => seguros.has(id) || soNoPlano.has(id) || (tem && guardados.has(id)) || (tem && !!comLugar?.has(id)), estreita, ordem, comNome).filter((c) => !noVertice.has(c.nome) && !nosNos.has(c.nome) && !vista.semCaixa?.includes(c.nome));
     const soltas = caixas.filter((c) => !daAnonima.has(c.nome));
     const cs = asQueCabem(soltas, p);
-    if (soltas.length < caixas.length) ms.push({ papel: 'anonima', formas: (estreita ? [maximo, 620, 460] : [maximo]).map((m, i) => ({ ...blocoDaAnonima([...daAnonima].flatMap((n) => caixas.filter((c) => c.nome === n)), m, cortar(p.pronta?.nome ?? nomeDaChamada(p, p.quadros.length - 1), 24)), ...(i && { id: `a${m}` }) })) });
+    if (soltas.length < caixas.length) ms.push({ papel: 'anonima', formas: (estreita ? [maximo, 620, 460] : [maximo]).map((m, i) => ({ ...blocoDaAnonima([...daAnonima].flatMap((n) => caixas.filter((c) => c.nome === n).map((c) => ({ ...c, w: Math.max(c.w, naAnonima.get(n) ?? 0) }))), m, cortar(p.pronta?.nome ?? nomeDaChamada(p, p.quadros.length - 1), 24)), ...(i && { id: `a${m}` }) })) });
     if (recolhidas.length) ms.push({ papel: 'recolhidas', formas: formasDasRecolhidas(recolhidas), peso: 0.4 });
     const dasCaixas = formasDasCaixas(cs, p, soltas.length - cs.length);
     if (dasCaixas[0].w) ms.push({ papel: 'caixas', formas: dasCaixas, peso: 0.6 });
@@ -807,7 +813,7 @@ if (enxuto)
       if (corte && i - corte < Math.max(3, N * 0.03)) m.ate = Math.min(m.ate, passos[corte].passo);
     }
     /** Dois passos com a mesma chave mostram as mesmas peças. */
-    const oQueMostra = (p: Passo) => `${t.faseDe.get(p)}/${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${temObjetos(p) ? 'o' : ''}/${aVista(p).map((d) => `${d.id}${d.forma}${d.cena ? 'c' : ''}${naMetade(t, d.id, p) ? 'm' : ''}${estaPronta(t, d.id, p) ? 'p' : ''}`)}/${emLetras(p).map((l) => l.nome)}/${p.reta && retas.has(p.reta) ? 1 : 0}/${planos.map((x) => (blocoDoPlano(x, p) ? 1 : 0))}/${nomesDasCaixas.get(p)?.length ?? 0}/${p.desenhos.reduce((n, d) => n + (d.apontados?.length ?? 0), 0)}`;
+    const oQueMostra = (p: Passo) => `${t.faseDe.get(p)}/${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${temObjetos(p) ? 'o' : ''}/${aVista(p).map((d) => `${d.id}${d.forma}${d.cena ? 'c' : ''}${naMetade(t, d.id, p) ? 'm' : ''}${estaPronta(t, d.id, p) ? 'p' : ''}`)}/${emLetras(p).map((l) => l.nome)}/${p.reta && retas.has(p.reta) ? 1 : 0}/${planos.map((x) => (blocoDoPlano(x, p) ? 1 : 0))}/${nomesDasCaixas.get(p)?.length ?? 0}/${nomesNaAnonima.get(p) ?? ''}/${p.desenhos.reduce((n, d) => n + (d.apontados?.length ?? 0), 0)}`;
     interface Amostra {
       passos: Passo[];
       quantos: number;
@@ -965,9 +971,9 @@ if (enxuto)
       const vezes = trocas.slice(a, b).reduce((x, y) => x + y, 0) * Math.max(2, N * 0.03);
       if (classes.length < 2 || classes.length > 6 || vezes > junta.custo) return { custo: junta.custo, planos: new Map<string, Plano>(), junta };
       const cada = classes.map((c) => [c, planoDe(a, b, c)] as const);
-      // a mesma estrutura em outra forma a cada chamada confunde mais do que a letra um pouco menor
+      // a mesma estrutura em outra forma a cada chamada confunde mais do que a letra um pouco menor, e a que vira uma linha de texto e volta também
       const formas = new Map<string, Set<string>>();
-      for (const [, x] of cada) for (const [papel, l] of x.plano.lugares) if (doPrograma(papel)) (formas.get(papel) ?? formas.set(papel, new Set()).get(papel)!).add(l.id);
+      for (const [, x] of cada) for (const [papel, forma] of [...[...x.plano.lugares].map(([papel, l]) => [papel, l.id]), ...[...x.plano.fora].map((papel) => [papel, 'recolhida'])]) if (doPrograma(papel)) (formas.get(papel) ?? formas.set(papel, new Set()).get(papel)!).add(forma);
       const trocam = [...formas.values()].filter((s) => s.size > 1).length;
       const custo = cada.reduce((n, [, x]) => n + x.custo, vezes + trocam * N * 0.1);
       return custo < junta.custo ? { custo, planos: new Map(cada.map(([c, x]) => [c, x.plano])), junta } : { custo: junta.custo, planos: new Map<string, Plano>(), junta };
@@ -1159,7 +1165,12 @@ if (enxuto)
       if (vaga && !peca.formas.some((b) => b.id === vaga.id) && naVaga(peca, vaga).k < 0.85) t.metade.delete(id);
     }
     for (const x of pedacos) {
-      const deCada = (classe: string) => finais.get(x.planos.get(classe) ?? x.junta.plano)!;
+      const deCada = (classe: string) => {
+        const y = x.planos.get(classe) ?? x.junta.plano;
+        // a função que não apareceu neste pedaço vê a cena de todas, que ninguém tinha pedido ainda
+        if (!finais.has(y)) finais.set(y, { ...planejar(y.vs, pesosDe(x.de, x.ate, y.vs), vista, folgas, true, lugarDoPapel), fora: y.fora });
+        return finais.get(y)!;
+      };
       for (let i = x.de; i < x.ate; i++) {
         planosDe.set(passos[i], finais.get(doPasso(x, i))!);
         noPedaco.set(passos[i], deCada);

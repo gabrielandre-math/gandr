@@ -74,6 +74,8 @@ export interface Tamanhos {
   chaveComposta: Set<number>;
   /** Desses, os que têm vários valores dos dois lados. */
   parDePares: Set<number>;
+  /** Os dicionários de funções com o corpo comprido: cortado, ele não diz nada, e ficam só as chaves. O corpo aparece na caixa da variável que pega uma delas. */
+  soChaves: Set<number>;
   /** Da fila, da pilha e do heap: o mais de casas que cada um chega a ter, e as letras da maior. */
   fileiras: Map<number, [number, number]>;
   /** As variáveis que já apontaram para uma linha e para uma coluna de cada tabela. */
@@ -243,6 +245,8 @@ export const casasAVista = (estreita: boolean, w: number, total = Infinity) => {
 /** Até este tanto de casas, o vetor fica numa linha só enquanto der para ler. */
 export const CURTO = { pc: 16, telefone: 10 };
 
+/** Até este tanto de letras, o corpo de uma função cabe na casa dela. */
+const CORPO = 24;
 /** A casa de uma letra. */
 export const LETRA = 60;
 /** Quantas letras de um texto ficam à vista de uma vez. */
@@ -679,10 +683,11 @@ function verQuadro(q: Quadro, xs: Valor[]) {
 const ehQuadro = (q: Quadro, itens: number) => q.serve && !(q.cresce && q.palavras && itens > 2 * Math.max(0, ...q.tamanhos)) && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), porNumero: new Map(passos.map((p) => [p.passo, p])), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), prontas: new Map(), encurta: new Map(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), chaveComposta: new Set(), parDePares: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), porNumero: new Map(passos.map((p) => [p.passo, p])), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), prontas: new Map(), encurta: new Map(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), chaveComposta: new Set(), parDePares: new Set(), soChaves: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   const ultimos = new Map<string, Valor[]>();
+  const comValor = new Set<number>();
   const quadros = new Map<number, Quadro>();
   /** De cada nome, os vetores que ele já teve na mão. */
   const deCadaNome = new Map<string, Set<number>>();
@@ -735,6 +740,11 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
         if (pelaClasse(xs, p)) t.pelaClasse.add(d.id);
         if (o.entradas?.some(([k]) => ehRef(k))) t.chaveComposta.add(d.id);
         if (o.entradas?.some(([k, v]) => ehRef(k) && ehRef(v))) t.parDePares.add(d.id);
+        if (o.entradas?.length) {
+          const corpos = o.entradas.map(([, v]) => (ehRef(v) && p.montao[String(v.ref)]?.curto) || '');
+          if (corpos.every((c) => c.length > CORPO)) t.soChaves.add(d.id);
+          else (t.soChaves.delete(d.id), comValor.add(d.id));
+        }
         const escrita = escritaDe(p, t.pelaClasse.has(d.id));
         if (d.forma === 'vetor' && o.itens?.length) {
           const q = quadros.get(d.id) ?? { serve: true, tamanhos: new Set(), quase: false, sinais: true };
@@ -756,6 +766,7 @@ for (const n of d.nomes) (deCadaNome.get(n) ?? deCadaNome.set(n, new Set()).get(
       }
     }
   }
+  for (const id of comValor) t.soChaves.delete(id);
   acharMetades(t, passos);
   const deLista = new Set([...deCadaNome.values()].filter((ids) => ids.size > 2).flatMap((ids) => [...ids]));
   for (const [id, q] of quadros) if ((t.itens.get(id) ?? 0) > 2 && ehQuadro(q, t.itens.get(id)!)) {

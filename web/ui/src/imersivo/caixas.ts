@@ -28,6 +28,7 @@ const vazioDe = (p: Passo, v: Valor) => ehRef(v) && !!p.ninguem?.[v.ref] && !Obj
 export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: boolean, ordem?: Map<string, number>, nomesNaCena?: Set<string>): CaixaDeVariavel[] {
   const indices = nomesNaCena ?? new Set([...indicesNaCena(p), ...emLetras(p).flatMap((x) => [x.nome, ...x.indices.filter((i) => !i.campo).map((i) => i.nome)])]);
   const esperam = new Set<Variavel>(variaveisEmEspera(p));
+  const daAnonima = nomesDaAnonima(p);
   const isto = variaveisDe(p).find((v) => v.nome === 'isto')?.valor;
   const seus = ehRef(isto) ? p.montao[String(isto.ref)]?.campos : undefined;
   const semLugar = (moldeDe(p).semLugar ?? []).flatMap((c) => (seus?.[c] ? [{ nome: `isto.${c}`, valor: seus[c] }] : []));
@@ -58,6 +59,10 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
       return rotulo ? { ...c, rotulo, w: Math.max(c.w, larguraDe(Math.min(rotulo.length, estreita ? 26 : 40), 23) + 10) } : c;
     });
   function umaCaixa(v: Variavel): CaixaDeVariavel {
+    // no quadro de uma função anônima, que é pequeno, a que ela recebeu se conhece pelo que guarda: `(coluna = 0)`
+    const guardada = estreita && daAnonima.has(v.nome) && ehRef(v.valor) ? p.montao[String(v.valor.ref)]?.curto : undefined;
+    const breve = guardada && guardada.length > 27 ? corpoCurto(guardada, 27) : '';
+    if (breve.endsWith(')') && / \([^()]* = [^()]*\)$/.test(breve)) return { nome: v.nome, texto: breve, tam: 25, nulo: false, espera: esperam.has(v), w: larguraDe(breve.length, 25) + 34 };
     // uma lista de funções: cada uma na linha dela
     const os = ehRef(v.valor) ? p.montao[String(v.valor.ref)]?.itens : undefined;
     const corpos = (os ?? []).map((x) => (ehRef(x) ? p.montao[String(x.ref)]?.curto : undefined));
@@ -253,17 +258,18 @@ export function recolher(desenho: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
   const nome = d.rotulo ?? (d.deFora ? cortar(d.deFora, 18) : d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
   if (viraTira(d, p)) {
     const xs = o.itens ?? o.entradas!.map((x) => x[1]);
+    const so = !!o.entradas && t.soChaves.has(d.id);
     const escrita = escritaDe(p, t.pelaClasse.has(d.id));
     // poucos itens compridos, como os caminhos de uma fila, usam a largura que sobra
     const maisLetras = (quantos: number) => Math.max(16, Math.min(44, Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / Math.max(1, quantos) / 13.2) - 3));
-    const { w, cabe } = tamanhoDaCasa(Math.min(o.entradas ? 16 : maisLetras(Math.min(3, t.itens.get(d.id) ?? 9)), Math.max(t.letras.get(d.id) || 1, ...(xs.length < 13 ? xs.map((v) => escrita(v).length) : []))), TIRA, 18, 640);
-    const par = o.entradas ? Math.min(150, Math.max(TIRA, larguraDe(t.chaves.get(d.id) || 1, 22) + 16)) : 0;
+    const { w, cabe } = so ? tamanhoDaCasa(t.chaves.get(d.id) || 1, TIRA, 18, 640) : tamanhoDaCasa(Math.min(o.entradas ? 16 : maisLetras(Math.min(3, t.itens.get(d.id) ?? 9)), Math.max(t.letras.get(d.id) || 1, ...(xs.length < 13 ? xs.map((v) => escrita(v).length) : []))), TIRA, 18, 640);
+    const par = o.entradas && !so ? Math.min(150, Math.max(TIRA, larguraDe(t.chaves.get(d.id) || 1, 22) + 16)) : 0;
     const maximo = Math.max(1, t.itens.get(d.id) ?? xs.length);
     const n = Math.min(maximo, Math.max(2, Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / (w + par + VAO_DA_TIRA))));
     // sem nada que se saiba dela, o fim: é ali que o programa costuma pôr
     const [de, ate] = janela(t.alvos.has(d.id) ? d : { apontados: [{ nome: '', eixo: 0, valor: xs.length - 1 }] }, 0, xs.length, n, t, p);
     const usada = (k: number) => (d.daVez !== undefined ? k <= d.daVez : !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b));
-    const casas = xs.slice(de, ate).map((v, i) => ({ chave: chaveDaCasa(d, p, e.pecas, 0, de + i), texto: cortar(escrita(v), cabe), par: o.entradas ? cortar(emCasa(o.entradas[de + i][0], p), Math.floor((par - 12) / 13.2)) : undefined, usado: usada(de + i) ? 1 : 0, apagado: v.texto === 'falso' && v.tipo === 'lógico' ? 0.5 : 0 }));
+    const casas = xs.slice(de, ate).map((v, i) => ({ chave: chaveDaCasa(d, p, e.pecas, 0, de + i), texto: cortar(so ? emCasa(o.entradas![de + i][0], p) : escrita(v), cabe), par: o.entradas && !so ? cortar(emCasa(o.entradas[de + i][0], p), Math.floor((par - 12) / 13.2)) : undefined, usado: usada(de + i) ? 1 : 0, apagado: v.texto === 'falso' && v.tipo === 'lógico' ? 0.5 : 0 }));
     return { id: d.id, nome, texto: '', tira: { casas, de, total: xs.length, w, par, n, vazia: `vazio:${d.id}` } };
   }
   // de uma tabela, cada linha dela vira uma casa: ainda se vê quantas são e o que há em cada uma

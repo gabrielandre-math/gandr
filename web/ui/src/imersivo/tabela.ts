@@ -16,7 +16,8 @@ export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t:
   const [wc, wv] = [tamanhoDaCasa(t.chaves.get(d.id) || 1), tamanhoDaCasa(t.letras.get(d.id) || 1, CASA, 30, t.comColecao.has(d.id) ? 560 : undefined)];
   // a grossura da casa do valor cobriria o fim de uma chave de vários valores
   const vao = t.parDePares.has(d.id) ? 20 : t.chaveComposta.has(d.id) ? 14 : 5;
-  const w = wc.w + vao + wv.w;
+  const so = t.soChaves.has(d.id);
+  const w = so ? wc.w : wc.w + vao + wv.w;
   const cabem = Math.min(Math.max(1, maximo), estreita ? 20 : 30);
   const [de, ate] = janela(d, 0, xs.length, cabem, t, p);
   return [1, 2, 3, 4].filter((c) => c === 1 || Math.ceil(cabem / c) > 1).map((colunas) => {
@@ -28,13 +29,17 @@ export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t:
       id: `${colunas}`,
       w: Math.max(W, larguraDe(t.titulo.get(d.id) ?? 0, 25), 180),
       h: H,
-      letra: (Math.min(wc.tam - 1, wv.tam) - 1) / 30,
+      letra: (Math.min(wc.tam - 1, so ? 99 : wv.tam) - 1) / 30,
       por(m, x, y) {
         titulo(m, d, x - W / 2, y - H / 2 + 12, 'e', W);
         for (let k = de; k < ate; k++) {
           const x0 = x - W / 2 + Math.floor((k - de) / linhas) * passoX;
           const cy = y - H / 2 + 44 + h / 2 + ((k - de) % linhas) * passoY;
           const chave = chaveDaCasa(d, p, e.pecas, 0, k);
+          if (so) {
+            m.set(chave, novo({ x: x0 + wc.w / 2, y: cy, w: wc.w, h, esp: 26, texto: cortar(naChave(xs[k][0], p), wc.cabe), tam: wc.tam - 1, entra: [-60, 0] }));
+            continue;
+          }
           // uma chave de vários valores é o que se procura na tabela: ela se lê tão bem quanto a resposta
           const composta = xs[k][0].ref !== undefined && xs[k][0].ref !== null;
           m.set(`chave:${chave}`, novo({ x: x0 + wc.w / 2, y: cy, w: wc.w, h, esp: 20, texto: cortar(naChave(xs[k][0], p), wc.cabe), tam: composta ? Math.max(wc.tam - 2, Math.min(wv.tam - 1, (wc.w - 12) / (0.6 * (t.chaves.get(d.id) || 1)))) : wc.tam - 2, apagado: d.daVez === undefined || k > d.daVez ? (composta ? 0.08 : 0.3) : 0, uso: k === d.daVez ? 1 : 0, usado: d.daVez !== undefined && k < d.daVez ? 1 : 0, entra: [-60, 0] }));
