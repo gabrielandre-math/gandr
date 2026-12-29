@@ -347,6 +347,9 @@ pub struct Aresta {
     pub de: usize,
     pub para: usize,
     pub peso: Option<String>,
+    /// O que a ligação diz para quem sai de `de` e para quem sai de `para`:
+    /// a porta que é `leste` de um lado é `oeste` do outro.
+    pub pontas: [String; 2],
     pub marcas: Vec<usize>,
     /// Num grafo não dirigido, a aresta apareceu nos dois sentidos.
     pub dupla: bool,

@@ -2673,6 +2673,7 @@ impl<'a> Ctx<'a> {
                 de,
                 para,
                 peso: com_nomes.then(|| l.campo.clone()),
+                pontas: Default::default(),
                 marcas: Vec::new(),
                 dupla: false,
                 uso,

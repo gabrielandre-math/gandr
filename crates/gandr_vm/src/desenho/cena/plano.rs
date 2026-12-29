@@ -590,6 +590,7 @@ mod testes {
                         de,
                         para,
                         peso: peso.then(|| (i * 7 % 40).to_string()),
+                        pontas: Default::default(),
                         marcas: Vec::new(),
                         dupla: false,
                         uso: Usado::Nao,

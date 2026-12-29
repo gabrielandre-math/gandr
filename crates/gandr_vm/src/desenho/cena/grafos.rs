@@ -70,8 +70,10 @@ pub(super) fn grafo(
     };
     let pesos = arestas
         .iter()
-        .filter_map(|a| a.peso.as_ref())
-        .map(|p| largura_texto(p, 12.0) + 8.0)
+        .map(|a| {
+            let escritos = a.pontas.iter().chain(&a.peso).filter(|t| !t.is_empty());
+            escritos.map(|t| largura_texto(t, 12.0) + 8.0).sum()
+        })
         .fold(0.0, f64::max);
     let ligacoes: Vec<(usize, usize)> = arestas.iter().map(|a| (a.de, a.para)).collect();
     // em cima fica o espaço do nome de uma variável, com ou sem nome agora:
@@ -114,6 +116,22 @@ pub(super) fn grafo(
         m.u(a.uso);
         m.k(format!("{}>{}.w", chaves[a.de], chaves[a.para]));
         etiqueta(m, em.0, em.1, p);
+    }
+    // o que a ligação diz de um lado só fica encostado nesse lado
+    for (i, a) in arestas.iter().enumerate() {
+        for (k, t) in a.pontas.iter().enumerate().filter(|(_, t)| !t.is_empty()) {
+            let v = [a.de, a.para][k];
+            let abaixo = 13.0 * linhas_de(&vertices[v]).len() as f64;
+            let (em, ancora) = lugar_da_ponta(&linhas[i], k == 1, abaixo);
+            m.u(a.uso);
+            m.k(format!(
+                "{}>{}.{}",
+                chaves[a.de],
+                chaves[a.para],
+                ["a", "b"][k]
+            ))
+            .texto(em.0, em.1, t, ancora, true);
+        }
     }
     for (i, v) in vertices.iter().enumerate() {
         let (cx, cy) = pontos[i];
@@ -325,6 +343,27 @@ fn lugar_do_peso(
     .map(em)
     .min_by_key(|p| preco(*p))
     .unwrap_or_default()
+}
+
+/// Onde escrever o texto de uma ponta da linha: em cima dela, quando ela é
+/// deitada, ou do lado, quando desce, depois do que está anotado no vértice.
+fn lugar_da_ponta(linha: &[Ponto], no_fim: bool, anotado: f64) -> (Ponto, &'static str) {
+    let n = linha.len();
+    let (p, q) = match no_fim {
+        true => (linha[n - 1], linha[n - 2]),
+        false => (linha[0], linha[1]),
+    };
+    let (dx, dy) = (q.0 - p.0, q.1 - p.1);
+    if dx.abs() > dy.abs() {
+        let ancora = if dx > 0.0 { "start" } else { "end" };
+        return (
+            (p.0 + 5.0 * dx.signum(), p.1 + dy / dx.abs() * 5.0 - 5.0),
+            ancora,
+        );
+    }
+    let anda = if dy > 0.0 { 13.0 + anotado } else { -6.0 };
+    let x = p.0 + dx / dy.abs().max(1.0) * anda.abs();
+    ((x + 6.0, p.1 + anda), "start")
 }
 
 /// O centro de cada nome de variável de um vértice: embaixo, em cima ou ao
