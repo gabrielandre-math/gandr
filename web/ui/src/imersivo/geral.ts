@@ -744,7 +744,7 @@ if (enxuto)
     const quais = fora?.size ? new Set(idsDe(p).filter((id) => !fora.has(papelDe(id)))) : undefined;
     const repetidas = naTabela(p, quais);
     const ds = aVista(p).filter((d) => (!quais || quais.has(d.id)) && !repetidas.has(d.id));
-    const recolhidas = aVista(p).filter((d) => !ds.includes(d) && !(d.lista && d.espera) && !repetidas.has(d.id) && !(repetem.has(d.id) && !vetorCurto(d, p) && (p.regua?.toda.id === d.id || ds.some((x) => x.id === d.id + 1e9))) && !(d.cena && d.forma === 'grafo' && d.id > 1e9 && d.id < 2e9 && aVista(p).some((x) => x.id === d.id - 1e9))).map((d) => recolher(d, e, t, estreita));
+    const recolhidas = aVista(p).filter((d) => !ds.includes(d) && !(d.lista && d.espera) && !repetidas.has(d.id) && !(repetem.has(d.id) && !vetorCurto(d, p) && (p.regua?.toda.id === d.id || ds.some((x) => x.id === d.id + 1e9))) && !(d.cena && d.forma === 'grafo' && d.id > 1e9 && d.id < 2e9 && aVista(p).some((x) => x.id === d.id - 1e9 && !ds.includes(x)))).map((d) => recolher(d, e, t, estreita));
     const ms = montagens(e, quais);
     const tem = temObjetos(p) && (!quais || quais.has(OBJETOS));
     if (tem) comObjetos(ms, formasDosObjetos(e));
@@ -1035,7 +1035,10 @@ if (enxuto)
         if (cabem.length < novas.length && !(estreita && como === 'todas' && quemSeDivide.size && cabem.some(({ x }) => quemSeDivide.has(x)) && [...quemSeDivide].every((x) => cabem.some((y) => y.x === x)))) continue;
         chamadasEm = como;
         for (const { x } of novas) if (!cabem.some((y) => y.x === x)) x.fora = new Set([...x.fora, 'chamadas']);
-        for (const { x, vs, pesos } of cabem) finais.set(x, { ...planejar(vs, pesos, vista, folgas, true, lugarDoPapel), fora: x.fora });
+        // a cena sem ela, que é a mais cheia, diz de que lado cada uma fica
+        const cheio = novas.find(({ x }) => x.fora.has('chamadas'));
+        const la = cheio && planejar(cheio.x.vs, cheio.pesos, vista, folgas, true, lugarDoPapel);
+        for (const { x, vs, pesos } of cabem) finais.set(x, { ...planejar(vs, pesos, vista, folgas, true, lugarDoPapel, la && { formas: new Map(), ordem: 'melhor', antes: la }), fora: x.fora });
       }
       // sem lugar para nenhuma das duas, ela fica para o fim, quando as estruturas de dentro já saíram
       if (!chamadasEm && recursao.inteira) chamadasEm = 'no fim';
