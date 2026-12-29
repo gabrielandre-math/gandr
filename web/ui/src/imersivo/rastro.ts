@@ -143,6 +143,8 @@ export interface Apontado {
   limite?: boolean;
   /** É de quem chamou, ou de fora, e a função de agora não usa: continua à vista, mas não conta como casa em uso. */
   longe?: boolean;
+  /** Diz a primeira casa que já não é do heap: ela não fica acesa por causa dele. */
+  acaba?: boolean;
 }
 /** A lista escrita num `para cada` aberto, e em que item ele está. */
 export interface ListaEscrita {
@@ -204,6 +206,13 @@ export interface Desenho {
   rede?: Desenho;
   /** As caixas de uma lista ou árvore de nós feita no programa. */
   cobre?: number[];
+  /** Uma lista para cada nó de outra estrutura (os recados de cada contato): quantos nós têm a sua, e o desenho só da que está em uso. */
+  donos?: number;
+  doDono?: Desenho;
+  /** Tem um nó que uma chamada acabou de devolver e que ninguém guardou ainda. */
+  devolvido?: boolean;
+  /** Um vetor de listas num programa que não espalha nada: as casas dele são posições, e não baldes. */
+  semResto?: boolean;
   /** Que nome aponta para que peça do desenho. */
   apontam?: [string, string][];
   inferida?: boolean;
@@ -338,6 +347,8 @@ export interface Passo {
   casam?: Record<string, number>;
   /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`; em `m[][]`, só o segundo índice. */
   usos?: Record<string, string[]>;
+  /** Os campos de objeto que o código lê ou muda em algum lugar, fora de um construtor: `r.falta`. */
+  camposUsados?: Set<string>;
 }
 /** Um trecho da execução: ela inteira, quando cabe. */
 export interface Rastro {

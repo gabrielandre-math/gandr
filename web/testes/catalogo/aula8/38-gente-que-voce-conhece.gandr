@@ -1,0 +1,57 @@
+// Trabalho 18: rede social. Conjuntos de amigos, largura ate dois passos e
+// ranking das sugestoes por amigos em comum
+var amigos: dicionario<texto, conjunto<texto>> = {:};
+
+funcao amizade(par: texto) {
+    var [a, b] = par.dividir("-");
+    para cada (x, y) em [(a, b), (b, a)] {
+        se nao amigos.contem(x) { amigos[x] = conjunto([]); }
+        amigos[x].adicionar(y);
+    }
+}
+
+funcao distancia(de_: texto, ate_: texto): inteiro {
+    var visto = {de_: 0};
+    var fila = [de_];
+    enquanto nao fila.vazio() {
+        var p = fila.remover(0);
+        se p == ate_ { retorna visto[p]; }
+        para cada q em amigos[p] {
+            se q em visto { continua; }
+            visto[q] = visto[p] + 1;
+            fila.adicionar(q);
+        }
+    }
+    retorna -1;
+}
+
+funcao sugere(eu: texto): (texto, inteiro)[] {
+    var r: (texto, inteiro)[] = [];
+    para cada outra em amigos.chaves() {
+        se outra == eu ou outra em amigos[eu] { continua; }
+        var comum = amigos[eu].intersecao(amigos[outra]).tamanho();
+        se comum == 0 { continua; }
+        r.adicionar((outra, comum));
+        // sobe enquanto tem mais em comum que o de cima
+        var i = r.tamanho() - 1;
+        enquanto i > 0 e r[i].1 > r[i - 1].1 {
+            r[i], r[i - 1] = r[i - 1], r[i];
+            i--;
+        }
+    }
+    retorna r;
+}
+
+para cada par em [
+    "Lia-Beto", "Lia-Cris", "Beto-Dani", "Cris-Dani", "Beto-Edu", "Edu-Fabi", "Gabi-Hugo", "Cris-Beto"
+] { amizade(par); }
+
+para cada (nome, turma) em amigos { escreva(nome, "tem", turma.tamanho(), "amigos:", turma); }
+para cada eu em ["Lia", "Fabi", "Gabi"] {
+    var s = sugere(eu);
+    escreva("para", eu + ":", se s.vazio() { "ninguem" } senao {
+        ["${n} (${c} em comum)" para cada (n, c) em s].juntar(", ")
+    });
+}
+escreva("de Lia ate Fabi:", distancia("Lia", "Fabi"));
+escreva("de Lia ate Hugo:", distancia("Lia", "Hugo"));

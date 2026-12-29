@@ -1444,20 +1444,25 @@ impl<'a> Ctx<'a> {
         let Some(Caixa::Objeto { classe, campos }) = self.caixa(v) else {
             return Vec::new();
         };
-        campos
-            .iter()
-            .filter_map(|(c, v)| match v {
+        let ind = &self.classes.indicios;
+        let quais = |serve: &dyn Fn(&str) -> bool| -> Vec<(String, String)> {
+            let campos = campos.iter().filter_map(|(c, v)| match v {
                 Visto::Simples { texto: t, tipo }
-                    if matches!(*tipo, "inteiro" | "real")
-                        && self.classes.indicios.ordena(classe, c)
-                        && t != texto =>
+                    if matches!(*tipo, "inteiro" | "real") && serve(c) && t != texto =>
                 {
                     Some((c.to_string(), t.clone()))
                 }
                 _ => None,
-            })
-            .take(if self.cena { 2 } else { 1 })
-            .collect()
+            });
+            campos.collect()
+        };
+        let mut r = quais(&|c| ind.ordena(classe, c));
+        if self.cena && !r.is_empty() {
+            // e o que o programa gasta em cada um: `falta 3`
+            r.extend(quais(&|c| !ind.ordena(classe, c) && ind.muda(classe, c)));
+        }
+        r.truncate(if self.cena { 2 } else { 1 });
+        r
     }
 
     /// Um valor em poucas letras; um objeto, pelo texto ou número que o

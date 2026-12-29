@@ -583,6 +583,13 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
       const daClasse = (q: Peca) => /^o\d+$/.test(q.chave ?? '') && doAluno.has(p.montao[q.chave!.slice(1)]?.classe ?? '');
       if (/^(lista|lista_dupla|árvore|grafo|nós ligados)$/.test(d.forma) && (d.titulo === 'grafo' || doAluno.has(d.titulo ?? '') || d.cena?.pecas.some(daClasse))) d.doPrograma = true;
       if (d.topo !== undefined) d.trecho ??= [0, d.topo];
+      // o que já saiu do heap fica apagado no vetor, como na árvore dele
+      if (d.forma === 'vetor' && d.rede?.fim !== undefined && d.rede.fim < (p.montao[String(d.id)]?.itens?.length ?? 0)) {
+        const { fim } = d.rede;
+        d.trecho ??= [0, fim - 1];
+        // `n` diz onde o heap acaba: a casa que ele aponta já é a primeira de fora
+        d.apontados = d.apontados?.map((a) => (a.valor === fim ? { ...a, acaba: true } : a));
+      }
       if (d.pontas?.length) {
         const tem = new Set(d.apontados?.map((a) => a.nome));
         d.apontados = [...(d.apontados ?? []), ...d.pontas.filter(([n]) => !tem.has(n)).map(([nome, valor]) => ({ nome, eixo: 0, valor }))];
@@ -625,6 +632,27 @@ function umaFormaSo(passos: Passo[]) {
       return { id: d.id, forma: 'matriz', nomes: d.nomes, deFora: d.deFora, espera: d.espera, grade: listas.map((v) => v.ref!), apontados: [], marcas: { lidas: [], escritas, passadas: [], linhas: [] } } as Desenho;
     });
   });
+}
+
+/** Mais listas do que isso, uma de cada dono, deixariam todas miúdas. */
+const DONOS_A_VISTA = 3;
+/**
+ * Uma lista de linhas para cada palavra de um índice: com muitas palavras, só a
+ * da palavra em uso fica na cena, até o programa passar para outra.
+ */
+function umDonoSo(passos: Passo[]) {
+  const muitos = new Set(passos.flatMap((p) => p.desenhos.filter((d) => (d.donos ?? 0) > DONOS_A_VISTA).map((d) => d.id)));
+  if (!muitos.size) return;
+  const ultimo = new Map<number, Desenho>();
+  for (const p of passos)
+    p.desenhos = p.desenhos.map((d) => {
+      if (!muitos.has(d.id) || !d.cena) return d;
+      // sem ninguém em uso fica a de antes, sem os nomes de variáveis que já acabaram
+      const antes = ultimo.get(d.id);
+      const de = d.doDono ?? (antes && semNomesNosNos(antes, new Set((antes.apontam ?? []).flatMap(([n]) => (variaveisDe(p).some((v) => v.nome === n) || /^o\d+$/.test(n) ? [n] : []))), () => undefined));
+      if (d.doDono) ultimo.set(d.id, d.doDono);
+      return de?.cena ? { ...d, cena: de.cena, apontam: de.apontam, ordem: de.ordem } : d;
+    });
 }
 
 /** Um conjunto de bits tem sempre as mesmas casas: as do maior número que ele guarda e as que o programa olha. */
@@ -738,10 +766,14 @@ function comRespostas(saida: string, onde: number[]): string {
 export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | any, g: Gravado, codigo: string, arquivos?: Record<string, string>, responder?: (linha: string) => Promise<Fonte | null>): Fonte {
   const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+(?:abstrata\s+)?([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
   const usos = usosDe([codigo, ...Object.values(arquivos || {})]);
+  // `isto.falta = falta` só guarda o que o construtor recebeu
+  const camposUsados = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.replace(/"[^"\n]*"/g, (x) => [...x.matchAll(/\$\{([^}]*)\}/g)].map((y) => y[1]).join(' ')).replace(/\bisto\.([\p{L}_][\p{L}\d_]*)\s*=\s*\1\b/gu, '').matchAll(/\.([\p{L}_][\p{L}\d_]*)(?![\p{L}\d_]|\s*\()/gu)].map((x) => x[1])));
   const casam = bordasDe([codigo, ...Object.values(arquivos || {})]);
   // `(ax, ay)` e `(x, y)`: o mesmo nome com x e com y
   const planos = [...new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\(\s*([\p{L}\d_]*?)x([\d_]*)\s*,\s*([\p{L}\d_]*?)y([\d_]*)\s*\)\s*(?:=|em)\s*(?:isto\.)?([\p{L}_][\p{L}\d_]*)/giu)].filter(([, a, b, c, d]) => a === c && b === d).map((x) => x[5])))];
   const linhas = linhasDe({ codigo, arquivos });
+  // `chave % tamanho`, `chave & mascara` ou uma função que se diz de espalhamento
+  const espalha = [codigo, ...Object.values(arquivos || {})].some((t) => /%|\bresto\b|&|hash|espalh|dispers|balde|bucket/i.test(t.replace(/"[^"\n]*"/g, '""').replace(/\/\/.*$/gm, '')));
   // os pedidos que o trecho seguinte vai fazer; só os de um trecho, para não guardar o programa inteiro
   let adiantados = new Map<number, Promise<any>>();
   const buscar = (de: number) => {
@@ -798,6 +830,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
             resto = [];
           }
           p.usos = usos;
+          p.camposUsados = camposUsados;
           p.casam = casam;
           p.planos = planos;
           const daqui = nomesDaLinha(p);
@@ -820,6 +853,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
         de = j.ate;
       }
       const todos = depois ? [...passos, depois] : passos;
+      if (!espalha) for (const p of todos) for (const d of p.desenhos) if (d.forma === 'tabela_hash') d.semResto = true;
       if (depois) depois.contas = resto;
       const restos = new Set<string>();
       umaLeituraSo(todos);
@@ -829,6 +863,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       comIterador(todos, linhas);
       escolherFormas(todos, doAluno);
       umaFormaSo(todos);
+      umDonoSo(todos);
       donosEmCartao(todos, doAluno);
       soNaArvore(todos);
       foraDoHeap(todos);

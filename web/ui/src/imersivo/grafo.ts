@@ -395,14 +395,29 @@ export function andarNosGrafos(passos: Passo[]): NosGrafos {
       const vistosAgora = s.anotados ?? (anotados ? new Set<string>() : s.vistos);
       const andadas = objetos.escolhidas.length ? new Set(objetos.escolhidas) : s.escolhidas ?? (daLista ? s.aceitas : s.anotados || anotados || apontam ? new Set<string>() : s.andadas);
       if (outroEmUso(p, d) || parado(p, d)) {
-        m.set(d.id, { agora: [], ligacao: null, vistos: new Set(), andadas: new Set(), parado: true });
+        m.set(d.id, { agora: noCampo(p, d), ligacao: null, vistos: new Set(), andadas: new Set(), parado: true });
         continue;
       }
-      m.set(d.id, { agora: agora.map((a) => ({ nome: a.nome, em: a.em, fundo: a.fundo, ...(anda.includes(a) ? {} : { fora: true }) })), ligacao, vistos: vistosAgora, andadas, naLigacao: objetos.uma });
+      m.set(d.id, { agora: [...agora.map((a) => ({ nome: a.nome, em: a.em, fundo: a.fundo, ...(anda.includes(a) ? {} : { fora: true }) })), ...noCampo(p, d)], ligacao, vistos: vistosAgora, andadas, naLigacao: objetos.uma });
     }
     if (m.size) saida.set(p.passo, m);
   });
   return { get };
+}
+
+/** `h.onde`: o objeto que guarda um vértice num campo está nele. A ligação, que também guarda um, já é uma linha do desenho. */
+function noCampo(p: Passo, d: Desenho): NoGrafo['agora'] {
+  if (d.pintura?.apontam || d.pintura?.daLista) return [];
+  const vs = [...(p.quadros[p.quadros.length - 1]?.variaveis ?? []), ...p.globais];
+  const ligacoes = new Set(d.cena!.pecas.flatMap((q) => {
+    const campos = Object.values((/^o\d+$/.test(q.chave ?? '') && p.montao[q.chave!.slice(1)]?.campos) || {});
+    return campos.flatMap((v) => (ehRef(v) ? (p.montao[String(v.ref)]?.itens ?? []).flatMap((x) => (ehRef(x) ? [x.ref] : [])) : []));
+  }));
+  return (d.apontam ?? []).flatMap(([nome, em]) => {
+    const [dono, campo, mais] = nome.split('.');
+    const v = campo && !mais ? vs.find((x) => x.nome === dono)?.valor : undefined;
+    return v && ehRef(v) && !ligacoes.has(v.ref) && p.montao[String(v.ref)]?.campos ? [{ nome, em, fora: true as const }] : [];
+  });
 }
 
 /** Como o vértice e a ligação aparecem agora. */

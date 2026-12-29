@@ -1,0 +1,39 @@
+// questao 14: preencher a tabela do Dijkstra linha por linha
+const INF = 999;
+var vertices = ["s", "t", "x", "y", "z"];
+var arestas: dicionario<texto, (texto, inteiro)[]> = {
+    "s": [("t", 10), ("y", 5)],
+    "t": [("x", 1), ("y", 2)],
+    "x": [("z", 4)],
+    "y": [("t", 3), ("x", 9), ("z", 2)],
+    "z": [("s", 7), ("x", 6)]
+};
+var d: dicionario<texto, inteiro> = {:};
+var pi: dicionario<texto, texto> = {:};
+para cada v em vertices { d[v] = INF; pi[v] = "-"; }
+d["s"] = 0;
+var abertos = vertices.copiar();
+
+escreva("sai | " + [" ${v}  " para cada v em vertices].juntar(" "));
+enquanto nao abertos.vazio() {
+    var u = abertos[0];
+    para cada v em abertos { se d[v] < d[u] { u = v; } }
+    abertos.remover(abertos.indice(u)!);
+    para cada (v, w) em arestas[u] {
+        se d[u] + w < d[v] {
+            d[v] = d[u] + w;
+            pi[v] = u;
+        }
+    }
+    var linha = " ${u}  |";
+    para cada v em vertices { linha += "{:>3}".formatar(d[v]) + pi[v] + " "; }
+    escreva(linha);
+}
+
+var rota = "x";
+var onde = "x";
+enquanto pi[onde] != "-" {
+    onde = pi[onde];
+    rota = onde + " > " + rota;
+}
+escreva("ate x:", rota);

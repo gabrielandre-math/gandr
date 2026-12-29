@@ -1,0 +1,21 @@
+// questao 6: primeira e ultima posicao de um valor repetido, em O(log n)
+funcao limite(v: inteiro[], serve: funcao(inteiro): logico): inteiro {
+    var lo = 0;
+    var hi = v.tamanho();
+    enquanto lo < hi {
+        var meio = lo + (hi - lo) / 2;
+        se serve(v[meio]) { hi = meio; } senao { lo = meio + 1; }
+    }
+    retorna lo;
+}
+
+var notas = [2, 4, 4, 5, 7, 7, 7, 7, 8, 10];
+para cada alvo em [7, 4, 6, 10] {
+    var a = limite(notas, (x) => x >= alvo);
+    var b = limite(notas, (x) => x > alvo) - 1;
+    se a > b {
+        escreva(alvo, "nao aparece; entraria na posicao", a);
+    } senao {
+        escreva(alvo, "vai de", a, "ate", b, "=", b - a + 1, "vezes");
+    }
+}

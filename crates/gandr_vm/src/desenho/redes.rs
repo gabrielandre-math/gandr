@@ -19,6 +19,9 @@ use crate::{Caixa, Txt, Visto};
 /// Vértices desenhados de uma vez; num grafo maior, os do trecho em uso.
 pub const MAXIMO_DE_VERTICES: usize = 40;
 
+/// Mais letras do que isso não cabem em cima de uma ligação.
+const NA_LIGACAO: usize = 18;
+
 /// Começos de palavra que dizem que a variável guarda um grafo. Palavra
 /// inteira: `paragrafos` e `adjetivos` não são grafos.
 const DE_GRAFO: &[&str] = &[
@@ -126,6 +129,9 @@ pub(super) struct Rede {
     pub(super) por_texto: HashMap<String, usize>,
     /// De, para, peso e o que o passo fez com cada uma.
     pub(super) arestas: Vec<(usize, usize, Option<String>, Usado)>,
+    /// Os textos do objeto que faz a ligação (`leste`, `chave de ferro`),
+    /// pelo vértice de onde ela sai e aquele em que chega.
+    pub(super) escritos: HashMap<(usize, usize), Vec<String>>,
     /// De que vértice é cada coleção de vizinhos.
     pub(super) vizinhancas: HashMap<u64, usize>,
     /// O lugar do vizinho dentro do par `(vizinho, peso)`.
@@ -736,6 +742,21 @@ impl<'a> Ctx<'a> {
         Some((destino, peso.map(|(_, v)| v)))
     }
 
+    /// O que o objeto no meio de dois vértices tem escrito, na ordem da
+    /// classe: o lado de uma porta e a chave que ela pede.
+    fn textos_da_ligacao(&self, x: &Visto) -> Vec<String> {
+        let Some(Caixa::Objeto { campos, .. }) = self.caixa(x).filter(|_| self.cena) else {
+            return Vec::new();
+        };
+        let curto = |t: &String| (1..=NA_LIGACAO).contains(&t.chars().count());
+        campos
+            .iter()
+            .filter(|(_, v)| matches!(v, Visto::Simples { tipo: "texto", .. }))
+            .map(|(_, v)| sem_aspas(&self.resumo(v)))
+            .filter(curto)
+            .collect()
+    }
+
     /// A coleção guarda os vértices de um grafo? Pelo nome dela (`vertices`,
     /// `nos`) ou pela classe que a tem; uma `fila` de nós continua um vetor.
     pub(super) fn vertices_da_colecao(&self, v: &Visto, nome: &str, dona: Option<u64>) -> Vec<u64> {
@@ -832,6 +853,8 @@ impl<'a> Ctx<'a> {
                     if let Some((d, peso)) = self.destino_do_objeto(y, classe) {
                         let para = r.por_texto[&format!("#{d}")];
                         let peso = peso.map(|p| self.resumo(p));
+                        let ditos = self.textos_da_ligacao(y);
+                        r.escritos.entry((de, para)).or_default().extend(ditos);
                         r.arestas.push((de, para, peso, self.uso_da_casa(lista, k)));
                     }
                 }
@@ -1028,10 +1051,32 @@ impl<'a> Ctx<'a> {
                 de,
                 para,
                 peso,
+                pontas: Default::default(),
                 marcas: Vec::new(),
                 dupla: false,
                 uso,
             });
+        }
+        // o texto igual dos dois lados é da ligação; o que muda é de quem sai
+        for a in &mut arestas {
+            let [ida, mut volta] = [(a.de, a.para), (a.para, a.de)].map(|par| {
+                let ditos = r.escritos.get(&par).filter(|_| !dirigido || par.0 == a.de);
+                ditos.cloned().unwrap_or_default()
+            });
+            let (seus, comuns): (Vec<_>, Vec<_>) = ida
+                .into_iter()
+                .partition(|t| !volta.is_empty() && !volta.contains(t));
+            volta.retain(|t| !comuns.contains(t));
+            a.pontas = [seus, volta].map(|xs| xs.join(", "));
+            if !comuns.is_empty() {
+                a.peso = Some(
+                    comuns
+                        .into_iter()
+                        .chain(a.peso.take())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                );
+            }
         }
         let titulo = match dona.and_then(|d| self.montao.get(&d).copied()) {
             Some(Caixa::Objeto { classe, .. }) => classe.to_string(),

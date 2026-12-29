@@ -1,0 +1,76 @@
+// Trabalho 8: rede de computadores com conjuntos disjuntos. Comandos numa fila,
+// cabos aceitos numa lista encadeada, e no fim o diagnostico por grupo
+var nomes = ["pc1", "pc2", "pc3", "tv", "caixa", "som", "nota"];
+var chefe: dicionario<texto, texto> = {:};
+var peso: dicionario<texto, inteiro> = {:};
+para cada n em nomes {
+    chefe[n] = n;
+    peso[n] = 1;
+}
+
+classe Cabo {
+    a: texto;
+    b: texto;
+    outro: Cabo?;
+    construtor(a: texto, b: texto, outro: Cabo?) {
+        isto.a = a;
+        isto.b = b;
+        isto.outro = outro;
+    }
+}
+
+var cabos: Cabo? = nulo;
+var sobra = 0;
+
+funcao mandaEm(x: texto): texto {
+    se chefe[x] != x { chefe[x] = mandaEm(chefe[x]); }
+    retorna chefe[x];
+}
+
+funcao ligar(a: texto, b: texto) {
+    var ca = mandaEm(a);
+    var cb = mandaEm(b);
+    se ca == cb {
+        escreva("cabo", a, "-", b, "nao precisa");
+        sobra += 1;
+        retorna;
+    }
+    se peso[ca] < peso[cb] { ca, cb = cb, ca; }
+    chefe[cb] = ca;
+    peso[ca] += peso[cb];
+    cabos = novo Cabo(a, b, cabos);
+}
+
+funcao perguntar(a: texto, b: texto) {
+    escreva(a, "fala com", b + "?", se mandaEm(a) == mandaEm(b) { "sim" } senao { "nao" });
+}
+
+var pedidos = [
+    "liga pc1 pc2", "liga tv som", "liga pc2 pc3", "fala pc1 tv", "liga pc1 pc3",
+    "liga som pc3", "fala tv pc1", "liga caixa nota", "fala nota som"
+];
+
+enquanto pedidos.tamanho() > 0 {
+    var p = pedidos.remover(0).dividir(" ");
+    escolha p {
+        caso ["liga", a, b]: ligar(a, b);
+        caso ["fala", a, b]: perguntar(a, b);
+        padrao: escreva("nao entendi");
+    }
+}
+
+var grupos: dicionario<texto, texto[]> = {:};
+para cada n em nomes {
+    var c = mandaEm(n);
+    se nao grupos.contem(c) { grupos[c] = []; }
+    grupos[c].adicionar(n);
+}
+para cada (c, turma) em grupos { escreva("rede de", c + ":", turma.juntar(", ")); }
+
+escreva("cabos usados, do ultimo ao primeiro:");
+var k = cabos;
+enquanto k != nulo {
+    escreva("  ${k.a} -- ${k.b}");
+    k = k.outro;
+}
+escreva("faltam", grupos.tamanho() - 1, "cabos e sobrou", sobra);

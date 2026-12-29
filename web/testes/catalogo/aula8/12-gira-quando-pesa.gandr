@@ -1,0 +1,68 @@
+// questao 12: insercao em AVL com as quatro rotacoes, tudo dentro do no
+classe NoAvl {
+    k: inteiro;
+    alt: inteiro = 1;
+    e_: NoAvl? = nulo;
+    d_: NoAvl? = nulo;
+
+    construtor(k: inteiro) { isto.k = k; }
+
+    estatico altura(n: NoAvl?): inteiro { se n == nulo { retorna 0; } senao { retorna n.alt; } }
+
+    mede() {
+        var a = NoAvl.altura(isto.e_);
+        var b = NoAvl.altura(isto.d_);
+        isto.alt = 1 + (se a > b { a } senao { b });
+    }
+
+    pende(): inteiro { retorna NoAvl.altura(isto.e_) - NoAvl.altura(isto.d_); }
+
+    paraDireita(): NoAvl {
+        var sobe = isto.e_!;
+        isto.e_ = sobe.d_;
+        sobe.d_ = isto;
+        isto.mede();
+        sobe.mede();
+        escreva("  gira", isto.k, "para a direita");
+        retorna sobe;
+    }
+
+    paraEsquerda(): NoAvl {
+        var sobe = isto.d_!;
+        isto.d_ = sobe.e_;
+        sobe.e_ = isto;
+        isto.mede();
+        sobe.mede();
+        escreva("  gira", isto.k, "para a esquerda");
+        retorna sobe;
+    }
+
+    com(k: inteiro): NoAvl {
+        se k < isto.k {
+            se var f = isto.e_ { isto.e_ = f.com(k); } senao { isto.e_ = novo NoAvl(k); }
+        } senao {
+            se var f = isto.d_ { isto.d_ = f.com(k); } senao { isto.d_ = novo NoAvl(k); }
+        }
+        isto.mede();
+        se isto.pende() == 2 {
+            se isto.e_!.pende() < 0 { isto.e_ = isto.e_!.paraEsquerda(); }
+            retorna isto.paraDireita();
+        }
+        se isto.pende() == -2 {
+            se isto.d_!.pende() > 0 { isto.d_ = isto.d_!.paraDireita(); }
+            retorna isto.paraEsquerda();
+        }
+        retorna isto;
+    }
+}
+
+funcao pre(n: NoAvl?): texto {
+    se n == nulo { retorna ""; } senao { retorna " ${n.k}" + pre(n.e_) + pre(n.d_); }
+}
+
+var origem = novo NoAvl(40);
+para cada k em [20, 10, 25, 30, 22, 50] {
+    escreva("insere", k);
+    origem = origem.com(k);
+}
+escreva("pre-ordem:" + pre(origem), "| altura", origem.alt);

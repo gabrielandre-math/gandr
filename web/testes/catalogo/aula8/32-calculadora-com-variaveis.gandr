@@ -1,0 +1,80 @@
+// Trabalho 12: le a conta, passa para posfixa com pilha, monta a arvore e
+// calcula com as variaveis do dicionario
+classe Peca {
+    s: texto;
+    esq: Peca?;
+    dir: Peca?;
+    construtor(s: texto, esq: Peca? = nulo, dir: Peca? = nulo) {
+        isto.s = s;
+        isto.esq = esq;
+        isto.dir = dir;
+    }
+}
+
+var memoria_: dicionario<texto, inteiro> = {:};
+const FORCA = {"+": 1, "-": 1, "*": 2, "/": 2};
+
+funcao posfixa(conta: texto[]): texto[] {
+    var saida: texto[] = [];
+    var ops: texto[] = [];
+    para cada t em conta {
+        se t == "(" {
+            ops.empilhar(t);
+        } senao se t == ")" {
+            enquanto ops.ultimo() != "(" { saida.adicionar(ops.removerUltimo()); }
+            ops.removerUltimo();
+        } senao se FORCA.contem(t) {
+            enquanto nao ops.vazio() e FORCA.obter(ops.ultimo(), 0) >= FORCA[t] {
+                saida.adicionar(ops.removerUltimo());
+            }
+            ops.empilhar(t);
+        } senao {
+            saida.adicionar(t);
+        }
+    }
+    enquanto nao ops.vazio() { saida.adicionar(ops.removerUltimo()); }
+    retorna saida;
+}
+
+funcao monta(pos: texto[]): Peca {
+    var p: Peca[] = [];
+    para cada t em pos {
+        se t em FORCA {
+            var d = p.removerUltimo();
+            var e_ = p.removerUltimo();
+            p.empilhar(novo Peca(t, e_, d));
+        } senao {
+            p.empilhar(novo Peca(t));
+        }
+    }
+    retorna p[0];
+}
+
+funcao valor(n: Peca): inteiro {
+    se n.esq == nulo {
+        se n.s.eNumero() { retorna inteiro(n.s); }
+        se nao memoria_.contem(n.s) { falhar ErroDeValor("variavel ${n.s} sem valor"); }
+        retorna memoria_[n.s];
+    }
+    var a = valor(n.esq!);
+    var b = valor(n.dir!);
+    escolha n.s {
+        caso "+": retorna a + b;
+        caso "-": retorna a - b;
+        caso "*": retorna a * b;
+        padrao: retorna a / b;
+    }
+}
+
+para cada linha em ["x = 3 + 4 * 2", "y = ( x - 1 ) / ( 7 - 2 )", "z = w + 1", "x = x * y - 20"] {
+    var [nome, _, ...conta] = linha.dividir(" ");
+    var pos = posfixa(conta);
+    escreva(linha, " posfixa:", pos.juntar(" "));
+    tente {
+        memoria_[nome] = valor(monta(pos));
+        escreva("  ", nome, "vale", memoria_[nome]);
+    } pegue (x: ErroDeValor) {
+        escreva("  ", x.mensagem);
+    }
+}
+escreva(memoria_);

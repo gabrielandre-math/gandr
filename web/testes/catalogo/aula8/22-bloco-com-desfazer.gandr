@@ -1,0 +1,110 @@
+// Trabalho 2: bloco de notas. Linhas num vetor, duas pilhas encadeadas com as acoes
+enumeracao Acao {
+    Inseriu(onde: inteiro, linha: texto),
+    Apagou(onde: inteiro, linha: texto),
+    Mudou(onde: inteiro, velha: texto, nova_: texto)
+}
+
+classe Prato {
+    acao: Acao;
+    embaixo: Prato?;
+    construtor(acao: Acao, embaixo: Prato?) {
+        isto.acao = acao;
+        isto.embaixo = embaixo;
+    }
+}
+
+classe Pilha {
+    privado cima: Prato? = nulo;
+    privado altura: inteiro = 0;
+
+    poe(a: Acao) {
+        isto.cima = novo Prato(a, isto.cima);
+        isto.altura += 1;
+    }
+
+    pega(): Acao? {
+        var p = isto.cima;
+        se p == nulo { retorna nulo; } senao {
+            isto.cima = p.embaixo;
+            isto.altura -= 1;
+            retorna p.acao;
+        }
+    }
+
+    limpa() {
+        isto.cima = nulo;
+        isto.altura = 0;
+    }
+
+    obter quantos: inteiro { retorna isto.altura; }
+}
+
+classe Bloco {
+    privado linhas: texto[] = [];
+    privado feitas: Pilha = novo Pilha();
+    privado desfeitas: Pilha = novo Pilha();
+
+    privado aplica(a: Acao) {
+        escolha a {
+            caso Inseriu(i, l): isto.linhas.inserir(i, l);
+            caso Apagou(i, _): isto.linhas.remover(i);
+            caso Mudou(i, _, n): isto.linhas[i] = n;
+        }
+    }
+
+    privado contrario(a: Acao): Acao {
+        escolha a {
+            caso Inseriu(i, l): retorna Acao.Apagou(i, l);
+            caso Apagou(i, l): retorna Acao.Inseriu(i, l);
+            caso Mudou(i, v, n): retorna Acao.Mudou(i, n, v);
+        }
+    }
+
+    privado registra(a: Acao) {
+        isto.aplica(a);
+        isto.feitas.poe(a);
+        isto.desfeitas.limpa();
+    }
+
+    escreve(l: texto) { isto.registra(Acao.Inseriu(isto.linhas.tamanho(), l)); }
+    encaixa(i: inteiro, l: texto) { isto.registra(Acao.Inseriu(i, l)); }
+    apaga(i: inteiro) { isto.registra(Acao.Apagou(i, isto.linhas[i])); }
+    muda(i: inteiro, l: texto) { isto.registra(Acao.Mudou(i, isto.linhas[i], l)); }
+
+    desfaz() {
+        se var a = isto.feitas.pega() {
+            isto.aplica(isto.contrario(a));
+            isto.desfeitas.poe(a);
+        } senao { escreva("(nada para desfazer)"); }
+    }
+
+    refaz() {
+        se var a = isto.desfeitas.pega() {
+            isto.aplica(a);
+            isto.feitas.poe(a);
+        } senao { escreva("(nada para refazer)"); }
+    }
+
+    mostra(titulo: texto) {
+        escreva("${titulo} [${isto.feitas.quantos}|${isto.desfeitas.quantos}]", isto.linhas);
+    }
+}
+
+var b = novo Bloco();
+b.escreve("arroz");
+b.escreve("leite");
+b.encaixa(1, "feijao");
+b.muda(2, "leite 2L");
+b.mostra("lista");
+b.apaga(0);
+b.mostra("sem arroz");
+b.desfaz();
+b.desfaz();
+b.mostra("voltei duas");
+b.refaz();
+b.mostra("refiz uma");
+b.escreve("cafe");
+b.refaz();
+para _ em 0..6 { b.desfaz(); }
+b.mostra("fim");

@@ -1,0 +1,43 @@
+// questao 16: a lista e palindroma? sem vetor extra, invertendo a segunda metade
+classe Elo {
+    c: caractere;
+    p: Elo?;
+    construtor(c: caractere, p: Elo?) { isto.c = c; isto.p = p; }
+}
+
+funcao deTexto(s: texto): Elo? {
+    var l: Elo? = nulo;
+    para cada c em s.inverter() { l = novo Elo(c, l); }
+    retorna l;
+}
+
+funcao viraDaqui(comeco: Elo?): Elo? {
+    var feito: Elo? = nulo;
+    var x = comeco;
+    enquanto x != nulo {
+        var guarda = x.p;
+        x.p = feito;
+        feito = x;
+        x = guarda;
+    }
+    retorna feito;
+}
+
+funcao palindroma(l: Elo?): logico {
+    var lento = l;
+    var rapido = l;
+    enquanto rapido != nulo e rapido.p != nulo {
+        rapido = rapido.p!.p;
+        lento = lento!.p;
+    }
+    var volta = viraDaqui(lento);
+    var ida = l;
+    enquanto volta != nulo e ida != nulo {
+        se volta.c != ida.c { retorna falso; }
+        volta = volta.p;
+        ida = ida.p;
+    }
+    retorna verdadeiro;
+}
+
+para cada s em ["arara", "osso", "casa", "a"] { escreva(s, palindroma(deTexto(s))); }

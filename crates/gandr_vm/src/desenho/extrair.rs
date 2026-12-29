@@ -1321,6 +1321,7 @@ impl<'a> Ctx<'a> {
                 de,
                 para,
                 peso,
+                pontas: Default::default(),
                 marcas: Vec::new(),
                 dupla: false,
                 uso: Usado::Nao,

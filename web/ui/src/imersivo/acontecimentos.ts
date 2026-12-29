@@ -16,7 +16,7 @@ import { comTabela, type TabelaDevolvida } from './tabelaDevolvida';
 import { comNomesDeQuemVoltou, semNomesNosNos } from './nomes';
 import { posicoesDosNos } from './acesos';
 import { comOsNomesDe } from './quemAponta';
-import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variaveisVivas, variavel, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor, type Variavel } from './rastro';
+import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variaveisVivas, variavel, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor, type Variavel } from './rastro';
 
 export type Tipo = 'cria' | 'nasce' | 'indice' | 'compara' | 'decide' | 'conta' | 'guarda' | 'muda' | 'troca' | 'permuta' | 'anda' | 'chama' | 'devolve' | 'volta' | 'escreve' | 'pede' | 'erro' | 'fim';
 
@@ -219,6 +219,8 @@ const literal = (v: Valor | undefined, p: Passo): string => {
   if (/\(\)$/.test(c?.classe ?? '')) return c!.classe!;
   const escrito = c?.campos ? escritoNo(p, v.ref!) : undefined;
   const noDesenho = escrito && !veioDepois(p, v.ref!, escrito) ? escrito : undefined;
+  // `Inseriu "feijao"` já tem o nome do caso e as aspas dele
+  if (noDesenho && /^\p{Lu}[\p{L}\d_]* "/u.test(noDesenho)) return `(${noDesenho})`;
   if (noDesenho && filhosDe(p, v.ref!).length + Object.values(c!.campos!).filter((x) => ehRef(x)).length) {
     // o mesmo texto que o campo guarda sai como o programa o escreve, com as aspas
     const [seu, corte] = [noDesenho.replace(/^["`]|["`]$/gu, ''), /…["`]?$/u.test(noDesenho)];
@@ -296,7 +298,7 @@ const oNo = (v: Valor, p: Passo) => {
   if (/^"?\[\]"?$/.test(quem)) return 'um nó vazio';
   // o `3` de `Casa(3, 1)` é só a linha dela: sem o desenho para dizer qual é, o objeto vai pelos campos
   const inteiro = /^-?[\d.]+$/.test(quem) && ehRef(v) ? falar(v, p) : '';
-  return /^["[]| - /.test(quem) ? falar(v, p) : /\(.*,|\bcom\b/.test(inteiro) ? inteiro : `o ${quem}`;
+  return /^["[]| - |^\(\p{Lu}/u.test(quem) ? falar(v, p) : /\(.*,|\bcom\b/.test(inteiro) ? inteiro : `o ${quem}`;
 };
 /** Outro nome do mesmo objeto, na função que está rodando: uma variável ou um campo de `isto`. */
 const outroNome = (id: number, p: Passo, menos: string): string | null => {
@@ -1863,6 +1865,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       if (devolve?.[1]) {
         valor = valorDito(minha?.deu, devolve[1].trim(), a, b);
       }
+      /** Os nós que as chamadas desta volta já devolveram. */
+      const montados: number[] = [];
       for (let d = A - 1; d >= ate && andares.length > 1; d--) {
         const c = b.contas.find((x) => x.fundo === d && x.passo !== a.passo);
         const saiu = andares[andares.length - 1];
@@ -1878,7 +1882,11 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         if (v !== undefined) devolvidos = [...devolvidos.slice(-40), `${saiu.titulo} = ${encurtar(v, 22)}`];
         const aberto = deCima.inteiro ?? deCima.texto;
         const cheio = aberto.includes(VAO) ? aberto.replace(VAO, encurtar((v ?? '').replace(/^(?:a|uma) função\b.*$/, 'função'), 22)) : aberto;
-        const antigo = comOsPedacos(deVoltaA(devolve || falhou !== null ? a : jaMudou(a, b), d, porAltura[d]), d === ate ? b : a);
+        const deVolta = comOsPedacos(deVoltaA(devolve || falhou !== null ? a : jaMudou(a, b), d, porAltura[d]), d === ate ? b : a);
+        // `retorna novo No(v, copia(no.prox))`: o que cada chamada devolve já está pronto, e a de fora ainda vai ligar um nó nele
+        const montado = d > ate && devolve ? nodoDevolvido(d === A - 1 ? minha?.deu : c?.partes.find((x) => new RegExp(`(^|[.])${literalmente(saiu.funcao)}\\(`).test(x.texto) && !dividir(x.texto))?.valor, a, b, montados.at(-1)) : null;
+        if (montado !== null) montados.push(montado);
+        const antigo = montado === null ? deVolta : comODevolvidoDe(deVolta, b, montado);
         // `(f(x) - 32) * 5`: a conta com o que voltou, de dentro para fora. A do argumento já apareceu na ida
         const daVolta = c && contaDe(c, antigo, pecas);
         const comEla = (t: string) => saiu.funcao === 'função' || new RegExp(`(?:^|[^\\p{L}\\d_])${literalmente(saiu.funcao.replace(/^.*\./, ''))}(?:\\(|(?![\\p{L}\\d_]))`, 'u').test(t);
@@ -2500,6 +2508,57 @@ function comODevolvido(p: Passo, a: Passo, ref: number): Passo {
   const semDona = (d: Desenho): Desenho => ({ ...(d.cena ? semNomesNosNos(d, foram, () => undefined) : d), nomes: d.nomes.filter(existe), deFora: undefined, espera: undefined });
   if (la.length) return { ...p, desenhos: p.desenhos.map((d) => (d === la[0] ? semDona(d) : d)), molde: p.molde ?? p };
   return { ...p, montao: { ...a.montao, ...p.montao }, desenhos: [...p.desenhos, { ...semDona(daqui!), apontados: undefined, marcas: daqui!.marcas && { ...daqui!.marcas, lidas: [], escritas: [] } }], molde: p.molde ?? p };
+}
+
+/** Um caso de enumeração como a conta o escreve: `Cons(x: 7, resto: Vazia)`. */
+function porExtensoDe(id: number, p: Passo, letras: number): string {
+  const o = p.montao[String(id)];
+  const nome = semDono(o?.classe);
+  const cs = Object.entries(o?.campos ?? {});
+  if (!cs.length || letras <= 0) return nome;
+  let t = `${nome}(`;
+  for (const [i, [n, v]] of cs.entries()) {
+    if (t.length > letras) break;
+    t += `${i ? ', ' : ''}${n}: ${ehRef(v) ? (p.montao[String(v.ref)]?.classe?.includes('.') ? porExtensoDe(v.ref, p, letras - t.length) : `<${p.montao[String(v.ref)]?.classe ?? ''} #${v.ref}>`) : v.texto}`;
+  }
+  return `${t})`;
+}
+/** O nó novo que uma chamada devolveu, pelo valor que a conta escreve e pelo que a chamada de dentro já tinha devolvido (`antes`). */
+function nodoDevolvido(deu: string | undefined, a: Passo, b: Passo, antes: number | undefined): number | null {
+  const id = /^<[^<>]* #(\d+)>$/.exec(deu ?? '')?.[1];
+  if (id) return b.montao[id]?.campos && !a.montao[id] ? Number(id) : null;
+  const caso = /^(\p{Lu}[\p{L}\d_]*)\(/u.exec(deu ?? '')?.[1];
+  if (!caso) return null;
+  const [comeco, inteiro] = [deu!.replace(/\.\.\.$/, ''), !deu!.endsWith('...')];
+  const servem = Object.keys(b.montao).map(Number).filter((id) => {
+    if (a.montao[String(id)] || !b.montao[String(id)].classe?.endsWith(`.${caso}`)) return false;
+    const t = porExtensoDe(id, b, comeco.length + 1);
+    return inteiro ? t === comeco : t.startsWith(comeco);
+  });
+  return servem.find((id) => id !== antes && Object.values(b.montao[String(id)].campos ?? {}).some((v) => ehRef(v) && v.ref === antes)) ?? servem.find((id) => id === antes) ?? servem[0] ?? null;
+}
+/** O nó devolvido com o que vem depois dele, nos lugares que terão quando alguém guardar tudo. */
+function comODevolvidoDe(p: Passo, b: Passo, ref: number): Passo {
+  const chave = `o${ref}`;
+  const tem = (d: Desenho) => !!d.cena?.pecas.some((q) => q.chave === chave);
+  const d = b.desenhos.find((x) => !!x.cobre && tem(x));
+  if (!d || p.desenhos.some((x) => !x.espera && tem(x))) return p;
+  const dela = new Set(d.cobre);
+  const fila = [ref];
+  const alcanca = new Set(fila);
+  for (const id of fila) for (const v of Object.values(b.montao[String(id)]?.campos ?? {}).flatMap((v) => (ehRef(v) ? [v, ...(b.montao[String(v.ref)]?.itens ?? [])] : []))) if (ehRef(v) && dela.has(v.ref) && !alcanca.has(v.ref)) { alcanca.add(v.ref); fila.push(v.ref); }
+  const antes = p.desenhos.find((x) => x.id === d.id && x.cena);
+  const ficam = new Set([...[...alcanca].map((id) => `o${id}`), ...(antes?.cena!.pecas ?? []).flatMap((q) => (/^o\d+$/.test(q.chave ?? '') ? [q.chave!] : []))]);
+  const no = d.cena!.pecas.find((q) => q.chave === chave)!;
+  const [x, y] = no.tipo === 'circulo' ? [no.cx!, no.cy! - no.r!] : [no.x! + no.largura! / 2, no.y!];
+  const deNos = (k: string) => (k.match(/(?<![\p{L}\d_])o\d+/gu) ?? []).every((n) => ficam.has(n));
+  const pecas = d.cena!.pecas.filter((q) => !q.chave?.startsWith('nome:') && deNos(q.chave ?? '')).map((q): Peca => ({ ...q, uso: undefined }));
+  const limpo: Desenho = { ...d, nomes: antes?.nomes ?? [], deFora: antes?.deFora, espera: undefined, apontam: undefined, cena: { ...d.cena!, pecas } };
+  const comNomes = antes ? comNomesDeQuemVoltou(limpo, antes, p) : limpo;
+  const nome: Peca[] = [{ tipo: 'texto', x, y: y - 18, texto: 'devolvido', ancora: 'middle', ativo: true, chave: 'nome:devolvido' }, { tipo: 'linha', pontos: [[x, y - 14], [x, y - 2]], seta: true, chave: 'nome:devolvido.l' }];
+  const novo: Desenho = { ...comNomes, devolvido: true, apontam: [...(comNomes.apontam ?? []), ['devolvido', chave]], cena: { ...comNomes.cena!, pecas: [...comNomes.cena!.pecas, ...nome] } };
+  const montao = { ...p.montao, ...Object.fromEntries([...alcanca].map((id) => [String(id), b.montao[String(id)]])) };
+  return { ...p, montao, desenhos: [...p.desenhos.filter((x) => x.id !== d.id), novo], cobertas: [...new Set([...(p.cobertas ?? []), ...alcanca])], molde: p.molde ?? p };
 }
 
 /** `versoes.adicionar(poe(...))`: enquanto a função só criou o objeto, o vetor de quem chamou ainda não o tem. */

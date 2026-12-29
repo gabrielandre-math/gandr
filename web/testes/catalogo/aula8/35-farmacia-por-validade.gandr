@@ -1,0 +1,102 @@
+// Trabalho 15: farmacia. Dicionario do nome para um heap de lotes por validade
+// e uma lista de vendas; sempre sai o que vence antes
+registro Lote {
+    vence: inteiro;
+    caixas: inteiro;
+}
+
+classe Remedio {
+    lotes: Lote[] = [];
+
+    chega(l: Lote) {
+        isto.lotes.adicionar(l);
+        var i = isto.lotes.tamanho() - 1;
+        var pai = (i - 1) / 2;
+        enquanto i > 0 e isto.lotes[pai].vence > isto.lotes[i].vence {
+            isto.lotes[pai], isto.lotes[i] = isto.lotes[i], isto.lotes[pai];
+            i = pai;
+            pai = (i - 1) / 2;
+        }
+    }
+
+    jogaTopo() {
+        var u = isto.lotes.removerUltimo();
+        se isto.lotes.vazio() { retorna; }
+        isto.lotes[0] = u;
+        var i = 0;
+        var arrumado = falso;
+        enquanto nao arrumado {
+            arrumado = verdadeiro;
+            var m = i;
+            para f de 2 * i + 1 ate 2 * i + 2 {
+                se f < isto.lotes.tamanho() e isto.lotes[f].vence < isto.lotes[m].vence { m = f; }
+            }
+            se m != i {
+                isto.lotes[m], isto.lotes[i] = isto.lotes[i], isto.lotes[m];
+                i = m;
+                arrumado = falso;
+            }
+        }
+    }
+
+    total(): inteiro { retorna somar([l.caixas para cada l em isto.lotes]); }
+}
+
+classe Venda {
+    linha: texto;
+    anterior: Venda?;
+    construtor(linha: texto, anterior: Venda?) {
+        isto.linha = linha;
+        isto.anterior = anterior;
+    }
+}
+
+var prateleira: dicionario<texto, Remedio> = {:};
+var vendas: Venda? = nulo;
+var hoje = 10;
+
+funcao compra(nome: texto, vence: inteiro, caixas: inteiro) {
+    se nome nao em prateleira { prateleira[nome] = novo Remedio(); }
+    prateleira[nome].chega(Lote(vence, caixas));
+}
+
+funcao vende(nome: texto, quer: inteiro) {
+    var r = prateleira[nome];
+    enquanto nao r.lotes.vazio() e r.lotes[0].vence < hoje {
+        escreva("lixo: ${r.lotes[0].caixas} de ${nome}, venceu dia ${r.lotes[0].vence}");
+        r.jogaTopo();
+    }
+    se r.total() < quer {
+        escreva("so tem", r.total(), "de", nome);
+        retorna;
+    }
+    var falta = quer;
+    enquanto falta > 0 {
+        var l = r.lotes[0];
+        se l.caixas <= falta {
+            falta -= l.caixas;
+            r.jogaTopo();
+        } senao {
+            r.lotes[0] = Lote(l.vence, l.caixas - falta);
+            falta = 0;
+        }
+    }
+    vendas = novo Venda("dia ${hoje}: ${quer} ${nome}", vendas);
+}
+
+compra("dipirona", 30, 5);
+compra("dipirona", 12, 3);
+compra("dipirona", 8, 2);
+compra("dipirona", 20, 4);
+compra("xarope", 15, 2);
+vende("dipirona", 5);
+hoje = 14;
+vende("dipirona", 4);
+vende("xarope", 3);
+vende("xarope", 1);
+para cada (nome, r) em prateleira { escreva(nome, r.lotes); }
+var v = vendas;
+enquanto v != nulo {
+    escreva(v.linha);
+    v = v.anterior;
+}

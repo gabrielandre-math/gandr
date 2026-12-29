@@ -361,7 +361,13 @@ impl<'a> Ctx<'a> {
                     // nenhum nome conhecido: o campo que diz quem é o nó e o outro dado dele
                     let nome = self.campo_que_nomeia(c, &papeis, true);
                     chave = nome.as_deref().and_then(|n| self.campo(c, n));
-                    valor = nome.and_then(|n| self.outro_dado(c, &papeis, &n));
+                    let outro = nome.as_ref().and_then(|n| self.outro_dado(c, &papeis, n));
+                    if let (Some(n), Some((m, _))) = (&nome, outro) {
+                        e.texto = self.par_do_no(c, n, m);
+                        e.uso = self.uso_do_no(*id, &papeis);
+                        return e;
+                    }
+                    valor = outro.map(|x| x.1);
                 }
                 e.texto = match (chave, valor) {
                     (Some(k), Some(v)) => format!("{}: {}", self.resumo(k), self.resumo(v)),

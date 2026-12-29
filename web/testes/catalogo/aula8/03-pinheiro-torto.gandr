@@ -1,0 +1,34 @@
+// questao 3: a arvore esta balanceada? diz quem esta torto
+registro Galho {
+    v: inteiro;
+    a: Galho?;
+    b: Galho?;
+}
+
+const folha = (v: inteiro) => Galho(v, nulo, nulo);
+
+funcao olha(g: Galho?, tortos: inteiro[]): inteiro {
+    se g == nulo { retorna 0; } senao {
+        var ha = olha(g.a, tortos);
+        var hb = olha(g.b, tortos);
+        se absoluto(ha - hb) > 1 { tortos.adicionar(g.v); }
+        retorna 1 + (se ha > hb { ha } senao { hb });
+    }
+}
+
+funcao simetricos(x: Galho?, y: Galho?): logico {
+    se x == nulo ou y == nulo { retorna x == nulo e y == nulo; } senao {
+        retorna x.v == y.v e simetricos(x.a, y.b) e simetricos(x.b, y.a);
+    }
+}
+
+var reto = Galho(1, Galho(2, folha(3), folha(4)), Galho(2, folha(4), folha(3)));
+var torto = Galho(9, Galho(5, Galho(3, folha(1), nulo), nulo), folha(12));
+
+para cada (nome, arv) em [("reto", reto), ("torto", torto)] {
+    var lista: inteiro[] = [];
+    var h = olha(arv, lista);
+    escreva(nome, "tem altura", h);
+    se lista.vazio() { escreva("  balanceada"); } senao { escreva("  desequilibrio em", lista); }
+    escreva("  espelhada?", simetricos(arv.a, arv.b));
+}

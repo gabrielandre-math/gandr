@@ -1,0 +1,44 @@
+// questao 4: delimitadores com pilha em vetor de tamanho fixo e variavel topo
+const MAX = 10;
+var pilha = vetor(MAX, 0);
+var topo = -1;
+
+funcao par(abre: caractere): caractere {
+    escolha abre {
+        caso `(`: retorna `)`;
+        caso `[`: retorna `]`;
+        padrao: retorna `}`;
+    }
+}
+
+funcao confere(s: texto) {
+    topo = -1;
+    para i em 0..s.tamanho() {
+        var c = s[i];
+        se c == `(` ou c == `[` ou c == `{` {
+            topo++;
+            pilha[topo] = i;
+        } senao se c == `)` ou c == `]` ou c == `}` {
+            se topo < 0 {
+                escreva(s, "| sobrou", c, "na posicao", i);
+                retorna;
+            }
+            var ondeAbriu = pilha[topo];
+            topo--;
+            se par(s[ondeAbriu]) != c {
+                escreva(s, "|", s[ondeAbriu], "da posicao", ondeAbriu, "fechou com", c);
+                retorna;
+            }
+        }
+    }
+    se topo >= 0 {
+        escreva(s, "| faltou fechar a posicao", pilha[topo]);
+    } senao {
+        escreva(s, "| certo");
+    }
+}
+
+confere("v[(a+b)*{c}]");
+confere("f(x[1)]");
+confere("{(a)");
+confere("a)b(");

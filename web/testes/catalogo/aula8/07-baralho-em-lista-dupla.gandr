@@ -1,0 +1,57 @@
+// questao 7: insercao direta numa lista duplamente encadeada
+classe Carta {
+    valor: inteiro;
+    ant: Carta? = nulo;
+    prox: Carta? = nulo;
+    construtor(valor: inteiro) { isto.valor = valor; }
+}
+
+var mao: Carta? = nulo;
+var fimDaMao: Carta? = nulo;
+
+funcao compra(valor: inteiro) {
+    var c = novo Carta(valor);
+    se fimDaMao == nulo { mao = c; } senao {
+        fimDaMao!.prox = c;
+        c.ant = fimDaMao;
+    }
+    fimDaMao = c;
+}
+
+funcao ver() {
+    var s = "";
+    para (var c = mao; c != nulo; c = c!.prox) { s += "[${c!.valor}]"; }
+    escreva(s);
+}
+
+funcao arruma() {
+    var c = mao!.prox;
+    enquanto c != nulo {
+        var seguinte = c.prox;
+        var p = c.ant;
+        se p != nulo e p.valor > c.valor {
+            // solta a carta
+            p.prox = c.prox;
+            se seguinte != nulo { seguinte.ant = p; } senao { fimDaMao = p; }
+            // anda para tras ate achar o lugar
+            var q = p.ant;
+            enquanto q != nulo e q.valor > c.valor { q = q.ant; }
+            c.ant = q;
+            se q == nulo {
+                c.prox = mao;
+                mao = c;
+            } senao {
+                c.prox = q.prox;
+                q.prox = c;
+            }
+            se var d = c.prox { d.ant = c; }
+            ver();
+        }
+        c = seguinte;
+    }
+}
+
+para cada v em [7, 3, 9, 1, 5, 12, 4] { compra(v); }
+ver();
+arruma();
+escreva("maior:", fimDaMao!.valor);

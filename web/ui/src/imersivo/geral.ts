@@ -244,7 +244,7 @@ if (enxuto)
       const noVertice = nosVertices(p);
       const daAnonima = nomesDaAnonima(p);
       const naFicha = nasFichas(p, fichas);
-      const todas = caixasDe(p, (id) => !daRepetida.has(id) && (naFicha.has(id) || soNoPlano.has(id) || guardados.has(id) || !!comLugar?.has(id)), estreita, ordem);
+      const todas = caixasDe(p, (id) => !daRepetida.has(id) && (naFicha.has(id) || soNoPlano.has(id) || guardados.has(id) || !!comLugar?.has(id)), estreita, ordem, undefined, nasLinhas(p));
       for (const c of todas) if (estreita && daAnonima.has(c.nome)) naAnonima.set(c.nome, Math.max(naAnonima.get(c.nome) ?? 0, c.w));
       if (daAnonima.size) nomesNaAnonima.set(p, todas.flatMap((c) => (daAnonima.has(c.nome) ? [c.nome] : [])).join());
       const cs = todas.filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
@@ -339,7 +339,8 @@ if (enxuto)
     // quem volta a falar pode ter acabado de receber a primeira estrutura dele
     if (!ds?.length) return desenhosDe.get(p) ?? p.desenhos.filter((d) => !d.espera && !noCartao(p, d.id));
     // entre dois passos: as mesmas estruturas de quem está falando, com o conteúdo de agora
-    return ds.map((d) => tabelaInteira(p.desenhos.find((x) => x.id === d.id && x.forma === d.forma) ?? d, p)).filter((d) => p.montao[String(d.id % 1e9)] || d.cena);
+    const daVolta = p.desenhos.filter((d) => d.devolvido && !ds.some((x) => x.id === d.id));
+    return [...ds.map((d) => tabelaInteira(p.desenhos.find((x) => x.id === d.id && x.forma === d.forma) ?? d, p)).filter((d) => p.montao[String(d.id % 1e9)] || d.cena), ...daVolta];
   };
   const temObjetos = (p: Passo) => !!comLugar && soltos(p).some((id) => comLugar.has(id));
 
@@ -526,12 +527,15 @@ if (enxuto)
     for (const p of passos) { const g = membrosDe(p); g?.ids.forEach((id, i) => id >= 0 && (deles.get(g.chave) ?? deles.set(g.chave, new Map()).get(g.chave)!).set(id, i)); }
     for (const [, ids] of deles) for (const m of [t.titulo, t.letras]) { const maior = Math.max(...[...ids.keys()].map((id) => m.get(id) ?? 0)); if (maior) for (const id of ids.keys()) m.set(id, maior); }
     const feitos = new Set<string>();
+    const comArvore = !estreita && !!arvoreDeChamadas(passos);
     for (const p of passos) {
       const g = membrosDe(p);
       for (const [i, id] of g?.ids.entries() ?? []) {
         const d = p.desenhos.find((x) => x.id === id && x.forma === 'vetor' && !x.cena);
-        if (!d || feitos.has(`${g!.chave}/${i}/${id}`)) continue;
-        feitos.add(`${g!.chave}/${i}/${id}`);
+        // o que cresce depois da metade tem dois tamanhos: do lado da árvore de chamadas, o lugar dele é o do maior
+        const qual = `${g!.chave}/${i}/${id}/${comArvore && naMetade(t, id, p) ? 'metade' : ''}`;
+        if (!d || feitos.has(qual)) continue;
+        feitos.add(qual);
         const deCada = lugaresJuntos.get(g!.chave) ?? lugaresJuntos.set(g!.chave, g!.nomes.map(() => new Map())).get(g!.chave)!;
         for (const b of blocosDeCasas([d], { passo: p, pecas: {} }, t, estreita)) { const x = deCada[i].get(b.id!) ?? [0, 0]; deCada[i].set(b.id!, [Math.max(x[0], b.w), Math.max(x[1], b.h)]); }
       }
@@ -698,8 +702,9 @@ if (enxuto)
         const doPai = [...m].find(([k]) => k.startsWith(`cena:${d.id + 1e9}:`) && k.endsWith(`>${no.split(':').pop()}`))?.[1].pontos?.[0][0];
         casas.push([casa, no]);
         const letra = Math.min(1, a.w / 73);
-        // numa folha, embaixo dela: do lado, o número bateria no da vizinha
-        const folha = ![...m.keys()].some((k) => k.startsWith(`cena:${d.id + 1e9}:${no.split(':').pop()}>`));
+        // numa folha, embaixo dela: do lado, o número bateria no da vizinha. Na árvore recuada, ali já é o lugar do nó seguinte
+        const seguinte = [...m].some(([k, b]) => b !== a && k.startsWith(`cena:${d.id + 1e9}:`) && (b.forma === 'disco' || b.forma === 'bloco') && Math.abs(b.x - a.x) < rx + b.w / 2 && b.y > a.y && b.y - b.h / 2 - a.y - ry < 28 * letra);
+        const folha = !seguinte && ![...m.keys()].some((k) => k.startsWith(`cena:${d.id + 1e9}:${no.split(':').pop()}>`));
         const doLado = (rx + (4 + 6 * `${onde}`.length) * letra) * (doPai !== undefined && doPai < a.x ? 1 : -1);
         // com o que o nó guarda escrito em volta dele, o número fica do lado livre, na metade de baixo
         const notas = [...m].filter(([k]) => k.startsWith(`${no}.r`)).map(([, x]) => x);
@@ -747,7 +752,7 @@ if (enxuto)
       const comNo = new Set(nosDasPosicoes(p).filter((x) => x.vetor.id === d.id).map((x) => x.k));
       return (d.apontados ?? []).filter((a) => a.eixo === 0 && comNo.has(a.valor)).map((a) => a.nome);
     }));
-    const caixas = caixasDe(p, (id) => seguros.has(id) || soNoPlano.has(id) || (tem && guardados.has(id)) || (tem && !!comLugar?.has(id)), estreita, ordem, comNome).filter((c) => !noVertice.has(c.nome) && !nosNos.has(c.nome) && !vista.semCaixa?.includes(c.nome));
+    const caixas = caixasDe(p, (id) => seguros.has(id) || soNoPlano.has(id) || (tem && guardados.has(id)) || (tem && !!comLugar?.has(id)), estreita, ordem, comNome, nasLinhas(p)).filter((c) => !noVertice.has(c.nome) && !nosNos.has(c.nome) && !vista.semCaixa?.includes(c.nome));
     const soltas = caixas.filter((c) => !daAnonima.has(c.nome));
     const cs = asQueCabem(soltas, p);
     if (soltas.length < caixas.length) ms.push({ papel: 'anonima', formas: (estreita ? [maximo, 620, 460] : [maximo]).map((m, i) => ({ ...blocoDaAnonima([...daAnonima].flatMap((n) => caixas.filter((c) => c.nome === n).map((c) => ({ ...c, w: Math.max(c.w, naAnonima.get(n) ?? 0) }))), m, cortar(p.pronta?.nome ?? nomeDaChamada(p, p.quadros.length - 1), 24)), ...(i && { id: `a${m}` }) })) });
@@ -1014,7 +1019,7 @@ if (enxuto)
             const cede = [...la.lugares].some(([papel, l]) => papel !== 'chamadas' && (daqui.lugares.get(papel)?.id !== l.id || daqui.lugares.get(papel)!.escala < l.escala * 0.97));
             if (cede) return false;
           }
-          return menor >= (como === 'todas' ? (estreita ? 0.33 : 0.5) : estreita ? 0.3 : 0.43) || menor >= Math.max(x.planta.menor * 0.85, 0.36);
+          return menor >= (como === 'todas' ? (estreita ? 0.33 : 0.5) : estreita ? 0.3 : 0.43) || menor >= Math.max(x.planta.menor * 0.85, 0.36) || (!estreita && menor >= x.planta.menor * 0.91);
         });
         if (!cabem) continue;
         chamadasEm = como;

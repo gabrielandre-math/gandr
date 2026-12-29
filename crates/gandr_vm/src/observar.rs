@@ -868,7 +868,7 @@ impl Vm {
             // o que vem depois é da chamada de dentro, com ela mesma antes
             let ate = dentro.map_or(self.pilha.len(), |d| d.base.saturating_sub(1));
             for v in self.pilha.get(de..ate).into_iter().flatten() {
-                if !matches!(v, Valor::Objeto(o) if o.variante.is_none()) {
+                if !matches!(v, Valor::Objeto(_)) {
                     continue;
                 }
                 if let Visto::Ref(id) = self.ver(v, numeracao, &mut pendentes) {

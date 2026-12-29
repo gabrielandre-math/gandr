@@ -900,6 +900,7 @@ mod testes {
             de: 0,
             para: 1,
             peso: Some("4".into()),
+            pontas: Default::default(),
             marcas: Vec::new(),
             dupla: false,
             uso: Usado::Nao,

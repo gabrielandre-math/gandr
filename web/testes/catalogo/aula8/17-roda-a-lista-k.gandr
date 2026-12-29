@@ -1,0 +1,47 @@
+// questao 17: girar a lista k casas: fecha em roda e corta no lugar certo
+classe Item {
+    nome: texto;
+    seg: Item? = nulo;
+    construtor(nome: texto) { isto.nome = nome; }
+}
+
+classe Lista {
+    cab: Item? = nulo;
+    rabo: Item? = nulo;
+    qtd: inteiro = 0;
+
+    poe(nome: texto): Lista {
+        var it = novo Item(nome);
+        se var r = isto.rabo { r.seg = it; } senao { isto.cab = it; }
+        isto.rabo = it;
+        isto.qtd++;
+        retorna isto;
+    }
+
+    gira(k: inteiro) {
+        var falta = k % isto.qtd;
+        se falta == 0 { retorna; }
+        isto.rabo!.seg = isto.cab;
+        repita {
+            isto.rabo = isto.cab;
+            isto.cab = isto.cab!.seg;
+            falta--;
+        } ate falta == 0;
+        isto.rabo!.seg = nulo;
+    }
+
+    paraTexto(): texto {
+        var nomes: texto[] = [];
+        var it = isto.cab;
+        enquanto it != nulo { nomes.empilhar(it.nome); it = it.seg; }
+        retorna nomes.juntar(" - ");
+    }
+}
+
+var escala = novo Lista();
+escala.poe("seg").poe("ter").poe("qua").poe("qui").poe("sex");
+escreva(escala);
+para cada k em [2, 5, 9] {
+    escala.gira(k);
+    escreva("girou ${k}:", escala);
+}

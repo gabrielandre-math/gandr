@@ -1,0 +1,62 @@
+// questao 2: remocao em arvore binaria de busca, usando o maior da esquerda
+classe No {
+    chave: inteiro;
+    esq: No?;
+    dir: No?;
+    construtor(chave: inteiro, esq: No? = nulo, dir: No? = nulo) {
+        isto.chave = chave;
+        isto.esq = esq;
+        isto.dir = dir;
+    }
+}
+
+funcao insere(r: No?, k: inteiro): No {
+    se r == nulo {
+        retorna novo No(k);
+    } senao {
+        se k < r.chave {
+            r.esq = insere(r.esq, k);
+        } senao se k > r.chave {
+            r.dir = insere(r.dir, k);
+        }
+        retorna r;
+    }
+}
+
+funcao remove(r: No?, k: inteiro): No? {
+    se r == nulo {
+        escreva("  nao achei", k);
+        retorna nulo;
+    } senao {
+        se k < r.chave {
+            r.esq = remove(r.esq, k);
+            retorna r;
+        }
+        se k > r.chave {
+            r.dir = remove(r.dir, k);
+            retorna r;
+        }
+        se r.esq == nulo { retorna r.dir; }
+        se r.dir == nulo { retorna r.esq; }
+        var maiorEsq = r.esq!;
+        enquanto maiorEsq.dir != nulo { maiorEsq = maiorEsq.dir!; }
+        r.chave = maiorEsq.chave;
+        r.esq = remove(r.esq, maiorEsq.chave);
+        retorna r;
+    }
+}
+
+funcao mostra(r: No?): texto {
+    se r == nulo { retorna "."; } senao {
+        se r.esq == nulo e r.dir == nulo { retorna texto(r.chave); }
+        retorna "${r.chave}(${mostra(r.esq)} ${mostra(r.dir)})";
+    }
+}
+
+var acervo: No? = nulo;
+para cada k em [50, 30, 70, 20, 40, 60, 80, 35, 45] { acervo = insere(acervo, k); }
+escreva(mostra(acervo));
+para cada k em [20, 30, 50, 99] {
+    acervo = remove(acervo, k);
+    escreva("sem", k, "=>", mostra(acervo));
+}

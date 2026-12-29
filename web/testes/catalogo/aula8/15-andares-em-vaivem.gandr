@@ -1,0 +1,34 @@
+// questao 15: percurso por nivel, um andar para a direita e o outro para a esquerda
+classe Quarto<T> {
+    dado: T;
+    l: Quarto<T>? = nulo;
+    r: Quarto<T>? = nulo;
+    construtor(dado: T) { isto.dado = dado; }
+}
+
+funcao montar(v: (inteiro?)[], i: inteiro): Quarto<inteiro>? {
+    se i >= v.tamanho() { retorna nulo; }
+    var x = v[i];
+    se x == nulo { retorna nulo; } senao {
+        var q = novo Quarto<inteiro>(x);
+        q.l = montar(v, 2 * i + 1);
+        q.r = montar(v, 2 * i + 2);
+        retorna q;
+    }
+}
+
+var casa = montar([1, 2, 3, 4, nulo, 6, 7, 8, 9, nulo, nulo, nulo, 13], 0);
+var andar = [casa!];
+var indo = verdadeiro;
+enquanto andar.tamanho() > 0 {
+    var valores = [q.dado para cada q em andar];
+    se nao indo { valores = valores.inverter(); }
+    escreva(se indo { "->" } senao { "<-" }, valores);
+    var debaixo: Quarto<inteiro>[] = [];
+    para cada q em andar {
+        se var a = q.l { debaixo.adicionar(a); }
+        se var b = q.r { debaixo.adicionar(b); }
+    }
+    andar = debaixo;
+    indo = nao indo;
+}

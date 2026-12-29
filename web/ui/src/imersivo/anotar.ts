@@ -245,10 +245,12 @@ function quantoAperta(c: Cena, sai: number): number {
     if (dx > 1 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 24) k = Math.max(k, ((a.largo + b.largo) / 2 + 26) / dx);
   }));
   for (const q of c.pecas) {
-    const m = q.papel === 'etiqueta' ? /^([^<>]+)[<>-]([^<>]+)\.w$/.exec(q.chave ?? '') : null;
+    // o que uma ligação diz de um lado só fica entre os dois vértices, encostado num deles
+    const ponta = q.tipo === 'texto' ? /^([^<>]+)>([^<>]+)\.[ab]$/.exec(q.chave ?? '') : null;
+    const m = ponta ?? (q.papel === 'etiqueta' ? /^([^<>]+)[<>-]([^<>]+)\.w$/.exec(q.chave ?? '') : null);
     const [a, b] = [nos.get(m?.[1] ?? ''), nos.get(m?.[2] ?? '')];
     if (!a || !b || Math.abs(a.x - b.x) < 1) continue;
-    const falta = (a.w + b.w) / 2 + (q.largura ?? 0) + 34;
+    const falta = (a.w + b.w) / 2 + (ponta ? (q.texto ?? '').length * 7.2 : (q.largura ?? 0)) + 34;
     const dy = Math.abs(a.y - b.y);
     if (dy < falta) k = Math.max(k, Math.sqrt(falta * falta - dy * dy) / Math.abs(a.x - b.x));
   }

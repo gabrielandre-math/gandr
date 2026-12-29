@@ -916,6 +916,12 @@ fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
                     if let Some((_, c)) = p.ligadas.iter().find(|(id, _)| *id == i.id) {
                         j.inserir("cobre", Json::Lista(c.iter().map(|&x| x.into()).collect()));
                     }
+                    if let Some((_, donos, um)) = p.de_donos.iter().find(|(id, ..)| *id == i.id) {
+                        j.inserir("donos", *donos);
+                        if let Some(d) = um {
+                            j.inserir("doDono", cena_do_painel(d));
+                        }
+                    }
                     j
                 }
                 Conteudo::Grade(g) => {

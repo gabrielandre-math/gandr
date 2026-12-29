@@ -1,0 +1,50 @@
+// questao 19: sem nenhum laco
+enumeracao Lst { Vazia, Cons(x: inteiro, resto: Lst) }
+
+funcao conta(l: Lst): inteiro {
+    escolha l {
+        caso Vazia: retorna 0;
+        caso Cons(_, r): retorna 1 + conta(r);
+    }
+}
+
+funcao soma(l: Lst): inteiro {
+    escolha l {
+        caso Vazia: retorna 0;
+        caso Cons(x, r): retorna x + soma(r);
+    }
+}
+
+funcao semPares(l: Lst): Lst {
+    escolha l {
+        caso Vazia: retorna Lst.Vazia;
+        caso Cons(x, r) se x % 2 == 0: retorna semPares(r);
+        caso Cons(x, r): retorna Lst.Cons(x, semPares(r));
+    }
+}
+
+funcao virar(l: Lst, pronta: Lst): Lst {
+    escolha l {
+        caso Vazia: retorna pronta;
+        caso Cons(x, r): retorna virar(r, Lst.Cons(x, pronta));
+    }
+}
+
+funcao str(l: Lst): texto {
+    escolha l {
+        caso Vazia: retorna "[]";
+        caso Cons(x, r): retorna texto(x) + ":" + str(r);
+    }
+}
+
+funcao faz(v: inteiro[]): Lst {
+    escolha v {
+        caso []: retorna Lst.Vazia;
+        caso [p, ...q]: retorna Lst.Cons(p, faz(q));
+    }
+}
+
+var l = faz([8, 3, 5, 6, 7]);
+escreva(str(l), "tem", conta(l), "e soma", soma(l));
+escreva("sem pares:", str(semPares(l)));
+escreva("ao contrario:", str(virar(l, Lst.Vazia)));

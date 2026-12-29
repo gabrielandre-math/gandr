@@ -1,0 +1,94 @@
+// Trabalho 5: indice de palavras de um poema: dispersao com encadeamento e
+// uma lista de linhas para cada palavra, no fim sai em ordem alfabetica
+const BALDES = 7;
+
+classe Linha {
+    num: inteiro;
+    seg: Linha? = nulo;
+    construtor(num: inteiro) { isto.num = num; }
+}
+
+classe Verbete {
+    palavra: texto;
+    primeira: Linha;
+    ultima: Linha;
+    vizinho: Verbete?;
+
+    construtor(palavra: texto, num: inteiro, vizinho: Verbete?) {
+        isto.palavra = palavra;
+        isto.primeira = novo Linha(num);
+        isto.ultima = isto.primeira;
+        isto.vizinho = vizinho;
+    }
+
+    tambemEm(num: inteiro) {
+        se isto.ultima.num == num { retorna; }
+        var l = novo Linha(num);
+        isto.ultima.seg = l;
+        isto.ultima = l;
+    }
+
+    linhas(): texto {
+        var s = texto(isto.primeira.num);
+        var l = isto.primeira.seg;
+        enquanto l != nulo {
+            s += ", ${l.num}";
+            l = l.seg;
+        }
+        retorna s;
+    }
+}
+
+funcao h(p: texto): inteiro { retorna (p[0].codigo() + p.tamanho() * 3) % BALDES; }
+
+var tabela: (Verbete?)[] = vetor(BALDES, nulo);
+var verbetes: Verbete[] = [];
+
+funcao registra(p: texto, num: inteiro) {
+    var b = h(p);
+    var v = tabela[b];
+    enquanto v != nulo {
+        se v.palavra == p {
+            v.tambemEm(num);
+            retorna;
+        }
+        v = v.vizinho;
+    }
+    var criado = novo Verbete(p, num, tabela[b]);
+    tabela[b] = criado;
+    verbetes.adicionar(criado);
+}
+
+var poema = [
+    "o rio corre e o rio canta",
+    "canta o sapo no brejo",
+    "e o brejo canta no rio"
+];
+const PULAR = #{"o", "e", "no"};
+
+para cada (i, linha) em poema.enumerar() {
+    para cada p em linha.dividir(" ") {
+        se p em PULAR { continua; }
+        registra(p, i + 1);
+    }
+}
+
+escreva("baldes:");
+para b em 0..BALDES {
+    var s = "${b}";
+    para (var v = tabela[b]; v != nulo; v = v!.vizinho) { s += " > " + v!.palavra; }
+    escreva(s);
+}
+
+// ordena os verbetes por insercao
+para i em 1..verbetes.tamanho() {
+    var x = verbetes[i];
+    var j = i - 1;
+    enquanto j >= 0 e verbetes[j].palavra > x.palavra {
+        verbetes[j + 1] = verbetes[j];
+        j--;
+    }
+    verbetes[j + 1] = x;
+}
+escreva("indice:");
+para cada v em verbetes { escreva("  ${v.palavra}: ${v.linhas()}"); }

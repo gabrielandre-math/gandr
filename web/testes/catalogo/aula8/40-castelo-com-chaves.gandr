@@ -1,0 +1,105 @@
+// Trabalho 20: jogo de texto. Salas ligadas por portas, mochila em pilha, e
+// uma busca que diz em quantos passos da para vencer
+classe Sala {
+    nome: texto;
+    portas: Porta[] = [];
+    chao: texto[];
+
+    construtor(nome: texto, ...chao: texto[]) {
+        isto.nome = nome;
+        isto.chao = chao;
+    }
+}
+
+classe Porta {
+    lado: texto;
+    vai: Sala;
+    chave: texto?;
+    construtor(lado: texto, vai: Sala, chave: texto? = nulo) {
+        isto.lado = lado;
+        isto.vai = vai;
+        isto.chave = chave;
+    }
+}
+
+funcao liga(a: Sala, ida: texto, b: Sala, volta: texto, chave: texto? = nulo) {
+    a.portas.adicionar(novo Porta(ida, b, chave));
+    b.portas.adicionar(novo Porta(volta, a, chave));
+}
+
+const portao = novo Sala("portao");
+const patio = novo Sala("patio", "corda", "vela");
+const torre = novo Sala("torre", "chave de ferro");
+const porao = novo Sala("porao", "tesouro");
+liga(portao, "norte", patio, "sul");
+liga(patio, "cima", torre, "baixo");
+liga(patio, "leste", porao, "oeste", "chave de ferro");
+
+classe Heroi {
+    onde: Sala;
+    mochila: texto[] = [];
+    construtor(onde: Sala) { isto.onde = onde; }
+
+    vai(lado: texto) {
+        para cada p em isto.onde.portas {
+            se p.lado != lado { continua; }
+            se p.chave != nulo e nao isto.mochila.inclui(p.chave!) {
+                escreva("trancada, precisa de", p.chave);
+            } senao {
+                isto.onde = p.vai;
+                escreva("entrei em", p.vai.nome);
+            }
+            retorna;
+        }
+        escreva("so tem parede");
+    }
+
+    pega() {
+        se isto.onde.chao.vazio() {
+            escreva("nada no chao");
+        } senao se isto.mochila.tamanho() == 2 {
+            escreva("mochila cheia");
+        } senao {
+            isto.mochila.empilhar(isto.onde.chao.remover(0));
+            escreva("peguei", isto.mochila.ultimo());
+        }
+    }
+
+    solta() {
+        se isto.mochila.vazio() { retorna; }
+        var coisa = isto.mochila.removerUltimo();
+        isto.onde.chao.empilhar(coisa);
+        escreva("soltei", coisa);
+    }
+}
+
+// largura: portas ate a sala, sem olhar chave
+funcao longe(de_: Sala, meta: Sala): inteiro {
+    var visitadas = [de_];
+    var passos_ = [0];
+    var i = 0;
+    enquanto i < visitadas.tamanho() {
+        se visitadas[i] == meta { retorna passos_[i]; }
+        para cada p em visitadas[i].portas {
+            se nao visitadas.inclui(p.vai) {
+                visitadas.adicionar(p.vai);
+                passos_.adicionar(passos_[i] + 1);
+            }
+        }
+        i += 1;
+    }
+    retorna -1;
+}
+
+escreva("o tesouro esta a", longe(portao, porao), "portas");
+var h = novo Heroi(portao);
+var roteiro = "norte leste cima pega baixo pega leste pega solta pega oeste sul oeste";
+para cada ordem em roteiro.dividir(" ") {
+    escolha ordem {
+        caso "pega": h.pega();
+        caso "solta": h.solta();
+        padrao: h.vai(ordem);
+    }
+}
+escreva("fim em", h.onde.nome, "com", h.mochila);
+escreva(se h.mochila.inclui("tesouro") { "venceu!" } senao { "faltou o tesouro" });

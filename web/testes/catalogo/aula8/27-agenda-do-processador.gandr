@@ -1,0 +1,92 @@
+// Trabalho 7: agendador de tarefas. Heap por prioridade (menor numero primeiro),
+// fila de chegada e uma pilha com as tarefas interrompidas
+classe Tarefa {
+    id: texto;
+    prio: inteiro;
+    falta: inteiro;
+    construtor(id: texto, prio: inteiro, falta: inteiro) {
+        isto.id = id;
+        isto.prio = prio;
+        isto.falta = falta;
+    }
+    paraTexto(): texto { retorna "${isto.id}(p${isto.prio}, ${isto.falta})"; }
+}
+
+classe Monte {
+    v: Tarefa[] = [];
+
+    entra(t: Tarefa) {
+        isto.v.adicionar(t);
+        isto.sobe(isto.v.tamanho() - 1);
+    }
+
+    privado sobe(i: inteiro) {
+        se i == 0 { retorna; }
+        var pai = (i - 1) / 2;
+        se isto.v[i].prio < isto.v[pai].prio {
+            isto.v.trocar(i, pai);
+            isto.sobe(pai);
+        }
+    }
+
+    privado desce(i: inteiro) {
+        var melhor = i;
+        para cada f em [2 * i + 1, 2 * i + 2] {
+            se f < isto.v.tamanho() e isto.v[f].prio < isto.v[melhor].prio { melhor = f; }
+        }
+        se melhor != i {
+            isto.v.trocar(i, melhor);
+            isto.desce(melhor);
+        }
+    }
+
+    tira(): Tarefa {
+        var t = isto.v[0];
+        isto.v.trocar(0, isto.v.tamanho() - 1);
+        isto.v.removerUltimo();
+        isto.desce(0);
+        retorna t;
+    }
+}
+
+var chegam: (inteiro, Tarefa)[] = [
+    (0, novo Tarefa("backup", 5, 4)),
+    (1, novo Tarefa("musica", 3, 3)),
+    (2, novo Tarefa("mouse", 1, 1)),
+    (2, novo Tarefa("email", 4, 2)),
+    (4, novo Tarefa("antivirus", 6, 1))
+];
+
+var prontas = novo Monte();
+var paradas: Tarefa[] = [];
+var rodando: Tarefa? = nulo;
+var linhaDoTempo = "";
+var t = 0;
+
+enquanto rodando != nulo ou t == 0 ou prontas.v.tamanho() > 0 ou paradas.tamanho() > 0 {
+    enquanto nao chegam.vazio() e chegam[0].0 == t {
+        var (_, nova) = chegam.remover(0);
+        prontas.entra(nova);
+    }
+    // a pilha so tem gente menos urgente que quem a interrompeu
+    se rodando == nulo e nao paradas.vazio() { rodando = paradas.removerUltimo(); }
+    se prontas.v.tamanho() > 0 {
+        se var r = rodando {
+            se prontas.v[0].prio < r.prio {
+                escreva("t=${t}: ${prontas.v[0].id} passa na frente de ${r.id}");
+                paradas.empilhar(r);
+                rodando = prontas.tira();
+            }
+        } senao { rodando = prontas.tira(); }
+    }
+    se var r = rodando {
+        linhaDoTempo += texto(r.id[0]);
+        r.falta--;
+        se r.falta == 0 {
+            escreva("t=${t + 1}: ${r.id} terminou");
+            rodando = nulo;
+        }
+    }
+    t++;
+}
+escreva(linhaDoTempo);

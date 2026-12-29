@@ -1,0 +1,75 @@
+// Trabalho 19: aeroporto com uma pista. Quem esta sem combustivel fura a fila,
+// depois os pousos e por ultimo as decolagens
+const CAP = 4;
+
+classe Circular {
+    voo: texto[];
+    gas: inteiro[];
+    ini: inteiro = 0;
+    qtd: inteiro = 0;
+
+    construtor() {
+        isto.voo = vetor(CAP, "");
+        isto.gas = vetor(CAP, 0);
+    }
+
+    lugar(k: inteiro): inteiro { retorna (isto.ini + k) % CAP; }
+
+    entra(v: texto, g: inteiro): logico {
+        se isto.qtd == CAP { retorna falso; }
+        isto.voo[isto.lugar(isto.qtd)] = v;
+        isto.gas[isto.lugar(isto.qtd)] = g;
+        isto.qtd++;
+        retorna verdadeiro;
+    }
+
+    // tira o k-esimo e puxa os de tras
+    tira(k: inteiro = 0): texto {
+        var v = isto.voo[isto.lugar(k)];
+        para i em k..isto.qtd - 1 {
+            isto.voo[isto.lugar(i)] = isto.voo[isto.lugar(i + 1)];
+            isto.gas[isto.lugar(i)] = isto.gas[isto.lugar(i + 1)];
+        }
+        isto.qtd--;
+        isto.voo[isto.lugar(isto.qtd)] = "";
+        retorna v;
+    }
+
+    queima() { para k em 0..isto.qtd { isto.gas[isto.lugar(k)]--; } }
+
+    maisSeco(): inteiro {
+        var pior = 0;
+        para k em 1..isto.qtd {
+            se isto.gas[isto.lugar(k)] < isto.gas[isto.lugar(pior)] { pior = k; }
+        }
+        retorna pior;
+    }
+}
+
+var ceu = novo Circular();
+var patio = novo Circular();
+var chegadas = {0: ("G31", 6), 1: ("LA8", 9), 2: ("AZ5", 5), 3: ("PT9", 1)};
+var saidas = {0: "TAP", 1: "KLM"};
+var diario: texto[] = [];
+
+para (var t = 0; t < 8; t++) {
+    se t em chegadas {
+        var (v, g) = chegadas[t];
+        ceu.entra(v, g);
+    }
+    se t em saidas { patio.entra(saidas[t], 0); }
+
+    var urgente = ceu.maisSeco();
+    se ceu.qtd > 0 e ceu.gas[ceu.lugar(urgente)] <= 1 {
+        diario.adicionar("t${t} EMERGENCIA pousa ${ceu.tira(urgente)}");
+    } senao se ceu.qtd > 0 e t % 3 != 2 {
+        diario.adicionar("t${t} pousa ${ceu.tira()}");
+    } senao se patio.qtd > 0 {
+        diario.adicionar("t${t} decola ${patio.tira()}");
+    } senao {
+        diario.adicionar("t${t} pista livre");
+        sustar;
+    }
+    ceu.queima();
+}
+para cada linha em diario { escreva(linha); }

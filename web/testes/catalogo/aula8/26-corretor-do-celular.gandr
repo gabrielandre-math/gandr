@@ -1,0 +1,79 @@
+// Trabalho 6: corretor. Trie com o vocabulario; aceita uma letra trocada,
+// sobrando ou faltando, e sugere a palavra mais usada
+classe Galho {
+    filhos: dicionario<caractere, Galho> = {:};
+    uso: inteiro = 0;
+}
+
+registro Sugestao {
+    palavra: texto;
+    uso: inteiro;
+}
+
+classe Corretor {
+    privado vocab: Galho = novo Galho();
+    privado achadas: Sugestao[] = [];
+
+    ensina(palavra: texto, uso: inteiro) {
+        var g = isto.vocab;
+        para cada letra em palavra {
+            se nao g.filhos.contem(letra) { g.filhos[letra] = novo Galho(); }
+            g = g.filhos[letra];
+        }
+        g.uso = uso;
+    }
+
+    privado conhece(palavra: texto): logico {
+        var g = isto.vocab;
+        para cada letra em palavra {
+            se letra nao em g.filhos { retorna falso; }
+            g = g.filhos[letra];
+        }
+        retorna g.uso > 0;
+    }
+
+    // desce na trie gastando no maximo `erros` enganos
+    privado tenta(g: Galho, digitado: texto, i: inteiro, escrito: texto, erros: inteiro) {
+        se i == digitado.tamanho() {
+            se g.uso > 0 { isto.guarda(Sugestao(escrito, g.uso)); }
+        } senao se g.filhos.contem(digitado[i]) {
+            isto.tenta(g.filhos[digitado[i]], digitado, i + 1, escrito + texto(digitado[i]), erros);
+        }
+        se erros == 0 { retorna; }
+        se i < digitado.tamanho() { isto.tenta(g, digitado, i + 1, escrito, erros - 1); }
+        para cada (letra, f) em g.filhos {
+            isto.tenta(f, digitado, i, escrito + texto(letra), erros - 1);
+            se i < digitado.tamanho() e letra != digitado[i] {
+                isto.tenta(f, digitado, i + 1, escrito + texto(letra), erros - 1);
+            }
+        }
+    }
+
+    // mantem do mais usado para o menos usado, sem repetir
+    privado guarda(s: Sugestao) {
+        para cada a em isto.achadas { se a.palavra == s.palavra { retorna; } }
+        var k = 0;
+        enquanto k < isto.achadas.tamanho() e isto.achadas[k].uso >= s.uso { k += 1; }
+        isto.achadas.inserir(k, s);
+    }
+
+    corrige(palavra: texto): texto {
+        se isto.conhece(palavra) { retorna palavra; }
+        isto.achadas = [];
+        isto.tenta(isto.vocab, palavra, 0, "", 1);
+        se isto.achadas.vazio() { retorna "?" + palavra; }
+        se isto.achadas.tamanho() > 1 {
+            escreva("  duvida:", [a.palavra para cada a em isto.achadas]);
+        }
+        retorna isto.achadas[0].palavra;
+    }
+}
+
+var cel = novo Corretor();
+para cada (p, u) em [("pao", 9), ("pai", 7), ("pau", 2), ("com", 8), ("cor", 3), ("ovo", 5)] {
+    cel.ensina(p, u);
+}
+var frase = "pap cm ovo xyz";
+var saida: texto[] = [];
+para cada p em frase.dividir(" ") { saida.adicionar(cel.corrige(p)); }
+escreva(frase, "=>", saida.juntar(" "));

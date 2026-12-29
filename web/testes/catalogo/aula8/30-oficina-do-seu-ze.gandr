@@ -1,0 +1,101 @@
+// Trabalho 10: oficina. Heranca para os veiculos, lista ordenada de urgencia
+// para a espera e pilha de carros no patio estreito
+classe abstrata Veiculo {
+    placa: texto;
+    urgencia: inteiro;
+    construtor(placa: texto, urgencia: inteiro) {
+        isto.placa = placa;
+        isto.urgencia = urgencia;
+    }
+    abstrato horas(): inteiro;
+    preco(): inteiro { retorna isto.horas() * 80; }
+}
+
+classe Moto herda Veiculo {
+    @sobrescreve
+    horas(): inteiro { retorna 1; }
+}
+
+classe Carro herda Veiculo {
+    portas: inteiro;
+    construtor(placa: texto, urgencia: inteiro, portas: inteiro) {
+        super.construtor(placa, urgencia);
+        isto.portas = portas;
+    }
+    @sobrescreve
+    horas(): inteiro { retorna isto.portas; }
+}
+
+classe Caminhao herda Veiculo {
+    @sobrescreve
+    horas(): inteiro { retorna 6; }
+    @sobrescreve
+    preco(): inteiro { retorna super.preco() + 200; }
+}
+
+classe Vaga {
+    v: Veiculo;
+    prox: Vaga? = nulo;
+    construtor(v: Veiculo) { isto.v = v; }
+}
+
+classe Oficina {
+    privado espera: Vaga? = nulo;
+    privado patio: Veiculo[] = [];
+    privado caixa: inteiro = 0;
+
+    recebe(v: Veiculo) {
+        var nova = novo Vaga(v);
+        var p = isto.espera;
+        se p == nulo ou p.v.urgencia < v.urgencia {
+            nova.prox = p;
+            isto.espera = nova;
+            retorna;
+        }
+        var q = p!;
+        enquanto q.prox != nulo e q.prox!.v.urgencia >= v.urgencia { q = q.prox!; }
+        nova.prox = q.prox;
+        q.prox = nova;
+    }
+
+    conserta(): logico {
+        se var vaga = isto.espera {
+            isto.espera = vaga.prox;
+            escreva("consertei ${vaga.v.placa} em ${vaga.v.horas()}h");
+            isto.patio.empilhar(vaga.v);
+            retorna verdadeiro;
+        }
+        retorna falso;
+    }
+
+    // o carro do fundo so sai se os da frente sairem antes
+    entrega(placa: texto) {
+        var rua: Veiculo[] = [];
+        enquanto nao isto.patio.vazio() {
+            var v = isto.patio.removerUltimo();
+            se v.placa == placa {
+                isto.caixa += v.preco();
+                escreva("entreguei ${placa} por R$ ${v.preco()}, manobrei ${rua.tamanho()}");
+                sustar;
+            }
+            rua.empilhar(v);
+        }
+        enquanto rua.tamanho() > 0 { isto.patio.empilhar(rua.removerUltimo()); }
+    }
+
+    fecha() {
+        escreva("no patio:", [v.placa para cada v em isto.patio], "caixa: R$", isto.caixa);
+    }
+}
+
+var ze = novo Oficina();
+ze.recebe(novo Carro("KLB1", 2, 4));
+ze.recebe(novo Moto("MTO7", 5));
+ze.recebe(novo Caminhao("CAM3", 9));
+ze.recebe(novo Carro("ABC2", 5, 2));
+ze.recebe(novo Moto("ZZZ9", 1));
+enquanto ze.conserta() { }
+ze.entrega("MTO7");
+ze.entrega("ZZZ9");
+ze.entrega("CAM3");
+ze.fecha();
