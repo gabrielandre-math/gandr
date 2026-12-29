@@ -1,0 +1,30 @@
+// procura a chave que abre a porta e marca todas as copias dela
+var k = [14, 9, 27, 9, 31, 5, 9, 18];
+var x = 9;
+var p = -1;
+var c = 0;
+var i = 0;
+enquanto i < tamanho(k) e p == -1 {
+    se k[i] == x { p = i; }
+    c++;
+    i++;
+}
+escreva("primeira na posicao", p, "depois de", c, "testes");
+
+var iguais: inteiro[] = [];
+var j = p;
+enquanto j < tamanho(k) {
+    se k[j] == x { iguais.adicionar(j); }
+    j++;
+}
+escreva("todas as copias:", iguais);
+
+x = 40;
+var achei = falso;
+para i de tamanho(k) - 1 ate 0 passo -1 {
+    se k[i] == x {
+        achei = verdadeiro;
+        sustar;
+    }
+}
+escreva(achei ? "tem a 40" : "nao tem a 40");

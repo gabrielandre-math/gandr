@@ -1,0 +1,40 @@
+// fila simples num vetor fixo: quando o fim chega na parede, todos andam para a frente
+const TAM = 5;
+var lugar = vetor(TAM, "-");
+var ini = 0;
+var fim_ = 0;
+
+funcao chega(quem: texto): logico {
+    se fim_ == TAM {
+        se ini == 0 { retorna falso; }
+        para i em ini..fim_ {
+            lugar[i - ini] = lugar[i];
+        }
+        para i em (fim_ - ini)..TAM { lugar[i] = "-"; }
+        fim_ -= ini;
+        ini = 0;
+        escreva("todos escorregaram:", lugar);
+    }
+    lugar[fim_] = quem;
+    fim_ += 1;
+    retorna verdadeiro;
+}
+
+funcao atende(): texto {
+    se ini == fim_ { retorna "ninguem"; }
+    var quem = lugar[ini];
+    lugar[ini] = "-";
+    ini += 1;
+    retorna quem;
+}
+
+para cada nome em ["Ada", "Beto", "Cida", "Dino"] { chega(nome); }
+escreva("atendi", atende());
+escreva("atendi", atende());
+chega("Elza");
+chega("Fabio");
+chega("Gina");
+escreva(lugar);
+se nao chega("Hugo") { escreva("Hugo ficou de fora"); }
+enquanto ini < fim_ { escreva("atendi", atende()); }
+escreva("atendi", atende());

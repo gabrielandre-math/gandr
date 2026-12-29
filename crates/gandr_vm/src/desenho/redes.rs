@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 
 use gandr_diagnosticos::sem_acentos;
 
-use super::extrair::{sem_aspas, Ctx};
+use super::extrair::{inteiro, sem_aspas, Ctx};
 use super::reconhecer::TipoCampo;
 use super::{Aresta, Corpo, Desenho, Elemento, Usado};
 use crate::{Caixa, Txt, Visto};
@@ -27,6 +27,10 @@ const DE_GRAFO: &[&str] = &[
 /// Começos de palavra de uma lista de arestas.
 const DE_ARESTAS: &[&str] = &[
     "aresta", "edge", "ligac", "conex", "estrada", "mst", "geradora", "grafo",
+];
+/// Os que nunca chamam o grafo inteiro.
+const SO_LIGACOES: &[&str] = &[
+    "aresta", "edge", "ligac", "conex", "estrada", "mst", "geradora",
 ];
 /// O campo de uma aresta que diz para onde ela vai.
 const DESTINO: &[&str] = &[
@@ -227,7 +231,7 @@ impl<'a> Ctx<'a> {
         let (Visto::Ref(id), Some(Caixa::Vetor(xs))) = (v, self.caixa(v)) else {
             return None;
         };
-        let rede = if self.quadrada(xs) {
+        let rede = if self.quadrada(xs) && !self.lista_quadrada(xs, nome) {
             if !self.de_classe_grafo(dona) && !diz(nome, DE_GRAFO) {
                 return None;
             }
@@ -277,6 +281,36 @@ impl<'a> Ctx<'a> {
                 }
                 _ => false,
             })
+    }
+
+    /// Duas ligações de dois números, ou três com o peso, têm tantas linhas
+    /// quanto colunas, como uma matriz. Quem separa é o nome da variável, a
+    /// diagonal da matriz, que é zero, e a ligação, que une dois vértices.
+    fn lista_quadrada(&self, xs: &[Visto], nome: &str) -> bool {
+        if !diz(nome, SO_LIGACOES) || !(2..=3).contains(&xs.len()) {
+            return false;
+        }
+        let mut linhas: Vec<[i64; 3]> = Vec::new();
+        for x in xs {
+            let Some(Caixa::Vetor(ys)) = self.caixa(x) else {
+                return false;
+            };
+            // vértice com nome: a lista não passa por matriz
+            if matches!(ys[0], Visto::Simples { tipo: "texto", .. }) {
+                return true;
+            }
+            // só o peso pode ser quebrado
+            let (Some(a), Some(b)) = (inteiro(&ys[0]), inteiro(&ys[1])) else {
+                return false;
+            };
+            linhas.push([a, b, ys.get(2).and_then(inteiro).unwrap_or(1)]);
+        }
+        if linhas.iter().any(|l| l[0] == l[1]) {
+            return false;
+        }
+        let cheia = linhas.iter().enumerate().any(|(k, l)| l[k] != 0);
+        let torta = xs.len() == 2 && linhas[0][1] != linhas[1][0];
+        cheia || torta || diz(nome, &["aresta", "edge"])
     }
 
     /// Lê um item de uma lista de vizinhos ou de arestas.

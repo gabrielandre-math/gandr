@@ -1,0 +1,42 @@
+// dijkstra com nomes que atrapalham: "heavy" e a distancia, "bag" e quem falta
+var roads = [
+    ("home", "park", 7), ("home", "bank", 3), ("bank", "park", 2), ("bank", "mall", 8),
+    ("park", "mall", 4), ("park", "gym", 9), ("mall", "gym", 1), ("gym", "zoo", 5)
+];
+
+const BIG = 999;
+var bag: texto[] = [];
+var heavy: dicionario<texto, inteiro> = {:};
+var boss: dicionario<texto, texto> = {:};
+para cada (a, b, _) em roads {
+    para cada x em [a, b] {
+        se x nao em bag {
+            bag.adicionar(x);
+            heavy[x] = BIG;
+        }
+    }
+}
+heavy["home"] = 0;
+
+enquanto nao bag.vazio() {
+    var now = bag[0];
+    para cada x em bag { se heavy[x] < heavy[now] { now = x; } }
+    bag = bag.filtrar((x) => x != now);
+    para cada (a, b, w) em roads {
+        se a != now e b != now { continua; }
+        var other = a == now ? b : a;
+        se heavy[now] + w < heavy[other] {
+            heavy[other] = heavy[now] + w;
+            boss[other] = now;
+        }
+    }
+}
+escreva(heavy);
+
+var step = "zoo";
+var way = step;
+enquanto boss.contem(step) {
+    step = boss[step];
+    way = step + " > " + way;
+}
+escreva(way);

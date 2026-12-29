@@ -1,0 +1,28 @@
+// ordena sem comparar: conta cada idade e depois escreve em ordem
+var fila_do_parque = [7, 5, 9, 7, 6, 5, 7, 10, 5];
+var qtd: dicionario<inteiro, inteiro> = {:};
+var mais_novo = 999;
+var mais_velho = 0;
+
+para cada idade em fila_do_parque {
+    qtd[idade] = qtd.obter(idade, 0) + 1;
+    se idade < mais_novo { mais_novo = idade; }
+    se idade > mais_velho { mais_velho = idade; }
+}
+escreva(qtd);
+
+var saida: inteiro[] = [];
+var idade = mais_novo;
+fazer {
+    var n = qtd.obter(idade, 0);
+    enquanto n > 0 {
+        saida.adicionar(idade);
+        n -= 1;
+    }
+    idade += 1;
+} enquanto idade <= mais_velho;
+escreva(saida);
+
+para id de mais_novo ate mais_velho {
+    escreva("{:>2} {}".formatar(id, "*".repetir(qtd.obter(id, 0))));
+}

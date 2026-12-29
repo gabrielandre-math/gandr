@@ -419,13 +419,17 @@ function comODoFim(r: Rastro): Passo[] {
   return [...r.passos, fim];
 }
 const fins = new WeakMap<Rastro, Passo>();
-/** Um desenho como ele estava, sem os nomes nem o que a linha fazia nele. */
-const parado = (d: Desenho): Desenho => ({ ...d, marcas: undefined, apontados: undefined, apontam: undefined, trecho: undefined, daVez: undefined, nomes: [], cena: { ...d.cena!, pecas: d.cena!.pecas.filter((q) => !q.chave?.startsWith('nome:')).map((q) => ({ ...q, uso: undefined, ativo: undefined })) } });
+/** Um desenho como ele estava, sem o que a linha fazia nele. Dos nomes, ficam os de quem no fim (`agora`) ainda aponta para o mesmo nó. */
+const parado = (d: Desenho, agora: Desenho[]): Desenho => {
+  const ficam = (d.apontam ?? []).filter(([n, no], i, xs) => xs.findIndex(([m]) => m === n) === i && agora.some((x) => x.apontam?.some(([m, la]) => m === n && la === no)));
+  const nomes = new Set(ficam.flatMap(([n]) => [`nome:${n}`, `nome:${n}.l`]));
+  return { ...d, marcas: undefined, apontados: undefined, apontam: ficam.length ? ficam : undefined, trecho: undefined, daVez: undefined, nomes: [], cena: { ...d.cena!, pecas: d.cena!.pecas.filter((q) => !q.chave?.startsWith('nome:') || nomes.has(q.chave)).map((q) => ({ ...q, uso: undefined, ativo: q.chave?.startsWith('nome:') ? q.ativo : undefined })) } };
+};
 const nosDe = (ds: Desenho[]) => new Set(ds.flatMap((d) => (d.cena?.pecas ?? []).flatMap((q) => (q.tipo !== 'linha' && /^o\d+$/.test(q.chave ?? '') ? [q.chave!] : []))));
 /** A última cena guarda a estrutura que o programa montou, mesmo quando nenhuma variável chega mais nela inteira. */
 function comOResultado(fim: Passo, passos: Passo[]) {
   const comCena = (p: Passo) => p.desenhos.filter((d) => d.cena && !d.espera);
-  const trocar = (x: Passo, sairam?: Set<string>) => Object.assign(fim, { desenhos: [...fim.desenhos.filter((d) => !d.cena), ...comCena(x).map(parado)], montao: { ...x.montao, ...fim.montao }, cobertas: [...new Set([...(x.cobertas ?? []), ...(fim.cobertas ?? [])])], ...(sairam ? { sairam, soPassou: true } : {}) });
+  const trocar = (x: Passo, sairam?: Set<string>) => Object.assign(fim, { desenhos: [...fim.desenhos.filter((d) => !d.cena), ...comCena(x).map((d) => parado(d, fim.desenhos))], montao: { ...x.montao, ...fim.montao }, cobertas: [...new Set([...(x.cobertas ?? []), ...(fim.cobertas ?? [])])], ...(sairam ? { sairam, soPassou: true } : {}) });
   // `novo Torneio(...).realizar()`: nenhuma variável segura a árvore, e ela é o resultado
   if (!fim.desenhos.length && !fim.globais.some((v) => ehRef(v.valor))) {
     const x = passos.findLast((p) => comCena(p).length > 0);
@@ -440,7 +444,14 @@ function comOResultado(fim: Passo, passos: Passo[]) {
   const eram = x ? nosDe(comCena(x)) : ficam;
   // uma lista de filhos que mudou depois diz que o programa refez as ligações: vale a de agora
   const liga = (p: Passo, id: string): string => Object.values(p.montao[id.slice(1)]?.campos ?? {}).flatMap((v) => (ehRef(v) ? [v.ref, ...(p.montao[String(v.ref)]?.itens ?? []).map((y) => y.ref ?? '')] : [])).join();
-  if (eram.size > ficam.size && [...ficam].every((k) => eram.has(k) && liga(x, k) === liga(fim, k))) trocar(x, new Set([...eram].filter((k) => !ficam.has(k))));
+  /** `p = p.prox`, e ninguém mais segurava o nó: o laço passou por ele. Quem o programa tirou (`topo = p.abaixo`, `gaveta[i] = c.resto`) não volta. */
+  const soPassaram = (k: string) => {
+    const i = passos.findIndex((p, j) => j >= mudou && !p.montao[k.slice(1)]);
+    const antes = passos[(i < 0 ? passos.length : i) - 1];
+    return variaveisDe(antes).some((v) => ehRef(v.valor) && `o${v.valor.ref}` === k && (antes.daLinha ?? []).filter((n) => n === v.nome).length > 1);
+  };
+  const foram = [...eram].filter((k) => !ficam.has(k));
+  if (foram.length && [...ficam].every((k) => eram.has(k) && liga(x, k) === liga(fim, k)) && foram.every(soPassaram)) trocar(x, new Set(foram));
 }
 
 /** As linhas do arquivo em que o passo está. */

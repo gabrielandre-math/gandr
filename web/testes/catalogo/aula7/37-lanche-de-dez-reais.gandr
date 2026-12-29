@@ -1,0 +1,39 @@
+// todas as formas de gastar exatamente o dinheiro, podendo repetir o item
+interface Avisado {
+    achou(pedido: texto[]);
+}
+
+classe Caderninho implementa Avisado {
+    linhas: texto[] = [];
+    achou(pedido: texto[]) { isto.linhas.adicionar(pedido.juntar(" + ")); }
+}
+
+classe Lanchonete {
+    privado itens: (texto, inteiro)[];
+    privado bandeja: texto[] = [];
+    privado aviso: Avisado;
+
+    construtor(itens: (texto, inteiro)[], aviso: Avisado) {
+        isto.itens = itens;
+        isto.aviso = aviso;
+    }
+
+    monta(dinheiro: inteiro, desde: inteiro = 0) {
+        se dinheiro == 0 {
+            isto.aviso.achou(isto.bandeja);
+            retorna;
+        }
+        para k em desde..isto.itens.tamanho() {
+            var (nome, preco) = isto.itens[k];
+            se preco > dinheiro { continua; }
+            isto.bandeja.empilhar(nome);
+            isto.monta(dinheiro - preco, k);
+            isto.bandeja.removerUltimo();
+        }
+    }
+}
+
+var c = novo Caderninho();
+novo Lanchonete([("suco", 3), ("coxinha", 4), ("pastel", 6)], c).monta(10);
+escreva(c.linhas.tamanho(), "jeitos");
+para cada l em c.linhas { escreva("- " + l); }

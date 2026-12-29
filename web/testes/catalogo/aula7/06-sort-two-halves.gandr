@@ -1,0 +1,27 @@
+funcao splitHalf(list: inteiro[]): (inteiro[], inteiro[]) {
+    var half = list.tamanho() / 2;
+    retorna (list[:half], list[half:]);
+}
+
+funcao zipUp(left: inteiro[], right: inteiro[]): inteiro[] {
+    var out: inteiro[] = [];
+    enquanto nao left.vazio() e nao right.vazio() {
+        se left[0] <= right[0] {
+            out.adicionar(left.remover(0));
+        } senao {
+            out.adicionar(right.remover(0));
+        }
+    }
+    retorna out + left + right;
+}
+
+funcao sortList(list: inteiro[]): inteiro[] {
+    se list.tamanho() < 2 { retorna list; }
+    var (a, b) = splitHalf(list);
+    retorna zipUp(sortList(a), sortList(b));
+}
+
+var prices = [38, 27, 43, 3, 9, 82, 10];
+var sorted = sortList(prices);
+escreva("before", prices);
+escreva("after ", sorted);

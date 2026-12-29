@@ -259,7 +259,7 @@ fn perto_de(i: i64, antes: i64, depois: i64, n: usize) -> (usize, usize) {
     (de as usize, ate as usize)
 }
 
-fn inteiro(v: &Visto) -> Option<i64> {
+pub(super) fn inteiro(v: &Visto) -> Option<i64> {
     match v {
         Visto::Simples { texto, tipo } if *tipo == "inteiro" => texto.parse().ok(),
         _ => None,

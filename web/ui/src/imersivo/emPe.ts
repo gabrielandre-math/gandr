@@ -2,7 +2,7 @@
 // os nomes à esquerda. O núcleo desenha a lista deitada; aqui as mesmas peças,
 // com as mesmas chaves, mudam de lugar.
 import { desviar, desviarSoLinhas } from './desvio';
-import { nomesDosNos } from './nomes';
+import { donosDosTextos, nomesDosNos, type Donos } from './nomes';
 import { ehRef, type Cena, type Desenho, type Passo, type Peca } from './rastro';
 
 const VAO = 24;
@@ -457,7 +457,7 @@ function grafoVirado(d: Desenho, prontos: WeakMap<Cena, Cena | null>, serve: boo
   const c = d.cena!;
   let r = prontos.get(c);
   if (r === undefined) {
-    const virado = serve ? virarGrafo(c) : null;
+    const virado = serve ? virarGrafo(c, 2, donosDosTextos(d)) : null;
     prontos.set(c, (r = virado && desviar(virado)));
   }
   return r;
@@ -470,7 +470,7 @@ export function arvoreDeitada(d: Desenho): Cena | null {
   let r = deitadas.get(c);
   if (r === undefined) {
     const serve = d.forma === 'árvore' && !d.roda;
-    deitadas.set(c, (r = serve ? virarGrafo(comTextosEmbaixo(c), 1) : null));
+    deitadas.set(c, (r = serve ? virarGrafo(comTextosEmbaixo(c, donosDosTextos(d)), 1, donosDosTextos(d)) : null));
   }
   return r;
 }
@@ -479,7 +479,7 @@ const nosDaArvore = (c: Cena) => c.pecas.flatMap((q) => (q.tipo === 'circulo' ? 
 /** Em quantos andares os nós estão. */
 export const andaresDe = (c: Cena) => new Set(nosDaArvore(c).map((o) => Math.round(o.y))).size;
 /** O que se escreve do lado de um nó vai para baixo dele: do lado passa a ligação. */
-function comTextosEmbaixo(c: Cena): Cena {
+function comTextosEmbaixo(c: Cena, donos: Donos): Cena {
   const nos = nosDaArvore(c);
   const usados = new Map<unknown, number>();
   return {
@@ -487,7 +487,8 @@ function comTextosEmbaixo(c: Cena): Cena {
     pecas: c.pecas.map((q) => {
       if (q.tipo !== 'texto' || q.x === undefined || !nos.length) return q;
       const longe = (o: { x: number; y: number; largo: number }) => Math.hypot(Math.max(0, Math.abs(o.x - q.x!) - o.largo), o.y - q.y!);
-      const dono = nos.reduce((a, b) => (longe(b) < longe(a) ? b : a));
+      const sabido = donos.get(q);
+      const dono = nos.find((o) => o.q.chave === sabido) ?? nos.reduce((a, b) => (longe(b) < longe(a) ? b : a));
       if (Math.abs(q.x - dono.x) < dono.largo * 0.8) return q;
       const n = usados.get(dono) ?? 0;
       usados.set(dono, n + 1);
@@ -503,7 +504,7 @@ interface No {
   h: number;
   redondo: boolean;
 }
-function virarGrafo(c: Cena, minimo = 2): Cena | null {
+function virarGrafo(c: Cena, minimo: number, donos: Donos): Cena | null {
   const nos = new Map<string, No>();
   for (const q of c.pecas) {
     if (!q.chave || q.papel === 'etiqueta') continue;
@@ -589,9 +590,8 @@ function virarGrafo(c: Cena, minimo = 2): Cena | null {
       const [x, y] = naReta([q.x! + q.largura! / 2, q.y! + q.altura! / 2], pontas);
       pecas.push({ ...q, x: x - q.largura! / 2, y: y - q.altura! / 2 });
     } else if (q.tipo === 'texto') {
-      // a terceira linha de um vértice já fica mais perto do que está embaixo dele
-      const seu = (q.chave ?? '').replace(/\.r\d*$/, '');
-      const dono = nos.has(seu) ? seu : [...nos].map(([k, n]) => [k, Math.hypot(n.x - q.x!, n.y - q.y!)] as const).sort((a, b) => a[1] - b[1])[0][0];
+      const sabido = donos.get(q);
+      const dono = sabido && nos.has(sabido) ? sabido : [...nos].map(([k, n]) => [k, Math.hypot(n.x - q.x!, n.y - q.y!)] as const).sort((a, b) => a[1] - b[1])[0][0];
       pecas.push({ ...q, x: novos.get(dono)!.x + q.x! - nos.get(dono)!.x, y: novos.get(dono)!.y + q.y! - nos.get(dono)!.y });
     } else return null;
   }
@@ -639,20 +639,22 @@ const colunasProntas = new WeakMap<Cena, Cena | null>();
 export function emDuasColunas(d: Desenho): Cena | null {
   const c = apertar(d);
   let r = colunasProntas.get(c);
-  if (r === undefined) colunasProntas.set(c, (r = d.forma === 'lista' && !d.roda ? lado(c) : null));
+  if (r === undefined) colunasProntas.set(c, (r = d.forma === 'lista' && !d.roda ? lado(c, donosDosTextos(d)) : null));
   return r;
 }
-function lado(c: Cena): Cena | null {
+function lado(c: Cena, donos: Donos): Cena | null {
   const nos = c.pecas.filter((q) => q.tipo === 'caixa' && /^o\d+$/.test(q.chave ?? ''));
   const ys = [...new Set(nos.map((q) => Math.round(q.y! + q.altura! / 2)))].sort((a, b) => a - b);
   if (ys.length < 3) return null;
   /** Onde cada lista começa e acaba, com os nomes dela. */
   const faixas = ys.map((y, i): [number, number] => [i ? (ys[i - 1] + y) / 2 : 0, i < ys.length - 1 ? (y + ys[i + 1]) / 2 : c.altura]);
   const qual = (y: number) => Math.max(0, faixas.findIndex(([, b]) => y <= b));
+  /** A lista de quem o texto é, mesmo quando ele está no vão entre duas. */
+  const doDono = (q: Peca) => { const no = nos.find((o) => o.chave === donos.get(q)); return no && qual(no.y! + no.altura! / 2); };
   const larguras = [0, 0];
   for (const q of c.pecas) {
     const x = q.tipo === 'texto' ? q.x! + (q.texto ?? '').length * (q.ancora === 'middle' ? 3.7 : 7.4) : Math.max(q.x! + (q.largura ?? 0) || 0, ...(q.pontos ?? []).map((p) => p[0]));
-    const k = qual(q.y ?? q.pontos?.[0][1] ?? 0) % 2;
+    const k = (doDono(q) ?? qual(q.y ?? q.pontos?.[0][1] ?? 0)) % 2;
     larguras[k] = Math.max(larguras[k], x);
   }
   // os nós das duas listas de uma linha ficam na mesma altura
@@ -663,11 +665,11 @@ function lado(c: Cena): Cena | null {
   const pecas = c.pecas.map((q): Peca => {
     if (q.pontos?.length) {
       const [a, b] = [q.pontos[0], q.pontos[q.pontos.length - 1]];
-      const [ra, rb] = [qual(a[1]), qual(b[1])];
+      const [ra, rb] = [doDono(q) ?? qual(a[1]), doDono(q) ?? qual(b[1])];
       return { ...q, pontos: ra === rb ? q.pontos.map((p) => vai(p, ra)) : [vai(a, ra), vai(b, rb)] };
     }
     if (q.x === undefined || q.y === undefined) return q;
-    const r = qual(q.y + (q.altura ?? 0) / 2);
+    const r = doDono(q) ?? qual(q.y + (q.altura ?? 0) / 2);
     const [x, y] = vai([q.x, q.y], r);
     return { ...q, x, y };
   });
@@ -676,16 +678,16 @@ function lado(c: Cena): Cena | null {
 
 const baldes = new WeakMap<Cena, Cena | null>();
 /**
- * Baldes com listas compridas, na tela em pé: os itens de cada um encostados, sem a seta entre eles,
- * como a linha de uma tabela. A fileira de setas deixaria a letra miúda. Nada quando as listas são curtas.
+ * Baldes com listas compridas, na tela em pé: os itens de cada um quase encostados, como a linha de uma
+ * tabela, porque a fileira de setas deixaria a letra miúda. Entre dois objetos ligados fica uma seta curta.
  */
 export function baldesJuntos(d: Desenho): Cena | null {
   const c = d.cena!;
   let r = baldes.get(c);
-  if (r === undefined) baldes.set(c, (r = d.forma === 'tabela_hash' ? encostar(c) : null));
+  if (r === undefined) baldes.set(c, (r = d.forma === 'tabela_hash' ? encostar(c, donosDosTextos(d)) : null));
   return r;
 }
-function encostar(c: Cena): Cena | null {
+function encostar(c: Cena, donos: Donos): Cena | null {
   const cabecas = c.pecas.filter((q) => q.tipo === 'caixa' && /^b\d+$/.test(q.chave ?? ''));
   const itens = c.pecas.filter((q) => q.tipo === 'caixa' && !cabecas.includes(q) && q.x !== undefined);
   // o par de chave e valor, em duas casas coladas, continua com a seta: sem ela, a chave de um pareceria o valor do outro
@@ -693,6 +695,7 @@ function encostar(c: Cena): Cena | null {
   const daLinha = (q: Peca) => cabecas.find((b) => Math.abs(b.y! + (b.altura ?? 0) / 2 - (q.tipo === 'texto' ? q.y! - 5 : q.y! + (q.altura ?? 0) / 2)) < 12);
   const semAspas = itens.length > 0 && itens.every((q) => /^".+"$/.test(q.texto ?? ''));
   const novos = new Map<Peca, Peca>();
+  const [CURTA, curtas]: [number, Peca[]] = [13, []];
   /** De cada balde, até onde a fileira ia e até onde ela vai agora. */
   const pontas = new Map<Peca, [number, number]>();
   let largura = 0;
@@ -703,6 +706,11 @@ function encostar(c: Cena): Cena | null {
     for (const q of deles) {
       const texto = semAspas ? q.texto!.slice(1, -1) : (q.texto ?? '');
       const w = Math.min(q.largura ?? 0, Math.max(26, texto.length * 8.2 + 4));
+      const anterior = deles[deles.indexOf(q) - 1];
+      if (anterior && [anterior, q].every((o) => /^o\d+$/.test(o.chave ?? ''))) {
+        x += CURTA - 4;
+        curtas.push({ tipo: 'linha', chave: `${anterior.chave}.l`, seta: true, pontos: [[x - CURTA, q.y! + (q.altura ?? 0) / 2], [x - 1, q.y! + (q.altura ?? 0) / 2]] } as Peca);
+      }
       novos.set(q, { ...q, texto, x, largura: w });
       x += w + 4;
     }
@@ -715,10 +723,14 @@ function encostar(c: Cena): Cena | null {
     if (cabecas.includes(q)) return itens.some((o) => daLinha(o) === q) ? [] : [q];
     if (q.tipo === 'linha') return [];
     const b = daLinha(q);
+    // o nome embaixo de uma ficha anda com ela
+    const ficha = !b && itens.find((o) => o.chave === donos.get(q));
+    if (ficha) return [{ ...q, x: novos.get(ficha)!.x! + novos.get(ficha)!.largura! / 2 + (q.x! - ficha.x! - ficha.largura! / 2) }];
     const [era, agora] = (b && pontas.get(b)) ?? [0, 0];
     return [b && q.x! > era ? { ...q, x: q.x! - era + agora } : q];
   });
-  for (const q of pecas) largura = Math.max(largura, q.tipo === 'texto' ? q.x! + (q.texto ?? '').length * 7.4 : q.x! + (q.largura ?? 0));
+  pecas.push(...curtas);
+  for (const q of pecas) if (q.tipo !== 'linha') largura = Math.max(largura, q.tipo === 'texto' ? q.x! + (q.texto ?? '').length * 7.4 : q.x! + (q.largura ?? 0));
   return { ...c, largura: largura + 8, pecas };
 }
 /** O outro jeito de um desenho que não é um grafo, na tela em pé. */

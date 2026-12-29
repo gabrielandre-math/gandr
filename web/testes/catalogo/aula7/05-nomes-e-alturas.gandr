@@ -1,0 +1,31 @@
+// insercao com tres vetores que andam juntos
+var nomes = ["Lia", "Rui", "Bel", "Teo", "Nara", "Gil"];
+var alturas = [162, 181, 155, 170, 155, 176];
+var camisas = [10, 4, 7, 1, 9, 3];
+
+funcao mostra() {
+    para cada (i, n) em nomes.enumerar() {
+        escreva("${n}(${alturas[i]})", fim: i < nomes.tamanho() - 1 ? " " : "\n");
+    }
+}
+
+funcao poeNoLugar(q: inteiro) {
+    var n, a, c = nomes[q], alturas[q], camisas[q];
+    var vago = q;
+    enquanto vago > 0 e alturas[vago - 1] > a {
+        nomes[vago] = nomes[vago - 1];
+        alturas[vago] = alturas[vago - 1];
+        camisas[vago] = camisas[vago - 1];
+        vago--;
+    }
+    nomes[vago] = n;
+    alturas[vago] = a;
+    camisas[vago] = c;
+}
+
+mostra();
+para q em 1..nomes.tamanho() {
+    poeNoLugar(q);
+    mostra();
+}
+escreva("camisas na foto:", camisas.juntar(" "));

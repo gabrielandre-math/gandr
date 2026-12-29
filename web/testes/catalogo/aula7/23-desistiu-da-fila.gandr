@@ -1,0 +1,42 @@
+// heap de minimo em que alguem do meio desiste
+var h = [3, 9, 5, 14, 11, 8, 7, 20, 16];
+
+funcao arruma(i: inteiro) {
+    var pai = (i - 1) / 2;
+    se i > 0 e h[i] < h[pai] {
+        var t = h[i];
+        h[i] = h[pai];
+        h[pai] = t;
+        arruma(pai);
+        retorna;
+    }
+    var f = 2 * i + 1;
+    se f >= tamanho(h) { retorna; }
+    se f + 1 < tamanho(h) e h[f + 1] < h[f] { f += 1; }
+    se h[f] < h[i] {
+        var t = h[i];
+        h[i] = h[f];
+        h[f] = t;
+        arruma(f);
+    }
+}
+
+funcao desiste(senha: inteiro) {
+    var i = h.indice(senha)!;
+    var fim_ = h.removerUltimo();
+    se i < tamanho(h) {
+        h[i] = fim_;
+        arruma(i);
+    }
+    escreva("saiu", senha, h);
+}
+
+desiste(9);
+desiste(5);
+desiste(16);
+
+var certo = verdadeiro;
+para i em 1..tamanho(h) {
+    se h[(i - 1) / 2] > h[i] { certo = falso; }
+}
+escreva("continua heap?", certo);

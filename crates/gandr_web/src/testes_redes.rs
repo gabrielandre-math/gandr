@@ -417,6 +417,30 @@ escreva(total);
     assert_eq!(lugares(&rede(antes)), lugares(&rede(na_volta[0])));
 }
 
+/// As ligações do grafo de `nome` no último passo, em ordem.
+fn ligadas(codigo: &str, nome: &str) -> Vec<String> {
+    let ps = passos(codigo);
+    let d = de(ps.last().unwrap(), nome);
+    let mut v = ligacoes(d.obter("rede").expect("o grafo ao lado"));
+    v.sort();
+    v
+}
+
+#[test]
+fn lista_de_ligacoes_quadrada_nao_e_lida_como_matriz() {
+    // duas de dois números, três com peso
+    let duas = "var conexoes = [[0, 1], [1, 2]];\nescreva(conexoes.tamanho());\n";
+    assert_eq!(ligadas(duas, "conexoes"), ["0>1", "1>2"]);
+    let tres = "var estradas = [[0, 3, 7], [1, 2, 4], [2, 3, 5]];\nescreva(estradas.tamanho());\n";
+    assert_eq!(ligadas(tres, "estradas"), ["0>3", "1>2", "2>3"]);
+    // a diagonal zerada é de matriz, e o grafo inteiro nunca é lista de pares
+    let matriz =
+        "var ligacoes = [[0, 1, 0], [0, 0, 1], [0, 0, 0]];\nescreva(ligacoes.tamanho());\n";
+    assert_eq!(ligadas(matriz, "ligacoes"), ["0>1", "1>2"]);
+    let lacos = "var ligacoes = [[1, 1], [0, 1]];\nescreva(ligacoes.tamanho());\n";
+    assert_eq!(ligadas(lacos, "ligacoes"), ["0>0", "0>1", "1>1"]);
+}
+
 #[test]
 fn vertices_em_objetos_com_vizinhos_ou_com_arestas() {
     let ps = passos(

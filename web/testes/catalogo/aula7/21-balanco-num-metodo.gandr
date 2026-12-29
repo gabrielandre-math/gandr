@@ -1,0 +1,53 @@
+// arvore balanceada: a conta da altura e os giros ficam todos em insere
+classe Balanco {
+    n: inteiro;
+    h: inteiro = 1;
+    l: (Balanco?)[] = [nulo, nulo];
+    construtor(n: inteiro) { isto.n = n; }
+}
+
+funcao alt(b: Balanco?): inteiro { retorna b?.h ?? 0; }
+
+funcao mede(b: Balanco) {
+    var x, y = alt(b.l[0]), alt(b.l[1]);
+    b.h = 1 + (x > y ? x : y);
+}
+
+// lado 0 sobe o filho da esquerda, lado 1 sobe o da direita
+funcao gira(b: Balanco, lado: inteiro): Balanco {
+    var f = b.l[lado]!;
+    b.l[lado] = f.l[1 - lado];
+    f.l[1 - lado] = b;
+    mede(b);
+    mede(f);
+    escreva("  sobe", f.n, "desce", b.n);
+    retorna f;
+}
+
+funcao insere(b: Balanco?, n: inteiro): Balanco {
+    se b == nulo {
+        retorna novo Balanco(n);
+    } senao {
+        var lado = n < b.n ? 0 : 1;
+        b.l[lado] = insere(b.l[lado], n);
+        mede(b);
+        se alt(b.l[lado]) - alt(b.l[1 - lado]) > 1 {
+            var f = b.l[lado]!;
+            se alt(f.l[1 - lado]) > alt(f.l[lado]) { b.l[lado] = gira(f, 1 - lado); }
+            retorna gira(b, lado);
+        }
+        retorna b;
+    }
+}
+
+funcao pinta(b: Balanco?): texto {
+    se var x = b { retorna "(" + pinta(x.l[0]) + texto(x.n) + pinta(x.l[1]) + ")"; }
+    retorna "";
+}
+
+var topo: Balanco? = nulo;
+para cada n em [10, 20, 30, 25, 28, 5, 3] {
+    escreva("entra", n);
+    topo = insere(topo, n);
+}
+escreva(pinta(topo), "altura", alt(topo));

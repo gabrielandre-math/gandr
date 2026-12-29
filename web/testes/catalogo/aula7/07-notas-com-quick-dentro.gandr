@@ -1,0 +1,45 @@
+// tudo num metodo so, com a pilha de trechos dentro dele
+registro Prova {
+    aluno: texto;
+    nota: real;
+}
+
+classe Pacote {
+    provas: Prova[] = [];
+
+    guarda(aluno: texto, nota: real): Pacote {
+        isto.provas.adicionar(Prova(aluno, nota));
+        retorna isto;
+    }
+
+    arruma() {
+        var falta = [(0, isto.provas.tamanho() - 1)];
+        enquanto nao falta.vazio() {
+            var (de_, ate_) = falta.removerUltimo();
+            se de_ >= ate_ { continua; }
+            var meio = isto.provas[(de_ + ate_) / 2].nota;
+            var i, j = de_, ate_;
+            enquanto i <= j {
+                enquanto isto.provas[i].nota > meio { i++; }
+                enquanto isto.provas[j].nota < meio { j--; }
+                se i <= j {
+                    var guardada = isto.provas[i];
+                    isto.provas[i] = isto.provas[j];
+                    isto.provas[j] = guardada;
+                    i++;
+                    j--;
+                }
+            }
+            falta.adicionar((de_, j));
+            falta.adicionar((i, ate_));
+        }
+    }
+}
+
+var p = novo Pacote();
+p.guarda("Davi", 6.5).guarda("Iris", 9.0).guarda("Joca", 4.0).guarda("Keila", 7.5);
+p.guarda("Leo", 9.5).guarda("Mel", 5.5).guarda("Nino", 8.0);
+p.arruma();
+para cada (lugar, prova) em p.provas.enumerar() {
+    escreva("${lugar + 1}. ${prova.aluno} ${prova.nota}");
+}

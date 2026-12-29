@@ -4,6 +4,7 @@
 // que cada um tem (`altura[i]`).
 import { beira, pesoDe, type Peso } from './desvio';
 import { CAMPO } from './grafo';
+import { donosDosTextos, type Donos } from './nomes';
 import { ehRef, type Cena, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 
 const LINHAS = 3;
@@ -39,6 +40,19 @@ const opcao = (p: Passo, v: Valor): string | undefined => {
   const c = ehRef(v) ? p.montao[String(v.ref)] : undefined;
   return c?.classe?.includes('.') && !Object.keys(c.campos ?? {}).length ? c.classe.split('.').pop() : undefined;
 };
+/**
+ * A chave do vértice que cada casa de um vetor paralelo ao grafo diz. Com números nos vértices quem casa os
+ * dois é o número: num dicionário o 0 pode ter entrado por último. Nada quando os números não são as casas.
+ */
+function verticeDaCasa(d: Desenho): string[] | null {
+  const chaves = d.pintura?.chaves ?? [];
+  const texto = new Map(d.cena!.pecas.flatMap((q) => (ehVertice(q) ? [[q.chave!, q.texto ?? ''] as const] : [])));
+  if (!chaves.every((c) => /^-?\d+$/.test(texto.get(c) ?? ''))) return chaves;
+  const porNumero = new Map(chaves.map((c) => [Number(texto.get(c)), c]));
+  const r = chaves.map((_, i) => porNumero.get(i));
+  return r.every((c) => c !== undefined) ? (r as string[]) : null;
+}
+
 /** O que a coleção diz de cada vértice, pela chave da peça dele. Nada quando ela não fala dos vértices. */
 function doVertice(p: Passo, d: Desenho, id: number, nome: string, vertices: Peca[], ponteiros: Set<string>): { tipo: 'sim' | 'medida' | 'opção'; de: Map<string, string>; cheio: boolean } | null {
   const c = p.montao[String(id)];
@@ -62,13 +76,15 @@ function doVertice(p: Passo, d: Desenho, id: number, nome: string, vertices: Pec
   // `marcas[bot.casa]`: o uso vem em pedaços, o objeto e o campo
   const usos = p.usos?.[nome] ?? [];
   if (![...ponteiros].some((x) => x.split('.').every((y) => usos.includes(y)))) return null;
-  if (xs.every((v) => opcao(p, v))) return { tipo: 'opção', de: new Map(xs.map((v, i) => [d.pintura!.chaves[i], opcao(p, v)!])), cheio: false };
+  const casas = verticeDaCasa(d);
+  if (!casas) return null;
+  if (xs.every((v) => opcao(p, v))) return { tipo: 'opção', de: new Map(xs.map((v, i) => [casas[i], opcao(p, v)!])), cheio: false };
   const sim = xs.every((v) => v.tipo === 'lógico');
   // com nomes nos vértices, só o sim e não: o número de cada um o núcleo já escreve quando ele muda
   if (!sim && !(xs.every((v) => v.tipo === 'inteiro') && vertices.every((q) => /^\d+$/.test(q.texto ?? '')))) return null;
   // `pai[v]`: o número é o de outro vértice, e isso é uma ligação
   if (!sim && xs.every((v) => Number(v.texto) >= -1 && Number(v.texto) < xs.length)) return null;
-  return { tipo: sim ? 'sim' : 'medida', de: new Map(xs.map((v, i) => [d.pintura!.chaves[i], limpo(v)])), cheio: sim && xs.every((v) => v.texto === 'verdadeiro') };
+  return { tipo: sim ? 'sim' : 'medida', de: new Map(xs.map((v, i) => [casas[i], limpo(v)])), cheio: sim && xs.every((v) => v.texto === 'verdadeiro') };
 }
 
 /** Escreve embaixo dos vértices o que as coleções do programa dizem deles, com o mesmo conteúdo do começo ao fim. */
@@ -239,21 +255,21 @@ function quantoAperta(c: Cena, sai: number): number {
   return Math.min(1, k);
 }
 /** A mesma cena com as colunas mais perto uma da outra. As peças não mudam de tamanho. */
-function apertarColunas(c: Cena, k: number): Cena {
+function apertarColunas(c: Cena, k: number, donos: Donos): Cena {
   const xs = c.pecas.filter(ehVertice).map((q): [string, Peso] => [q.chave!, pesoDe(q)]);
   if (k > 0.9 || !xs.length) return c;
   const [x0, x1] = [Math.min(...xs.map(([, o]) => o.x)), Math.max(...xs.map(([, o]) => o.x))];
   const vai = (x: number) => x0 + (x - x0) * k;
-  return { ...mudarLugares(c, new Map(xs.map(([chave, o]) => [chave, [vai(o.x), o.y]])), ([x, y]) => [vai(x), y]), largura: vai(x1) + c.largura - x1 };
+  return { ...mudarLugares(c, new Map(xs.map(([chave, o]) => [chave, [vai(o.x), o.y]])), donos, ([x, y]) => [vai(x), y]), largura: vai(x1) + c.largura - x1 };
 }
 /** A cena com cada vértice no lugar novo dele, e as ligações, os pesos e as notas junto. `ponto`: para onde vai o meio de uma ligação que faz curva; sem ele, todas ficam retas. */
-function mudarLugares(c: Cena, onde: Map<string, [number, number]>, ponto?: (p: [number, number]) => [number, number]): Cena {
+function mudarLugares(c: Cena, onde: Map<string, [number, number]>, donos: Donos, ponto?: (p: [number, number]) => [number, number]): Cena {
   const nos = new Map(c.pecas.filter(ehVertice).map((q) => [q.chave!, pesoDe(q)]));
   const novos = new Map([...nos].map(([k, o]) => [k, { ...o, x: onde.get(k)![0], y: onde.get(k)![1] }]));
   const pontas = (chave = '') => { const m = /^([^<>]+)[<>-]([^<>]+?)(?:\.w)?$/.exec(chave); return m && nos.has(m[1]) && nos.has(m[2]) ? [m[1], m[2]] : null; };
   const dono = (q: Peca) => {
-    const seu = (q.chave ?? '').replace(/\.r\d+$/, '');
-    return nos.has(seu) ? seu : [...nos].reduce((a, b) => (Math.hypot(b[1].x - q.x!, b[1].y - q.y!) < Math.hypot(a[1].x - q.x!, a[1].y - q.y!) ? b : a))[0];
+    const sabido = donos.get(q);
+    return sabido && nos.has(sabido) ? sabido : [...nos].reduce((a, b) => (Math.hypot(b[1].x - q.x!, b[1].y - q.y!) < Math.hypot(a[1].x - q.x!, a[1].y - q.y!) ? b : a))[0];
   };
   const pecas = c.pecas.map((q): Peca => {
     if (ehVertice(q)) { const o = novos.get(q.chave!)!; return q.tipo === 'circulo' ? { ...q, cx: o.x, cy: o.y } : { ...q, x: o.x - o.w / 2, y: o.y - o.h / 2 }; }
@@ -324,7 +340,7 @@ export function gradesEmOrdem(passos: Passo[]): void {
         const lado = Math.max(...vs.map((q) => pesoDe(q).w));
         const [dx, dy] = [Math.max(84, lado + 40, (largo.get(d.id) ?? 0) + 30), Math.max(84, lado + 40) + 13 * (linhas.get(d.id) ?? 0)];
         const onde = new Map(vs.map((q): [string, [number, number]] => { const i = Number(q.texto); return [q.chave!, [48 + (i % w) * dx, 48 + Math.floor(i / w) * dy]]; }));
-        c = { ...mudarLugares(d.cena!, onde), largura: 96 + (w - 1) * dx, altura: 96 + (Math.max(...vs.map((q) => Math.floor(Number(q.texto) / w)))) * dy + 13 * (linhas.get(d.id) ?? 0) };
+        c = { ...mudarLugares(d.cena!, onde, donosDosTextos(d)), largura: 96 + (w - 1) * dx, altura: 96 + (Math.max(...vs.map((q) => Math.floor(Number(q.texto) / w)))) * dy + 13 * (linhas.get(d.id) ?? 0) };
         feitos.set(d.cena, c);
       }
       return { ...d, cena: c, emOrdem: true };
@@ -363,7 +379,7 @@ export function nomeNaLegenda(passos: Passo[]): void {
       if (!servem.get(d.id) || d.forma !== 'grafo' || !d.cena) return d;
       // o lugar da legenda fica guardado do começo ao fim
       const embaixo = vistas.get(d.cena) ?? '';
-      const cena = feitos.get(d.cena) ?? apertarColunas({ ...d.cena, pecas: embaixo ? d.cena.pecas.map((q) => (ehNota(q) ? { ...q, texto: parte(q)![2] } : q)) : d.cena.pecas }, aperta.get(d.id) ?? 1);
+      const cena = feitos.get(d.cena) ?? apertarColunas({ ...d.cena, pecas: embaixo ? d.cena.pecas.map((q) => (ehNota(q) ? { ...q, texto: parte(q)![2] } : q)) : d.cena.pecas }, aperta.get(d.id) ?? 1, donosDosTextos(d));
       feitos.set(d.cena, cena);
       return { ...d, embaixo, cena };
     });
@@ -421,7 +437,7 @@ export function marcasDeCadaBusca(passos: Passo[]): void {
     if (!agora || !grafos(p).length) continue;
     const vetores = [...agora].flatMap((id) => (p.montao[String(id)]?.itens ? [[id, p.montao[String(id)]!.itens!] as const] : []));
     p.desenhos = p.desenhos.map((d) => {
-      const chaves = d.pintura?.chaves;
+      const chaves = d.forma === 'grafo' && d.cena && d.pintura?.chaves.length ? verticeDaCasa(d) : null;
       const deles = vetores.filter(([, xs]) => xs.length === chaves?.length);
       if (d.forma !== 'grafo' || !chaves || d.pintura!.daLista || !deles.length) return d;
       return { ...d, pintura: { ...d.pintura!, vistos: chaves.filter((_, k) => deles.some(([id, xs]) => xs[k].texto !== vazio.get(id))) } };

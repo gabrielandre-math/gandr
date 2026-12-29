@@ -69,7 +69,9 @@ function abrirListas(passos: Passo[]) {
   if (recursao && !passos.some((p) => p.desenhos.length || soltosDe(p).length)) return;
   const guardadas = new Map<string, Caixa>();
   for (const p of passos)
-    for (const x of p.listas ?? []) {
+    for (const [i, x] of (p.listas ?? []).entries()) {
+      // numa recursão o mesmo laço está aberto em várias chamadas, e a lista é uma só: vale a de dentro
+      if (p.listas!.some((o, k) => k > i && o.laco === x.laco)) continue;
       const id = DAS_LISTAS + x.laco;
       const chave = `${id}/${x.itens.map((v) => v.texto).join()}`;
       if (!guardadas.has(chave)) guardadas.set(chave, { tipo: 'vetor', itens: x.itens } as Caixa);

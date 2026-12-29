@@ -1,0 +1,39 @@
+// anda pelas diagonais subindo e descendo, como na compressao de foto
+var foto = [
+    [1, 2, 6, 7],
+    [3, 5, 8, 11],
+    [4, 9, 10, 12]
+];
+var L = foto.tamanho();
+var C = foto[0].tamanho();
+var caminho: inteiro[] = [];
+var l, c = 0, 0;
+var subindo = verdadeiro;
+
+enquanto caminho.tamanho() < L * C {
+    caminho.adicionar(foto[l][c]);
+    se subindo {
+        se c == C - 1 {
+            l += 1;
+            subindo = falso;
+        } senao se l == 0 {
+            c += 1;
+            subindo = falso;
+        } senao {
+            l -= 1;
+            c += 1;
+        }
+    } senao {
+        se l == L - 1 {
+            c += 1;
+            subindo = verdadeiro;
+        } senao se c == 0 {
+            l += 1;
+            subindo = verdadeiro;
+        } senao {
+            l += 1;
+            c -= 1;
+        }
+    }
+}
+escreva(caminho);

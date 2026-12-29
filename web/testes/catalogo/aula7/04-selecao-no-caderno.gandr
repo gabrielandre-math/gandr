@@ -1,0 +1,22 @@
+// selecao escrita como o professor pos no quadro
+var A = [29, 10, 14, 37, 13, 5];
+var N = 6;
+var MENOR, AUX = 0, 0;
+
+para I de 0 ate N - 2 faca
+    MENOR = I;
+    para J de I + 1 ate N - 1 faca
+        se A[J] < A[MENOR] entao
+            MENOR = J;
+        fimse
+    fimpara
+    se MENOR != I entao
+        AUX = A[I];
+        A[I] = A[MENOR];
+        A[MENOR] = AUX;
+    senao
+        escreva("volta", I, "sem troca");
+    fimse
+    escreva(A);
+fimpara
+escreva("menor", A[0], "maior", A[N - 1]);

@@ -1,0 +1,38 @@
+// cada par da fila troca de lugar: muda os elos, nao os nomes
+classe Dancarino {
+    nome: texto;
+    seguinte: Dancarino? = nulo;
+    construtor(nome: texto) { isto.nome = nome; }
+}
+
+funcao monta(nomes: texto[], i: inteiro = 0): Dancarino? {
+    se i == nomes.tamanho() { retorna nulo; }
+    var d = novo Dancarino(nomes[i]);
+    d.seguinte = monta(nomes, i + 1);
+    retorna d;
+}
+
+funcao trocaPares(a: Dancarino?): Dancarino? {
+    se a == nulo {
+        retorna nulo;
+    } senao {
+        var b = a.seguinte;
+        se b == nulo {
+            retorna a;
+        } senao {
+            a.seguinte = trocaPares(b.seguinte);
+            b.seguinte = a;
+            retorna b;
+        }
+    }
+}
+
+funcao mostra(d: Dancarino?): texto {
+    se var x = d { retorna x.nome + (x.seguinte == nulo ? "" : ", ") + mostra(x.seguinte); }
+    retorna "";
+}
+
+var fila = monta(["Ze", "Rosa", "Tonho", "Dita", "Chico", "Nana", "Bento"]);
+escreva(mostra(fila));
+fila = trocaPares(fila);
+escreva(mostra(fila));

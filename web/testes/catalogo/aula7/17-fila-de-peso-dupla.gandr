@@ -1,0 +1,69 @@
+// lista dupla que ja nasce em ordem; da para tirar do meio e ler de tras
+classe Halter {
+    kg: inteiro;
+    antes: Halter? = nulo;
+    depois: Halter? = nulo;
+    construtor(kg: inteiro) { isto.kg = kg; }
+}
+
+classe Prateleira {
+    privado leve: Halter? = nulo;
+    privado pesado: Halter? = nulo;
+
+    por(kg: inteiro) {
+        var h = novo Halter(kg);
+        var lado = isto.leve;
+        var anterior: Halter? = nulo;
+        enquanto lado != nulo e lado.kg < kg {
+            anterior = lado;
+            lado = lado.depois;
+        }
+        h.antes = anterior;
+        h.depois = lado;
+        se anterior == nulo { isto.leve = h; } senao { anterior.depois = h; }
+        se lado == nulo { isto.pesado = h; } senao { lado.antes = h; }
+    }
+
+    tirar(kg: inteiro): logico {
+        var h = isto.leve;
+        enquanto h != nulo {
+            se h.kg == kg {
+                var a = h.antes;
+                var d = h.depois;
+                se a == nulo { isto.leve = d; } senao { a.depois = d; }
+                se d == nulo { isto.pesado = a; } senao { d.antes = a; }
+                retorna verdadeiro;
+            }
+            h = h.depois;
+        }
+        retorna falso;
+    }
+
+    ida(): inteiro[] {
+        var r: inteiro[] = [];
+        var h = isto.leve;
+        enquanto h != nulo {
+            r.adicionar(h.kg);
+            h = h.depois;
+        }
+        retorna r;
+    }
+
+    volta(): inteiro[] {
+        var r: inteiro[] = [];
+        var h = isto.pesado;
+        enquanto h != nulo {
+            r.adicionar(h.kg);
+            h = h.antes;
+        }
+        retorna r;
+    }
+}
+
+var academia = novo Prateleira();
+para cada kg em [10, 4, 16, 8, 20, 12] { academia.por(kg); }
+escreva(academia.ida());
+escreva("tirou 8?", academia.tirar(8));
+escreva("tirou 20?", academia.tirar(20));
+escreva("tirou 5?", academia.tirar(5));
+escreva("do pesado ao leve:", academia.volta());

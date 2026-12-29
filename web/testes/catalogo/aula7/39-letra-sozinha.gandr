@@ -1,0 +1,25 @@
+// acha a primeira letra que aparece uma vez so, lendo o texto uma unica vez
+var frase = "arara azul zurra";
+var candidatas: caractere[] = [];
+var repetidas: conjunto<caractere> = conjunto([]);
+var i = 0;
+
+repita {
+    var letra = frase[i];
+    i++;
+    se letra != ` ` {
+        se candidatas.inclui(letra) {
+            candidatas = candidatas.filtrar((x) => x != letra);
+            repetidas.adicionar(letra);
+        } senao se nao repetidas.contem(letra) {
+            candidatas.adicionar(letra);
+        }
+        escreva(letra, candidatas);
+    }
+} ate i == frase.tamanho();
+
+se candidatas.vazio() {
+    escreva("todas se repetem");
+} senao {
+    escreva("a primeira sozinha e", candidatas.primeiro());
+}

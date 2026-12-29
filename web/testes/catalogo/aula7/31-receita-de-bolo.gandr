@@ -1,0 +1,26 @@
+// ordem topologica: faz quem nao espera mais nada e risca dos outros
+var espera: dicionario<texto, conjunto<texto>> = {
+    "assar": #{"untar", "bater"},
+    "bater": #{"separar", "peneirar"},
+    "cobrir": #{"assar", "derreter"},
+    "derreter": conjunto(["separar"]),
+    "peneirar": conjunto(["separar"]),
+    "separar": conjunto([]),
+    "untar": conjunto([])
+};
+var feito: texto[] = [];
+
+enquanto espera.tamanho() > 0 {
+    var livres = [p para cada (p, falta) em espera se falta.vazio()];
+    se livres.vazio() {
+        escreva("receita impossivel");
+        sustar;
+    }
+    escreva("da para fazer junto:", livres);
+    para cada p em livres {
+        espera.remover(p);
+        feito.adicionar(p);
+        para cada falta em espera.valores() { falta.remover(p); }
+    }
+}
+escreva(feito.juntar(" > "));

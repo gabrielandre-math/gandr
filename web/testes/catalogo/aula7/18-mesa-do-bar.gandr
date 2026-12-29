@@ -1,0 +1,61 @@
+// lista circular: o garcom anda em volta da mesa, gente senta e gente levanta
+classe Cadeira {
+    quem: texto;
+    esquerda: Cadeira?;
+    construtor(quem: texto) {
+        isto.quem = quem;
+        isto.esquerda = nulo;
+        isto.esquerda = isto;
+    }
+}
+
+var garcom = novo Cadeira("Ivo");
+
+funcao senta(quem: texto) {
+    var c = novo Cadeira(quem);
+    c.esquerda = garcom.esquerda;
+    garcom.esquerda = c;
+    garcom = c;
+}
+
+funcao anda(vezes: inteiro) {
+    para _v de 1 ate vezes { garcom = garcom.esquerda!; }
+}
+
+funcao levantaVizinho() {
+    var v = garcom.esquerda!;
+    se v == garcom {
+        escreva("so sobrou", v.quem);
+        retorna;
+    }
+    escreva(v.quem, "foi embora");
+    garcom.esquerda = v.esquerda;
+}
+
+funcao volta(): texto {
+    var s = garcom.quem;
+    var c = garcom.esquerda!;
+    enquanto c != garcom {
+        s += " > " + c.quem;
+        c = c.esquerda!;
+    }
+    retorna s + " > (" + c.quem + ")";
+}
+
+senta("Lu");
+senta("Bia");
+senta("Caco");
+senta("Duda");
+escreva(volta());
+anda(2);
+escreva("garcom em", garcom.quem);
+levantaVizinho();
+escreva(volta());
+senta("Rafa");
+anda(3);
+levantaVizinho();
+escreva(volta());
+levantaVizinho();
+levantaVizinho();
+levantaVizinho();
+levantaVizinho();

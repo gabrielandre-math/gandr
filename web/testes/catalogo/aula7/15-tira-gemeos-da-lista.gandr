@@ -1,0 +1,39 @@
+// lista ordenada com valores repetidos; fica so um de cada
+classe No {
+    dado: inteiro;
+    proximo: No?;
+    construtor(dado: inteiro, proximo: No? = nulo) {
+        isto.dado = dado;
+        isto.proximo = proximo;
+    }
+}
+
+var lista: No? = nulo;
+para cada x em [40, 33, 33, 21, 21, 21, 12, 8, 8] {
+    lista = novo No(x, lista);
+}
+
+funcao imprime(aviso: texto) {
+    var partes: texto[] = [];
+    var no = lista;
+    enquanto no != nulo {
+        partes.adicionar(texto(no.dado));
+        no = no.proximo;
+    }
+    escreva(aviso, partes.juntar(" -> "));
+}
+
+imprime("antes: ");
+var tirados = 0;
+var atual = lista;
+enquanto atual != nulo {
+    var corredor = atual.proximo;
+    enquanto corredor != nulo e corredor.dado == atual.dado {
+        corredor = corredor.proximo;
+        tirados += 1;
+    }
+    atual.proximo = corredor;
+    atual = corredor;
+}
+imprime("depois:");
+escreva("sairam", tirados);

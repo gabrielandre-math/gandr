@@ -396,8 +396,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       if (n.z > z) [n.x, n.y] = [n.x + dx, n.y + dy];
       n.z = Math.min(n.z, z);
     };
-    // os campos escritos num cartão sobem com ele
-    if (a.cartao) for (const n of at.values()) if (n.forma === 'texto' && n.camada === 1 && Math.abs(n.x - a.x) < a.w / 2 && Math.abs(n.y - a.y) < a.h / 2) {
+    // os campos escritos num cartão sobem com ele, e também as casas da coleção que mora nele
+    if (a.cartao) for (const n of at.values()) if (n !== a && ((n.forma === 'texto' && (n.camada === 1 || n.camada === 3)) || (n.forma === 'bloco' && n.camada === 1)) && Math.abs(n.x - a.x) < a.w / 2 && Math.abs(n.y - a.y) < a.h / 2) {
       vir(n, -quanto - 2);
       n.camada = 3.1;
     }

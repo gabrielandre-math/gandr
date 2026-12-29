@@ -381,12 +381,34 @@ function fixarGrafos(passos: Passo[]) {
     });
     return { ...d, cena: { largura: m.cena.largura, altura: m.cena.altura, pecas: finais } };
   };
+  /** De cada lista de ligações, os vértices que já apareceram: quem perde a última ligação continua no lugar dele, solto. */
+  const jaVistos = new Map<number, Map<string, string>>();
+  const comSoltos = new Map<Desenho, Map<string, Desenho>>();
+  const comQuemFicouSo = (p: Passo, d: Desenho): Desenho => {
+    if (!p.montao[String(d.id % 1e9)]?.itens?.length) return d;
+    const [vs, ja] = [vertices(d), jaVistos.get(d.id) ?? jaVistos.set(d.id, new Map()).get(d.id)!];
+    // o que está escrito nele pode ter mudado: `0` passou a ser `Centro`
+    const [aqui, textos] = [new Set(vs.map((q) => q.chave!)), new Set(vs.map((q) => q.texto))];
+    const faltam = [...ja].filter(([k, t]) => !aqui.has(k) && !textos.has(t)).map(([k]) => k);
+    for (const q of vs) ja.set(q.chave!, q.texto ?? '');
+    if (!faltam.length || vs.length + faltam.length > moldes.get(d.id)!.onde.size) return d;
+    const feitas = comSoltos.get(d) ?? comSoltos.set(d, new Map()).get(d)!;
+    const chave = faltam.join();
+    let r = feitas.get(chave);
+    if (!r) {
+      const soltos = faltam.map((k): Peca => ({ ...moldes.get(d.id)!.onde.get(k)!, texto: ja.get(k), uso: undefined }));
+      // com os números nos vértices, a ordem deles é a dos números
+      const chaves = [...(d.pintura!.chaves ?? []), ...faltam];
+      feitas.set(chave, (r = { ...d, pintura: { ...d.pintura!, chaves }, cena: { ...d.cena!, pecas: [...d.cena!.pecas, ...soltos] } }));
+    }
+    return r;
+  };
   for (const p of passos)
     p.desenhos = p.desenhos.map((d) => {
       if (d.forma !== 'grafo' || !moldes.has(d.id)) return d;
       let r = vistos.get(d);
       if (!r) vistos.set(d, (r = mudar(d)));
-      return r;
+      return d.pintura?.daLista ? comQuemFicouSo(p, r) : r;
     });
   // os arcos que passam por fora pedem lugar em todo passo, para os vértices não se mexerem quando um aparece
   const maiores = new Map([...moldes].flatMap(([id, m]) => {

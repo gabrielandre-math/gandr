@@ -1,0 +1,22 @@
+// A busca nao sabe o que procura: recebe uma pergunta que muda de nao para sim.
+funcao viraEm(a: inteiro, b: inteiro, pergunta: funcao(inteiro): logico): inteiro {
+    se a == b { retorna a; }
+    const m = (a + b) / 2;
+    retorna pergunta(m) ? viraEm(a, m, pergunta) : viraEm(m + 1, b, pergunta);
+}
+
+const defeitos = [0, 0, 0, 0, 0, 2, 3, 3, 7, 9];
+var testadas: inteiro[] = [];
+
+funcao estragou(versao: inteiro): logico {
+    testadas.adicionar(versao);
+    retorna defeitos[versao] > 0;
+}
+
+escreva("a versao ruim e a", viraEm(0, defeitos.tamanho() - 1, estragou));
+escreva("testei", testadas);
+
+// a mesma busca responde quantas caixas de 12 cabem 100 garrafas
+escreva("caixas:", viraEm(0, 31, (cx) => cx * 12 >= 100));
+// e qual o menor lado de um quadrado com 50 casas ou mais
+escreva("lado:", viraEm(1, 16, (l) => l * l >= 50));

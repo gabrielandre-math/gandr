@@ -1,0 +1,75 @@
+classe ErroDeCadastro herda Erro {
+    construtor(motivo: texto) { super.construtor(motivo); }
+}
+
+classe Bicho {
+    estatico privado ultimo: inteiro = 0;
+    const id: inteiro;
+    nome: texto;
+    especie: texto;
+    privado visitas: texto[] = [];
+
+    construtor(nome: texto, especie: texto) {
+        Bicho.ultimo += 1;
+        isto.id = Bicho.ultimo;
+        isto.nome = nome;
+        isto.especie = especie;
+    }
+
+    atende(servico: texto) { isto.visitas.adicionar(servico); }
+    obter quantas: inteiro { retorna isto.visitas.tamanho(); }
+    paraTexto(): texto {
+        retorna "#${isto.id} ${isto.nome} (${isto.especie}), ${isto.quantas} visitas";
+    }
+}
+
+classe PetShop {
+    privado bichos: dicionario<inteiro, Bicho> = {:};
+
+    cadastra(nome: texto, especie: texto): Bicho {
+        para cada b em isto.bichos.valores() {
+            se b.nome == nome e b.especie == especie {
+                falhar novo ErroDeCadastro("${nome} ja tem ficha");
+            }
+        }
+        var b = novo Bicho(nome, especie);
+        isto.bichos[b.id] = b;
+        retorna b;
+    }
+
+    ficha(id: inteiro): Bicho {
+        se nao isto.bichos.contem(id) { falhar novo ErroDeCadastro("ficha ${id} nao existe"); }
+        retorna isto.bichos[id];
+    }
+
+    exclui(id: inteiro) {
+        var b = isto.ficha(id);
+        isto.bichos.remover(id);
+        escreva("excluido:", b.nome);
+    }
+
+    lista(quais: funcao(Bicho): logico) {
+        para cada b em isto.bichos.valores() { se quais(b) { escreva("  " + texto(b)); } }
+    }
+}
+
+var loja = novo PetShop();
+var rex = loja.cadastra("Rex", "cao");
+loja.cadastra("Mia", "gato");
+loja.cadastra("Bob", "cao");
+rex.atende("banho");
+rex.atende("vacina");
+loja.ficha(2).atende("tosa");
+
+var pedidos: (funcao())[] = [
+    () => { loja.cadastra("Mia", "gato"); },
+    () => { loja.exclui(3); },
+    () => { loja.exclui(3); }
+];
+para cada pedido em pedidos {
+    tente { pedido(); } pegue (e_: ErroDeCadastro) { escreva("ops:", e_.mensagem); }
+}
+escreva("caes:");
+loja.lista((b) => b.especie == "cao");
+escreva("todos:");
+loja.lista((_) => verdadeiro);

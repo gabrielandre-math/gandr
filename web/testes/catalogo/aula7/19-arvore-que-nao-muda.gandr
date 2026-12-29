@@ -1,0 +1,41 @@
+// arvore de busca com enumeracao: inserir devolve uma arvore nova
+enumeracao Arv {
+    Oca,
+    Galho(esq: Arv, val: inteiro, dir: Arv)
+}
+
+funcao planta(a: Arv, v: inteiro): Arv {
+    escolha a {
+        caso Oca: retorna Arv.Galho(Arv.Oca, v, Arv.Oca);
+        caso Galho(e_, x, d_): {
+            se v < x { retorna Arv.Galho(planta(e_, v), x, d_); }
+            se v > x { retorna Arv.Galho(e_, x, planta(d_, v)); }
+            retorna a;
+        }
+    }
+}
+
+funcao emOrdem(a: Arv): inteiro[] {
+    escolha a {
+        caso Oca: retorna [];
+        caso Galho(e_, x, d_): retorna emOrdem(e_) + [x] + emOrdem(d_);
+    }
+}
+
+funcao altura(a: Arv): inteiro {
+    escolha a {
+        caso Oca: retorna 0;
+        caso Galho(e_, _, d_): {
+            var p, q = altura(e_), altura(d_);
+            retorna 1 + (p > q ? p : q);
+        }
+    }
+}
+
+var pe: Arv = Arv.Oca;
+para cada v em [50, 30, 70, 20, 40, 60] { pe = planta(pe, v); }
+var foto = pe;
+pe = planta(pe, 65);
+pe = planta(pe, 30);
+escreva("agora:", emOrdem(pe), "altura", altura(pe));
+escreva("foto: ", emOrdem(foto), "altura", altura(foto));

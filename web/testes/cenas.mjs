@@ -3973,6 +3973,197 @@ escreva(ana.voltas);
   confere(textos.includes('placa') !== saem && textos.includes('voltas') && textos.includes('dono'), `${quantos} cartões no telefone: ${saem ? 'só o que muda e o nome' : 'todos os campos'}`, textos.slice(0, 40));
 }
 
+// o número ao lado do vértice é o do vetor na casa daquele vértice, mesmo quando o dicionário o conheceu por último
+for (const [veio, codigo] of [['de trás para a frente', `var folego = [12, 7, 30, 9, 21];
+var antes: dicionario<inteiro, inteiro> = {:};
+funcao desce(degrau: inteiro): inteiro {
+    se degrau == 0 { antes[0] = 0; retorna folego[0]; }
+    antes[degrau] = degrau - 1;
+    retorna folego[degrau] + desce(degrau - 1);
+}
+escreva(desce(4));
+var onde = 4;
+enquanto onde > 0 { onde = antes[onde]; escreva(folego[onde]); }
+`], ['com vizinhos', `var viz: dicionario<inteiro, inteiro[]> = {2: [0, 3], 0: [2, 1], 3: [2], 1: [0]};
+var altura = [5, 80, 41, 17];
+var fila = [2];
+var visto = [falso, falso, verdadeiro, falso];
+enquanto fila.tamanho() > 0 {
+    var c = fila.removerPrimeiro();
+    altura[c] += 1;
+    para cada v em viz[c] { se nao visto[v] { visto[v] = verdadeiro; fila.adicionar(v); } }
+}
+escreva(altura);
+`]]) for (const { onde, cenas } of await cenasDe(codigo)) {
+  const errados = cenas.flatMap((c) => {
+    const s = c.ev.para.passo;
+    return [...c.atores].flatMap(([k, a]) => {
+      const no = /\.r\d+$/.test(k) && c.atores.get(k.replace(/\.r\d+$/, ''));
+      const [, nome, t] = no ? (/^(folego|altura) (-?\d+)$/.exec(a.texto) ?? []) : [];
+      return nome && s.montao[refDe(s, nome)].itens[Number(no.texto)].texto !== t ? [`${no.texto}: ${a.texto}`] : [];
+    });
+  });
+  confere(!errados.length, `nota do vértice (${veio}, ${onde}): é a casa daquele número`, errados.slice(0, 5));
+}
+
+// na volta de uma função, o nome continua no nó da posição que a variável diz, também quando a raiz é a casa 1
+for (const [base, codigo] of [[1, `var m = [0, 3, 9, 8, 5, 2, 7];
+funcao poe(onde: inteiro, quanto: inteiro) { m[onde] = quanto; }
+funcao desce(k: inteiro, ate_: inteiro) {
+    var x = m[k];
+    enquanto 2 * k <= ate_ {
+        var g = 2 * k;
+        se g < ate_ e m[g + 1] > m[g] { g += 1; }
+        se x >= m[g] { sustar; }
+        poe(k, m[g]);
+        k = g;
+    }
+    poe(k, x);
+}
+desce(1, 6);
+m[1] = 1;
+desce(1, 6);
+escreva(m[1]);
+`], [0, `var m = [9, 8, 5, 2, 7];
+funcao troca(a: inteiro, b: inteiro) { var t = m[a]; m[a] = m[b]; m[b] = t; }
+funcao sobe(k: inteiro) {
+    enquanto k > 0 e m[(k - 1) / 2] < m[k] {
+        troca(k, (k - 1) / 2);
+        k = (k - 1) / 2;
+    }
+}
+m.adicionar(6);
+sobe(5);
+m.adicionar(10);
+sobe(6);
+escreva(m[0]);
+`]]) {
+  const [{ cenas }] = await cenasDe(codigo);
+  const errados = cenas.flatMap((c, i) => {
+    const s = c.ev.para.passo;
+    const d = s.desenhos.find((x) => x.forma === 'árvore' && x.cena);
+    return (d?.apontam ?? []).flatMap(([nome, no]) => {
+      const v = s.quadros.at(-1).variaveis.find((x) => x.nome === nome)?.valor;
+      const [certo, la] = [v?.tipo === 'inteiro' && s.montao[refDe(s, 'm')].itens[Number(v.texto)]?.texto, d.cena.pecas.find((q) => q.chave === no)?.texto];
+      return certo && certo !== la ? [`${i + 1} ${nome}=${v.texto} em ${la}, e ali há ${certo}`] : [];
+    });
+  });
+  confere(cenas.some((c) => c.ev.para.passo.desenhos.some((d) => d.apontam?.some(([n]) => n === 'k'))) && !errados.length, `monte com a raiz na casa ${base}: cada nome no nó da posição dele`, errados.slice(0, 5));
+}
+
+// a corrente de um balde no telefone: o nome fica embaixo do objeto que ele guarda, e entre dois objetos há uma seta
+{
+  const cenas = (await cenasDe(`classe Peca { cor: texto; n: inteiro; outra: Peca? = nulo; construtor(cor: texto, n: inteiro) { isto.cor = cor; isto.n = n; } }
+var caixas: (Peca?)[] = vetor(3, nulo);
+funcao guarda(cor: texto, n: inteiro) {
+    var nova = novo Peca(cor, n);
+    nova.outra = caixas[n % 3];
+    caixas[n % 3] = nova;
+}
+funcao busca(cor: texto, n: inteiro): inteiro {
+    var anda = caixas[n % 3];
+    enquanto anda != nulo {
+        se anda!.cor == cor { retorna anda!.n; }
+        anda = anda!.outra;
+    }
+    retorna -1;
+}
+guarda("vermelha", 3);
+guarda("amarela", 6);
+guarda("laranja", 9);
+guarda("violeta", 12);
+guarda("branca", 4);
+escreva(busca("vermelha", 3));
+escreva(busca("branca", 4));
+`)).at(-1).cenas;
+  const errados = cenas.flatMap((c, i) => {
+    const nome = [...c.atores].find(([k]) => /^cena:\d+:nome:anda$/.test(k))?.[1];
+    const ref = refDe(c.ev.para.passo, 'anda');
+    const nos = chavesDe(c, /^cena:\d+:o\d+$/);
+    if (!nome || ref === undefined || !nos.length) return [];
+    const perto = nos.sort(([, a], [, b]) => Math.hypot(a.x - nome.x, a.y - nome.y) - Math.hypot(b.x - nome.x, b.y - nome.y))[0][0];
+    return perto.endsWith(`:o${ref}`) ? [] : [`${i + 1}: ${perto}, e é o${ref}`];
+  });
+  const u = cenas.at(-1);
+  confere(!errados.length, 'corrente de um balde no telefone: o nome fica embaixo do objeto dele', errados.slice(0, 5));
+  confere(chavesDe(u, /^cena:\d+:o\d+\.l$/).filter(([, a]) => a.seta).length >= 3, 'corrente de um balde no telefone: uma seta entre os objetos', chavesDe(u, /\.l$/).map(([k]) => k));
+}
+
+// o vértice que perde a última ligação continua no grafo da lista, e o grafo acaba quando a lista esvazia
+for (const { onde, cenas } of await cenasDe(`var ligacoes = [[0, 1], [1, 2], [2, 3], [3, 4]];
+funcao pontas(xs: inteiro[][]): inteiro { var s = 0; para cada x em xs { s += x[0] + x[1]; } retorna s; }
+enquanto ligacoes.tamanho() > 0 {
+    escreva(pontas(ligacoes));
+    ligacoes.removerUltimo();
+}
+`)) {
+  const quantos = cenas.map((c) => [c.ev.para.passo.montao[refDe(c.ev.para.passo, 'ligacoes')]?.itens.length ?? 0, chavesDe(c, /^cena:\d+:gv\d+#0$/).length]);
+  const com = quantos.filter(([, n]) => n);
+  confere(!com.length || (com.every(([, n]) => n === 5) && !quantos.some(([l, n]) => !l && n)), `lista de ligações que encolhe (${onde}): os cinco vértices continuam enquanto há ligação`, quantos);
+}
+
+// na linha que tira da fila, a variável ainda está no vértice de antes
+for (const { onde, cenas } of await cenasDe(`var rua = [[1, 2], [0, 3], [0], [1]];
+funcao longe(ini: inteiro): inteiro {
+    var visto = vetor(4, falso);
+    visto[ini] = verdadeiro;
+    var espera = [ini];
+    var casa = ini;
+    enquanto espera.tamanho() > 0 {
+        casa = espera.removerPrimeiro();
+        para cada w em rua[casa] { se nao visto[w] { visto[w] = verdadeiro; espera.adicionar(w); } }
+    }
+    retorna casa;
+}
+escreva(longe(2));
+`)) {
+  const errados = cenas.flatMap((c, i) => {
+    const s = c.ev.para.passo;
+    const v = s.quadros.at(-1).variaveis.find((x) => x.nome === 'casa')?.valor.texto;
+    const nome = [...c.atores].find(([k]) => /^vertice:\d+:casa$/.test(k))?.[1];
+    const la = nome && chavesDe(c, /^cena:\d+:gv\d+#0$/).map(([, a]) => a).sort((a, b) => Math.hypot(a.x - nome.x, a.y - nome.y) - Math.hypot(b.x - nome.x, b.y - nome.y))[0];
+    return la && v !== undefined && la.texto !== v ? [`${i + 1}: casa=${v} junto do ${la.texto}`] : [];
+  });
+  confere(cenas.some((c) => chavesDe(c, /^vertice:\d+:casa$/).length) && !errados.length, `variável num vértice (${onde}): no meio da linha, ainda no de antes`, errados.slice(0, 5));
+}
+
+// quem o programa tirou não volta no fim, e o nome de quem ainda aponta continua; por quem o laço só passou, sim
+for (const [volta, codigo] of [[false, `classe Prato { cor: texto; baixo: Prato?; construtor(cor: texto, baixo: Prato?) { isto.cor = cor; isto.baixo = baixo; } }
+var topo: Prato? = nulo;
+para cada c em ["azul", "bege", "roxo"] { topo = novo Prato(c, topo); }
+funcao lava() { se var t = topo { topo = t.baixo; escreva(t.cor); } }
+lava();
+escreva("fim");
+`], [true, `classe Vagao { carga: texto; atras: Vagao?; construtor(carga: texto, atras: Vagao?) { isto.carga = carga; isto.atras = atras; } }
+var trem: Vagao? = nulo;
+para cada c em ["soja", "milho", "ferro"] { trem = novo Vagao(c, trem); }
+var cauda = trem!.atras!.atras;
+enquanto trem != nulo { escreva(trem!.carga); trem = trem!.atras; }
+`]]) for (const { onde, cenas } of await cenasDe(codigo)) {
+  const nos = (c) => chavesDe(c, /^(cena:\d+:o\d+|no:\d+)$/).length;
+  const u = cenas.at(-1);
+  confere(nos(u) === (volta ? 3 : 2), `cena do fim (${onde}): ${volta ? 'o laço só passou pelos nós, e eles continuam' : 'o nó que saiu não volta'}`, nos(u));
+  confere(volta || chavesDe(u, /nome:topo$/).length === 1, `cena do fim (${onde}): quem ainda aponta continua com o nome`, chavesDe(u, /nome:/).map(([k]) => k));
+}
+
+// o cartão aceso traz com ele as casas do vetor que mora nele
+{
+  const codigo = `enumeracao Canteiro { Vaso(agua: inteiro), Horta(filas: inteiro[]) }
+funcao pior(c: Canteiro): inteiro {
+    escolha c { caso Vaso(a): retorna a; caso Horta(fs): retorna fs.minimo(); }
+}
+var h = Canteiro.Horta([4, 1, 6]);
+escreva(pior(h));
+escreva(pior(Canteiro.Vaso(3)));
+`;
+  for (const { onde, tela, arranjo, cenas } of await cenasDe(codigo)) {
+    const c = cenas.find((x) => /^c é Horta/.test(x.ev.frase.join('')));
+    const t = c ? m.quadro(arranjo, c.ev, 0.8, codigo.split('\n')[c.ev.linha - 1], { tema: m.TEMAS.escuro, tela, medir }) : [];
+    const tapados = t.flatMap((x, i) => (x.o === 'txt' && /^[416]$/.test(x.s) && t.slice(i).some((r) => r.o === 'ret' && r.a > 0.5 && x.x > r.x && x.x < r.x + r.w && x.y > r.y && x.y < r.y + r.h) ? [x.s] : []));
+    confere(c && !tapados.length, `cartão aceso (${onde}): as casas dele continuam à vista`, tapados);
+  }
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');

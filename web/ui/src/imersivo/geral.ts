@@ -680,6 +680,8 @@ if (enxuto)
     const casas: [string, string][] = [];
     for (const d of semOVetor(p, ds)) {
       const jaTem = new Set(ds.find((x) => x.id === d.id + 1e9)!.apontam?.map(([n]) => n));
+      /** Os números que não acham lugar junto do nó deles: sem um, todos saem, porque o que falta parece um engano. */
+      const numeros: { chave: string; no: Ator; x: Ator }[] = [];
       for (const { no, vetor, k: onde } of nosDasPosicoes(p)) {
         const a = m.get(no);
         if (!a || vetor.id !== d.id) continue;
@@ -693,12 +695,27 @@ if (enxuto)
         // numa folha, embaixo dela: do lado, o número bateria no da vizinha
         const folha = ![...m.keys()].some((k) => k.startsWith(`cena:${d.id + 1e9}:${no.split(':').pop()}>`));
         const doLado = (rx + (4 + 6 * `${onde}`.length) * letra) * (doPai !== undefined && doPai < a.x ? 1 : -1);
-        m.set(`num:${d.id}:0:${onde}`, novo({ forma: 'texto', x: a.x + (folha ? 0 : doLado), y: folha ? a.y + ry + 14 * letra : a.y - ry * 0.5, texto: `${onde}`, tam: 20 * letra, apagado: aqui.length ? 0 : 0.45, camada: 1 }));
+        // com o que o nó guarda escrito em volta dele, o número fica do lado livre, na metade de baixo
+        const notas = [...m].filter(([k]) => k.startsWith(`${no}.r`)).map(([, x]) => x);
+        const embaixo = notas.some((x) => x.y > a.y + ry * 0.9);
+        const [nx, ny] = notas.length && (!folha || embaixo) ? [a.x + (rx + (4 + 6 * `${onde}`.length) * letra) * (notas.some((x) => x.x > a.x + rx * 0.9) ? -1 : 1), a.y + ry * 0.5] : folha ? [a.x, a.y + ry + 14 * letra] : [a.x + doLado, a.y - ry * 0.5];
+        numeros.push({ chave: `num:${d.id}:0:${onde}`, no: a, x: novo({ forma: 'texto', x: nx, y: ny, texto: `${onde}`, tam: 20 * letra, apagado: aqui.length ? 0 : 0.45, camada: 1 }) });
         for (const x of aqui) {
           const lugares: Ator['lugares'] = [[a.x, a.y - ry - 27, 'c'], [a.x + rx + 12, a.y, 'e'], [a.x - rx - 12, a.y, 'd'], [a.x, a.y + ry + 32, 'c'], [a.x, a.y - ry - 49, 'c'], [a.x + rx + 12, a.y + 27, 'e'], [a.x - rx - 12, a.y + 27, 'd']];
           m.set(`indice:${d.id}:${x.nome}`, novo({ forma: 'texto', x: a.x, y: lugares[0][1], texto: x.nome, tam: 24 * Math.max(0.8, letra), peso: 700, apagado: x.longe ? 0.55 : 0, camada: 5, tapa: 1, lugares }));
         }
       }
+      const daArvore = [...m].flatMap(([k, a]) => (k.startsWith(`cena:${d.id + 1e9}:`) && a.forma !== 'aresta' && !k.includes(':nome:') ? [a] : []));
+      const comNotas = [...m.keys()].some((k) => k.startsWith(`cena:${d.id + 1e9}:`) && /\.r\d*(~\d+)?$/.test(k));
+      const bate = ({ no, x }: (typeof numeros)[number]) => daArvore.some((o) => {
+        const [e, dir, cima, baixo] = o.forma === 'texto' ? espacoDe(o) : [o.w / 2, o.w / 2, o.h / 2, o.h / 2];
+        const meia = x.texto.length * x.tam * 0.3;
+        // mais perto de outro nó do que do dele, o número é lido como o do outro
+        const vao = (n: Ator) => Math.hypot(Math.max(0, Math.abs(n.x - x.x) - n.w / 2 - meia), Math.max(0, Math.abs(n.y - x.y) - n.h / 2 - x.tam * 0.4));
+        if (o !== no && o.forma !== 'texto' && vao(o) < vao(no) + 6) return true;
+        return o !== no && x.x + meia > o.x - e - 2 && x.x - meia < o.x + dir + 2 && x.y + x.tam * 0.4 > o.y - cima && x.y - x.tam * 0.4 < o.y + baixo;
+      });
+      if (!comNotas || !numeros.some(bate)) for (const { chave, x } of numeros) m.set(chave, x);
     }
     // o que a linha leu do vetor acende no nó
     if (casas.length) apelidos.set(m, new Map([...(apelidos.get(m) ?? []), ...casas]));
@@ -1192,6 +1209,19 @@ if (enxuto)
       quadros.delete(ultimo);
       break;
     }
+    // o desenho de que o programa mais falou, recolhido só no último pedaço: vale a planta da última cena em que ele estava aberto
+    const usos = new Map<string, number>();
+    for (const s of daLinhaDe) for (const x of new Set([...s].map(papelDe))) usos.set(x, (usos.get(x) ?? 0) + 1);
+    const principal = perdem.find((x) => usos.get(x) === Math.max(...usos.values()));
+    if (plano && principal && planosDe.get(ultimo) === plano) {
+      const doFim = [...new Set(aVista(ultimo).map((d) => papelDe(d.id)))].filter((x) => !daTabela.has(x));
+      const i = passos.findLastIndex((p) => planosDe.get(p)?.lugares.has(principal));
+      const la = planosDe.get(passos[i]);
+      if (la && doFim.every((x) => la.lugares.has(x) || (x !== principal && la.fora.has(x)))) {
+        planosDe.set(ultimo, la);
+        quadros.delete(ultimo);
+      }
+    }
   }
 
   const abertos = new Map<Plano, Map<string, Plano>>();
@@ -1238,6 +1268,11 @@ if (enxuto)
       const [e, r, t, b] = espacoDe(a);
       return [{ x: a.x + (r - e) / 2, y: a.y + (b - t) / 2, w: e + r, h: t + b, nome: k.startsWith('indice:') }];
     });
+    // o nome em cima da caixa de uma variável também é para ler
+    for (const [k, a] of m) if (k.startsWith('nome:') && !a.lugares && a.texto && m.has(`var:${k.slice(5)}`)) {
+      const [e, r, t, b] = espacoDe(a);
+      escritos.push({ x: a.x + (r - e) / 2, y: a.y + (b - t) / 2, w: e + r, h: t + b, nome: true });
+    }
     // as ligações entre os cartões já estão desenhadas: esta não passa por cima delas quando há outro caminho
     const feitos: [number, number][][] = [...m].flatMap(([k, a]) => (a.forma === 'aresta' && a.pontos && k.startsWith('liga:') && !k.startsWith('liga:peca:') && !k.startsWith('liga:casa:') ? [a.pontos] : []));
     const setas = pares.map(({ chave, a, b, k, para }) => {
@@ -1362,7 +1397,7 @@ if (enxuto)
       } else nota(m, 'saida', variaveisDe(e.passo).length ? 'nenhuma saída ainda' : 'nenhuma variável ainda', 0, 0);
     } else if (e.fim && !m.has('saida') && !saidaViva?.inteira) {
       // no fim, o que o programa escreveu
-      const f = cenaDoFim(e, plano, melhor.doPedaco ? ms.map((x) => x.papel) : null);
+      const f = cenaDoFim(e, plano, melhor.doPedaco ? ms.map((x) => x.papel) : null, m);
       const n = f.linhas.length;
       f.linhas.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: f.x0, y: f.y0 + i * f.salto, anc: 'e', texto: l, tam: f.tam, peso: 500 })));
       if (n) {
@@ -1378,10 +1413,11 @@ if (enxuto)
     return g;
   };
   /** A cena do fim: a parte das estruturas, a saída em cima ou do lado dela e o alto que a saída toma. */
-  interface CenaDoFim extends Enquadre, ReturnType<typeof saidaNoEspaco> { doLado: boolean; alto: number; x0: number; y0: number }
+  interface CenaDoFim extends Enquadre, ReturnType<typeof saidaNoEspaco> { doLado: boolean; alto: number; x0: number; y0: number; riscada?: boolean }
   const zoomDe = (w: number, h: number) => Math.min(vista.w / Math.max(w + (estreita ? 36 : 110), estreita ? 400 : 700), vista.h / Math.max(h + 16, estreita ? 520 : 430));
   /** Com a saída do lado ou num vão, a cena não encolhe para ela caber em cima. Vale a que deixa a letra maior sem tirar as estruturas de onde elas estavam. `papeis`: os que ficaram na cena. */
-  const cenaDoFim = (e: Estado, plano: Plano, papeis: string[] | null): CenaDoFim => {
+  const cenaDoFim = (e: Estado, plano: Plano, papeis: string[] | null, m: Atores): CenaDoFim => {
+    const setas = [...m.values()].flatMap((a) => (a.forma === 'aresta' && a.pontos && a.alfa > 0.1 ? [a.pontos] : []));
     const toda: Enquadre = { x: 0, y: 0, w: plano.planta.w, h: plano.planta.h };
     const antes = quadroDoMomento(e.passo) ?? toda;
     const zoomAntes = zoomDe(antes.w, antes.h + MESA);
@@ -1409,8 +1445,14 @@ if (enxuto)
         for (const [x, y] of onde) {
           if (!n || cheias.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 + vao * 0.7 && Math.abs(q.y - y) < (q.h + h) / 2 + vao * 0.4)) continue;
           const [x0, x1, y0, y1] = [Math.min(c.x - c.w / 2, x - w / 2), Math.max(c.x + c.w / 2, x + w / 2), Math.min(c.y - c.h / 2, y - h / 2), Math.max(c.y + c.h / 2, y + h / 2)];
-          opcoes.push({ ...s, x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0, doLado: true, alto: MESA, x0: x - w / 2, y0: y - h / 2 + s.salto * 1.5 + 12 });
+          opcoes.push({ ...s, riscada: setas.some((ps) => atras(ps, [{ x, y, w, h }], 0) > 4), x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0, doLado: true, alto: MESA, x0: x - w / 2, y0: y - h / 2 + s.salto * 1.5 + 12 });
         }
+      }
+      // sem vão livre de seta, menos linhas em cima encolhem menos a cena
+      if (opcoes.some((f) => f.riscada)) {
+        const s = saidaNoEspaco(e.saida, larg - 30, 130 * k, 28 * k);
+        const n = s.linhas.length;
+        opcoes.push({ ...s, ...c, doLado: false, alto: Math.max(MESA, (estreita ? 90 : 74) + (n + 1) * s.salto), x0: c.x - s.larg / 2, y0: c.y - c.h / 2 - 34 - n * s.salto });
       }
       for (const f of opcoes) {
         const zoom = zoomDe(f.w, f.h + f.alto);
@@ -1418,7 +1460,7 @@ if (enxuto)
           const l = plano.lugares.get(x);
           return l ? [Math.abs((l.x - f.x) * zoom - (l.x - antes.x) * zoomAntes) / vista.w, Math.abs((l.y - f.y + f.alto / 2) * zoom - (l.y - antes.y + MESA / 2) * zoomAntes) / vista.h] : [];
         }));
-        const vale = Math.min(zoom, zoomAntes * 1.15) * (anda > 0.24 ? 0.8 : 1) * (f.doLado ? 0.94 : 1) * (f.doLado && f.x0 < antes.x - antes.w / 4 ? 0.95 : 1) * (/^as? últimas?/.test(f.titulo) ? 0.92 : 1);
+        const vale = Math.min(zoom, zoomAntes * 1.15) * (anda > 0.24 ? 0.8 : 1) * (f.doLado ? 0.94 : 1) * (f.doLado && f.x0 < antes.x - antes.w / 4 ? 0.95 : 1) * (/^as? últimas?/.test(f.titulo) ? 0.92 : 1) * (f.riscada ? 0.7 : 1);
         if (vale > nota + 1e-6) [melhor, nota] = [f, vale];
       }
     }

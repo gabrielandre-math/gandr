@@ -7,6 +7,7 @@ import { andaresDe, apertar, arvoreDeitada, deLado, deOutroJeito, emDuasColunas,
 import { deOutroEixo, ehRef, variaveisDe, type Apontado, type Cena, type Desenho, type Passo, type Peca, type Valor, type Variavel } from './rastro';
 import { letrasDe } from './casas';
 import { emCasa, emTexto, naChave, nomeDeObjeto } from './nome';
+import { donosDosTextos } from './nomes';
 import { achatar, dobrar, ehNo, fileirasDeNos, soArvore } from './nucleo';
 
 export const CASA = 78;
@@ -634,7 +635,7 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
       if (d.cena && !vistos.has(d.cena)) {
         vistos.add(d.cena);
         for (const x of t.dobradas.get(d.id) ?? []) {
-          const c = dobrar(naTela(d, false), x.porLinha);
+          const c = dobrar(naTela(d, false), x.porLinha, donosDosTextos(d));
           [x.w, x.h] = [Math.max(x.w, c.largura), Math.max(x.h, c.altura)];
         }
       }
