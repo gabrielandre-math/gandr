@@ -4379,6 +4379,173 @@ enquanto nao feitos.vazio() {
   }
 }
 
+// quando falta espaço, encurta a ligação, não a letra; e o que tem espaço de sobra fica como estava
+/** O tamanho, em px da tela, de uma letra deste tamanho na cena. */
+const naTelaDe = ({ tela, tam, camera }) => { const v = m.vistaDe(tela); return tam * Math.min(v.w / camera.w, v.h / camera.h) * tela.aumento; };
+/** O vão entre dois vértices vizinhos, em tamanhos de vértice. */
+const soltura = (c) => {
+  const nos = chavesDe(c, /^cena:\d+:(gv\d+#0|o\d+)$/).map(([, a]) => a);
+  const vaos = nos.map((a) => Math.min(...nos.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y))) / a.h);
+  return vaos.sort((a, b) => a - b)[vaos.length >> 1];
+};
+{
+  const cheia = await cenasDe(`var ruas: vetor<(inteiro, inteiro)[]> = [[(1, 14), (2, 25)], [(3, 31), (4, 12)], [(4, 18), (5, 27)], [(6, 11)], [(6, 16), (7, 22)], [(7, 19)], [(8, 33)], [(8, 15)], []];
+var zona = ["norte", "norte", "sul", "leste", "sul", "oeste", "leste", "sul", "norte"];
+var chegou = vetor(9, 999);
+var veio = vetor(9, -1);
+chegou[0] = 0;
+var vez = [0];
+var passei = vetor(9, falso);
+enquanto vez.tamanho() > 0 {
+    var r = vez.removerPrimeiro();
+    passei[r] = verdadeiro;
+    escreva(zona[r], chegou[r]);
+    para cada (w, metros) em ruas[r] {
+        se chegou[r] + metros < chegou[w] { chegou[w] = chegou[r] + metros; veio[w] = r; vez.adicionar(w); }
+    }
+}
+escreva(chegou[8]);
+`);
+  const sozinha = await cenasDe(`var ruas: vetor<(inteiro, inteiro)[]> = [[(1, 14), (2, 25)], [(3, 31), (4, 12)], [(4, 18), (5, 27)], [(6, 11)], [(6, 16), (7, 22)], [(7, 19)], [(8, 33)], [(8, 15)], []];
+var passei = vetor(9, falso);
+funcao anda(r: inteiro) { passei[r] = verdadeiro; para cada (w, metros) em ruas[r] { se nao passei[w] { anda(w); } } }
+anda(0);
+`);
+  const medidas = (xs, onde) => {
+    const { tela, cenas } = xs.find((x) => x.onde === onde);
+    const c = cenas[cenas.length >> 1];
+    return { solta: soltura(c), letra: Math.min(...chavesDe(c, /^cena:\d+:gv\d+#0$/).map(([, a]) => naTelaDe({ tela, tam: a.tam, camera: c.camera }))) };
+  };
+  for (const [onde, minimo] of [['telefone', 9], ['computador', 15]]) {
+    const { letra } = medidas(cheia, onde);
+    confere(letra >= minimo, `grafo com a tela cheia (${onde}): as ligações encurtam antes da letra`, letra);
+  }
+  const [apertada, larga] = [cheia, sozinha].map((xs) => medidas(xs, 'computador').solta);
+  confere(apertada < larga * 0.9 && larga > 2.2, 'grafo sozinho no computador: as ligações continuam compridas', [apertada, larga]);
+}
+
+// um dicionário de funções só diz as chaves, que é por onde se escolhe; um de contas continua com os valores
+for (const [funcoes, codigo] of [[true, `var tarifas = {
+    "meia": (v: inteiro) => { var x = v / 2; se x < 3 { x = 3; } retorna x; },
+    "idoso": (v: inteiro) => { var x = v; enquanto x > 4 { x -= 2; } retorna x - 4; },
+    "cheia": (v: inteiro) => { var x = v; se x > 90 { x = 90; } retorna x; }
+};
+para cada t em ["meia", "cheia", "idoso"] { escreva(t, tarifas[t](11)); }
+`], [false, `var tarifas = {"meia": 5, "idoso": 0, "cheia": 11};
+para cada t em ["meia", "cheia", "idoso"] { escreva(t, tarifas[t]); }
+`]]) for (const { onde, cenas } of await cenasDe(codigo)) {
+  const textos = cenas.at(-2).atores;
+  const dela = [...textos].filter(([k, a]) => /^(casa|peca|par|valor):/.test(k) && a.texto).map(([, a]) => a.texto);
+  confere(dela.some((s) => s.includes('idoso')) && !dela.some((s) => s.includes('=>')), `dicionário ${funcoes ? 'de funções' : 'de contas'} (${onde}): as chaves, e nenhum corpo de função`, dela);
+  confere(funcoes || dela.includes('11'), `dicionário de contas (${onde}): os valores continuam`, dela);
+}
+
+// a função que outra recebeu diz, no telefone, o que ela guarda, sem reticências; a curta aparece inteira
+{
+  const codigo = `tipo Antes = funcao(inteiro[], inteiro[]): inteiro;
+funcao pela(faixa: inteiro): Antes { retorna (x: inteiro[], y: inteiro[]) => x[faixa] * 10 - y[faixa] * 10; }
+funcao juntas(partes: Antes[]): Antes {
+    retorna funcao(x: inteiro[], y: inteiro[]): inteiro {
+        var t = 0;
+        para cada f em partes { t += f(x, y); }
+        retorna t;
+    };
+}
+funcao primeiro(notas: inteiro[][], f: Antes): inteiro[] {
+    var fica = notas[0];
+    para cada linha em notas { se f(linha, fica) < 0 { fica = linha; } }
+    retorna fica;
+}
+var turma = [[4, 7, 1], [9, 2, 5], [6, 8, 3]];
+escreva(primeiro(turma, juntas([pela(1), pela(2)])));
+`;
+  for (const { onde, cenas } of await cenasDe(codigo)) {
+    const vistos = new Set(cenas.flatMap((c) => [...c.atores].filter(([k]) => /:(corpo\.)?f(:\d+)?$/.test(k) || k === 'var:f').map(([, a]) => a.texto).filter(Boolean)));
+    confere(onde !== 'telefone' || ([...vistos].some((s) => s.includes('faixa = 1')) && ![...vistos].some((s) => s.includes('…'))), `função recebida (${onde}): o que ela guarda, inteiro`, [...vistos]);
+  }
+}
+
+// a lista de um laço que virou uma tira no telefone: dois itens inteiros em vez de três cortados
+{
+  const { cenas } = (await cenasDe(`classe Ponto { nome: texto; x: inteiro; antes: Ponto?; depois: Ponto?; construtor(nome: texto, x: inteiro) { isto.nome = nome; isto.x = x; isto.antes = nulo; isto.depois = nulo; } }
+funcao poe(p: Ponto?, q: Ponto): Ponto {
+    se p == nulo { retorna q; }
+    se q.x < p!.x { p!.antes = poe(p!.antes, q); } senao { p!.depois = poe(p!.depois, q); }
+    retorna p!;
+}
+var topo: Ponto? = nulo;
+para cada (nome, x) em [("mirante", 50), ("ladeira", 20), ("coreto", 70), ("chafariz", 60), ("capela", 90), ("ponte", 10), ("moinho", 95)] { topo = poe(topo, novo Ponto(nome, x)); }
+funcao fundo(p: Ponto?): inteiro { se p == nulo { retorna 0; } retorna 1 + maximo(fundo(p!.antes), fundo(p!.depois)); }
+escreva(fundo(topo));
+`)).find((x) => x.onde === 'telefone');
+  const cortados = new Set(cenas.flatMap((c) => (chavesDe(c, /^recolhida:.*:nome$/).length ? chavesDe(c, /^peca:\d+:\d+$/).filter(([, a]) => a.texto.includes('…')).map(([, a]) => a.texto) : [])));
+  confere(!cortados.size, 'tira da lista do laço no telefone: os pares aparecem inteiros', [...cortados]);
+}
+
+// um vetor de fichas tem uma forma só do começo ao fim, e o de listas continua com os baldes
+for (const [fichas, codigo] of [[true, `classe Peca { nome: texto; prox: Peca?; construtor(nome: texto, prox: Peca?) { isto.nome = nome; isto.prox = prox; } }
+var gavetas: vetor<Peca?> = vetor(4, nulo);
+funcao poe(nome: texto) { var g = nome.tamanho() % 4; gavetas[g] = novo Peca(nome, gavetas[g]); }
+para cada n em ["porca", "arruela", "prego", "bucha", "mola", "trinco"] { poe(n); }
+escreva(gavetas[1]!.nome);
+`], [false, `var gavetas: inteiro[][] = [[] para cada k em 0..4];
+para cada n em [13, 4, 22, 9, 17, 30] { gavetas[n % 4].adicionar(n); }
+para cada g em gavetas { escreva(g); }
+`]]) for (const { onde, cenas } of await cenasDe(codigo)) {
+  const formas = new Set(cenas.flatMap(({ ev: { para: { passo: p } } }) => p.desenhos.filter((d) => d.id === refDe(p, 'gavetas')).map((d) => d.forma)));
+  confere(fichas ? formas.size === 1 : [...formas].some((f) => f !== 'vetor'), `gavetas de ${fichas ? 'fichas' : 'listas'} (${onde}): ${fichas ? 'uma forma só' : 'não viram um vetor comum'}`, [...formas]);
+}
+
+// a seta de uma casa até o cartão passa por fora da árvore, e não por dentro dela
+{
+  const codigo = `registro Senha { hora: inteiro; mesas: inteiro; }
+classe Guiche {
+    senhas: Senha[] = [];
+    pega(s: Senha) {
+        isto.senhas.adicionar(s);
+        var k = isto.senhas.tamanho() - 1;
+        enquanto k > 0 e isto.senhas[(k - 1) / 2].hora > isto.senhas[k].hora {
+            isto.senhas[(k - 1) / 2], isto.senhas[k] = isto.senhas[k], isto.senhas[(k - 1) / 2];
+            k = (k - 1) / 2;
+        }
+    }
+}
+classe Multa { quem: texto; valor: inteiro; construtor(quem: texto, valor: inteiro) { isto.quem = quem; isto.valor = valor; } }
+var guiches: dicionario<texto, Guiche> = {:};
+var multas: Multa[] = [];
+para cada (nome, hora) em [("caixa", 9), ("gerente", 7), ("caixa", 4), ("caixa", 6), ("gerente", 3), ("caixa", 2)] {
+    se nao guiches.contem(nome) { guiches[nome] = novo Guiche(); }
+    guiches[nome].pega(Senha(hora, hora % 3));
+    se hora % 2 == 1 { multas.adicionar(novo Multa(nome, hora * 5)); }
+}
+escreva(multas.tamanho());
+`;
+  for (const { onde, cenas } of await cenasDe(codigo)) {
+    const passam = new Set();
+    let vistas = 0;
+    for (const c of cenas) {
+      const nos = chavesDe(c, /^cena:\d+:(o\d+|hn?\d+|av\d+)/).filter(([, a]) => a.forma === 'disco' || a.forma === 'bloco').map(([, a]) => a);
+      const setas = [...c.atores].filter(([k, a]) => a.forma === 'aresta' && a.pontos && !k.startsWith('cena:') && !k.startsWith('chamada'));
+      if (!nos.length || !setas.length) continue;
+      vistas++;
+      for (const [k, a] of setas) if (a.pontos.slice(1).some(([x, y], i) => [0.2, 0.4, 0.6, 0.8].some((u) => nos.some((n) => Math.hypot(a.pontos[i][0] + (x - a.pontos[i][0]) * u - n.x, a.pontos[i][1] + (y - a.pontos[i][1]) * u - n.y) < n.w / 2)))) passam.add(k);
+    }
+    confere(vistas && !passam.size, `seta entre caixas (${onde}): por fora da árvore`, [vistas, [...passam]]);
+  }
+}
+
+// o que entra enquanto a câmera ainda abre não aparece pela metade na beira da tela
+{
+  const codigo = `var a = 1;
+var nomes = ["abacateiro", "bananeira", "cajueiro", "dendezeiro", "embaubeira", "figueira", "goiabeira"];
+escreva(nomes[a]);
+`;
+  for (const { onde, tela, arranjo, cenas } of await cenasDe(codigo)) {
+    const fora = cenas.flatMap(({ ev }) => [0.3, 0.5, 0.7].flatMap((u) => m.quadro(arranjo, ev, u, '', { tema: m.TEMAS.escuro, tela, medir, semLegenda: true }).filter((t) => t.o === 'txt' && t.a > 0.4 && t.al === 'c' && t.s.trim() && (t.x < 0 || t.x > tela.w)).map((t) => `${ev.tipo} ${u} ${t.s}`)));
+    confere(!fora.length, `câmera que abre (${onde}): nada fora da tela`, fora.slice(0, 5));
+  }
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');
