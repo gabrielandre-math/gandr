@@ -102,7 +102,22 @@ function formasDaVaga(v: Vaga): Forma[] {
   const deTodas = grandes.length > 1 ? dela.filter((f) => grandes.every((x) => x.formas.has(f.id))) : [];
   return deTodas.length ? deTodas : dela;
 }
+/** As formas que só entram quando a letra ficaria difícil sem elas: o grafo e a árvore com as ligações curtas e o plano com os pontos mais perto. */
+const APERTADAS = new Set(['perto', 'baixa', 'curto']);
+/** Com a letra deste tamanho, elas não são precisas. */
+const FOLGADA = { pc: 0.42, telefone: 0.37 };
 export function planejar(vs: Vagas, pesos: Map<string, number>, vista: Vista, folgas: Folgas, crescer: boolean, lugarDe: (papel: string) => number = () => 0, fixas?: Fixas): Plano {
+  const comTodas = () => planejarCom(vs, pesos, vista, folgas, crescer, lugarDe, fixas);
+  if (![...vs.values()].some((v) => [...v.formas.keys()].some((id) => APERTADAS.has(id)))) return comTodas();
+  const sem: Vagas = new Map([...vs].map(([papel, v]) => {
+    const formas = new Map([...v.formas].filter(([id]) => !APERTADAS.has(id)));
+    return [papel, formas.size === v.formas.size ? v : { ...v, formas }];
+  }));
+  const solta = planejarCom(sem, pesos, vista, folgas, crescer, lugarDe, fixas);
+  const plano = solta.planta.menor >= FOLGADA[vista.estreita ? 'telefone' : 'pc'] ? solta : comTodas();
+  return { ...plano, vs };
+}
+function planejarCom(vs: Vagas, pesos: Map<string, number>, vista: Vista, folgas: Folgas, crescer: boolean, lugarDe: (papel: string) => number = () => 0, fixas?: Fixas): Plano {
   // sempre na mesma ordem: a estrutura que segue na cena de um pedaço para o outro não troca de lado
   const papeis = [...vs.keys()].sort((a, b) => lugarDe(a) - lugarDe(b));
   const daVaga = papeis.map((x) => formasDaVaga(vs.get(x)!).filter((f, i, fs) => !i || f.k < 1 || !fs.slice(0, i).some((g) => g.w <= f.w && g.h <= f.h && g.letra * g.k >= f.letra * f.k && g.perde <= f.perde)));

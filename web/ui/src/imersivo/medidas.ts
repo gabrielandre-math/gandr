@@ -60,6 +60,8 @@ export interface Tamanhos {
   metade: Map<number, { ate: number; itens: number; tabela: [number, number] }>;
   /** Dos desenhos que ficam menores depois de prontos (o nó solto que entrou na lista): a partir de que passo, e o maior que ficam daí em diante. */
   prontas: Map<number, { de: number; w: number; h: number }>;
+  /** As árvores que nunca chegam a ter muitos andares. */
+  rasas: Set<number>;
   /** De cada grafo que pode vir com as ligações mais curtas, o quanto elas encurtam. */
   encurta: Map<number, Encurta>;
   /** Os vetores que guardam uma tabela, com o tanto de casas de cada linha dela. */
@@ -691,7 +693,7 @@ function verQuadro(q: Quadro, xs: Valor[]) {
 const ehQuadro = (q: Quadro, itens: number) => q.serve && !(q.cresce && q.palavras && itens > 2 * Math.max(0, ...q.tamanhos)) && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), porNumero: new Map(passos.map((p) => [p.passo, p])), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), prontas: new Map(), encurta: new Map(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), chaveComposta: new Set(), parDePares: new Set(), soChaves: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), porNumero: new Map(passos.map((p) => [p.passo, p])), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), prontas: new Map(), encurta: new Map(), rasas: new Set(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), chaveComposta: new Set(), parDePares: new Set(), soChaves: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   const ultimos = new Map<string, Valor[]>();
@@ -816,6 +818,9 @@ for (const n of d.nomes) (deCadaNome.get(n) ?? deCadaNome.set(n, new Set()).get(
   /** As árvores que chegam a ter muitos andares e são mais altas do que largas. */
   const fundas = new Set(estreita ? [] : passos.flatMap((p) => p.desenhos.flatMap((d) => (d.forma === 'árvore' && d.cena && d.cena.altura > d.cena.largura * 0.8 && andaresDe(d.cena) >= FUNDA && arvoreDeitada(d) ? [d.id] : []))));
   t.encurta = acharCurtos(passos, estreita);
+  const andares = new Map<number, number>();
+  for (const p of passos) for (const d of p.desenhos) if (d.forma === 'árvore' && d.cena) maior(andares, d.id, fileirasDeNos(d.cena).fs.length);
+  t.rasas = new Set([...andares].flatMap(([id, n]) => (n < 5 ? [id] : [])));
   t.fases = emFases(passos, estreita).map((ps, i) => {
     for (const p of ps) t.faseDe.set(p, i);
     return medirCenas(ps, estreita, fundas, t.encurta);

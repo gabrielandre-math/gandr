@@ -361,7 +361,7 @@ export function blocosDaCena(desenho: Desenho, p: Passo, t: Tamanhos, estreita: 
   if (lugarDasNotas) formas.push({ ...blocoDaCena(d, notasEmbaixo(d) ?? inteira, lugarDasNotas, t, p, g, daChamada.get(p), apagadas), id: 'notas', perde: 0.14 });
   // andares demais: eles se aproximam, para os nós não encolherem
   const lugarBaixo = c.achatada.get(d.id);
-  if (lugarBaixo) formas.push({ ...blocoDaCena(d, achatar(inteira, estreita) ?? inteira, lugarBaixo, t, p, g, daChamada.get(p), apagadas), id: 'achatada', perde: 0.05 });
+  if (lugarBaixo) formas.push({ ...blocoDaCena(d, achatar(inteira, estreita) ?? inteira, lugarBaixo, t, p, g, daChamada.get(p), apagadas), id: t.rasas.has(d.id) ? 'baixa' : 'achatada', perde: 0.05 });
   const [curto, lugarCurto] = [t.encurta.get(d.id), c.perto.get(d.id)];
   const junta = curto && lugarCurto ? chegarPerto(d, curto) : null;
   if (junta) formas.push({ ...blocoDaCena(d, junta, [Math.max(lugarCurto![0], junta.largura), Math.max(lugarCurto![1], junta.altura)], t, p, g, daChamada.get(p), apagadas), id: 'perto', perde: 0.05 });
