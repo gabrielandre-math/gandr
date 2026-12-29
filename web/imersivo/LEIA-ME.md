@@ -25,6 +25,9 @@ No editor é o botão Assistir (F7): grava a execução e mostra o algoritmo aco
 ## Os testes
 
 - `node web/testes/cenas.mjs`: 26 programas que o motor nunca viu e os de `exemplos/`, no computador e no telefone.
+- `node web/testes/alcance.mjs`: os 1.035 programas de `web/testes/catalogo`; todos têm de virar cena.
+- `node web/testes/verdade.mjs`: compara cada momento desses programas com a memória gravada: valores, frases, e o lugar de cada nome e número.
+- `node web/testes/qualidade.mjs`: conta letra pequena, texto cortado e estrutura que muda de lugar. Falha se passar do teto de `qualidade.json`.
 - `node web/testes/assistir.mjs`: o botão, o teclado e a página de fora, num navegador de verdade.
 
 Os gestos de cada ação estão em [gramatica-visual.md](gramatica-visual.md).

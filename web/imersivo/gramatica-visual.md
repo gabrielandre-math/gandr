@@ -57,6 +57,10 @@ A primeira vez de cada coisa é devagar. O que se repete igual anda mais depress
 - variáveis simples ficam em caixas;
 - as funções abertas ficam numa linha no alto;
 - sem variável nenhuma, aparece a saída.
+- uma matriz ou uma lista de vizinhos só vira grafo quando o programa anda por ela como grafo; senão continua matriz ou lista;
+- campos que apontam um para o outro (x.a.b é x) formam uma lista dupla, com qualquer nome de campo;
+- o objeto que está em duas estruturas aparece nas duas;
+- o nó mostra o campo que o programa compara, e a chamada que espera mostra o que ainda vai usar na volta.
 
 ## O que não cabe
 
@@ -70,6 +74,7 @@ A primeira vez de cada coisa é devagar. O que se repete igual anda mais depress
 - **Cena maior que a tela:** a câmera vai até o que está em uso. No fim ela mostra tudo.
 - **Nome que ficaria cortado ou encoberto:** o nome de uma variável num vértice ou num objeto procura lugar livre em volta dele. A câmera abre até caber tudo. Na cena maior que a tela, o que passaria pela beira some.
 - **Variável escrita num vértice:** não repete o valor numa caixa.
+- **Falta de espaço no telefone:** encolhe primeiro o que a linha não usa. A estrutura em uso fica com o maior lugar.
 - **Frase comprida:** diminui até caber em duas linhas.
 
 ## No editor e na landing
