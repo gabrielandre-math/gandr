@@ -1,0 +1,72 @@
+// Totem de lanchonete: menu e uma arvore, o caminho ate aqui e uma pilha
+// e a sacola e um dicionario. Os toques do cliente vem numa fila
+abstrata classe Item {
+    titulo: texto;
+    construtor(titulo: texto) { isto.titulo = titulo; }
+    abstrato rotulo(): texto;
+}
+
+classe Produto herda Item {
+    preco: inteiro;
+    construtor(titulo: texto, preco: inteiro) {
+        super.construtor(titulo);
+        isto.preco = preco;
+    }
+    @sobrescreve
+    rotulo(): texto { retorna "${isto.titulo} (${isto.preco})"; }
+}
+
+classe Menu herda Item {
+    dentro: Item[] = [];
+    construtor(titulo: texto, dentro: Item[]) {
+        super.construtor(titulo);
+        isto.dentro = dentro;
+    }
+    @sobrescreve
+    rotulo(): texto { retorna isto.titulo + "/"; }
+}
+
+var inicio = novo Menu("inicio", [
+    novo Menu("lanches", [novo Produto("x-tudo", 28), novo Produto("misto", 12)]),
+    novo Menu("bebidas", [
+        novo Menu("sucos", [novo Produto("caju", 9), novo Produto("uva", 10)]),
+        novo Produto("agua", 5)
+    ])
+]);
+
+funcao contaProdutos(i: Item): inteiro {
+    se i é Produto { retorna 1; }
+    var n = 0;
+    se i é Menu {
+        para cada x em i.dentro { n += contaProdutos(x); }
+    }
+    retorna n;
+}
+
+var aberto: Menu[] = [inicio];
+var sacola: dicionario<texto, inteiro> = {:};
+var conta = 0;
+escreva("produtos no totem:", contaProdutos(inicio));
+
+// numero entra ou compra, "<" volta, "x" tira o ultimo tipo da sacola
+var toques = ["0", "0", "<", "1", "0", "1", "1", "<", "1", "<", "<", "0", "1"];
+enquanto nao toques.vazio() {
+    var toque = toques.remover(0);
+    var tela = aberto.ultimo();
+    se toque == "<" {
+        se aberto.tamanho() == 1 { escreva("ja esta no inicio"); }
+        senao { aberto.removerUltimo(); }
+        continua;
+    }
+    var alvo = tela.dentro[inteiro(toque)];
+    se alvo é Menu {
+        aberto.empilhar(alvo);
+        escreva([m.titulo para cada m em aberto].juntar(" > "), [x.rotulo() para cada x em alvo.dentro]);
+    } senao se alvo é Produto {
+        sacola[alvo.titulo] = sacola.obter(alvo.titulo, 0) + 1;
+        conta += alvo.preco;
+        escreva("+", alvo.titulo);
+    }
+}
+para cada (nome, q) em sacola { escreva("${q}x ${nome}"); }
+escreva("total:", conta, "reais");

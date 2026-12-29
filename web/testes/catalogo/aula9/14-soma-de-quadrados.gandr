@@ -1,0 +1,27 @@
+// PD: menor quantidade de quadrados perfeitos que somam n
+var alvo = 12;
+var qtd = vetor(alvo + 1, 0);
+var usou = vetor(alvo + 1, 0);
+
+para n de 1 ate alvo {
+    qtd[n] = n;
+    usou[n] = 1;
+    var r = 2;
+    enquanto r * r <= n {
+        se qtd[n - r * r] + 1 < qtd[n] {
+            qtd[n] = qtd[n - r * r] + 1;
+            usou[n] = r;
+        }
+        r++;
+    }
+}
+escreva("tabela:", qtd);
+
+// volta pela tabela para saber quais foram
+var resto = alvo;
+var partes: texto[] = [];
+enquanto resto > 0 {
+    partes.adicionar("${usou[resto]}x${usou[resto]}");
+    resto -= usou[resto] * usou[resto];
+}
+escreva(alvo, "=", partes.juntar(" + "));

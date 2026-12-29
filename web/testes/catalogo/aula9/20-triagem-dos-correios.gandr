@@ -1,0 +1,64 @@
+// Triagem: a trie de digitos diz o carteiro pelo comeco do CEP.
+// cada carteiro tem uma pilha de cartas (a ultima posta sai primeiro)
+classe Digito {
+    filhos: (Digito?)[] = vetor(4, nulo);
+    carteiro: inteiro = -1;
+}
+
+const CARTEIROS = ["Rui", "Sonia", "Tito"];
+var topo = novo Digito();
+
+funcao regra(comeco: texto, quem: inteiro) {
+    var no_ = topo;
+    para cada ch em comeco {
+        var d = inteiro(ch);
+        se no_.filhos[d] == nulo { no_.filhos[d] = novo Digito(); }
+        no_ = no_.filhos[d]!;
+    }
+    no_.carteiro = quem;
+}
+
+// anda o quanto der e lembra a ultima regra que serviu
+funcao destino(cep: texto): inteiro {
+    var no_: Digito? = topo;
+    var serve = -1;
+    var i = 0;
+    enquanto no_ != nulo {
+        se no_.carteiro >= 0 { serve = no_.carteiro; }
+        se i == cep.tamanho() { sustar; }
+        no_ = no_.filhos[inteiro(cep[i])];
+        i++;
+    }
+    retorna serve;
+}
+
+regra("1", 0);
+regra("12", 1);
+regra("20", 2);
+regra("123", 0);
+
+var sacos: texto[][] = [[], [], []];
+var devolver: texto[] = [];
+para cada cep em ["1101", "1203", "2011", "1230", "3300", "1212", "2030", "2103"] {
+    var q = destino(cep);
+    se q < 0 {
+        devolver.adicionar(cep);
+        escreva(cep, "sem carteiro");
+    } senao {
+        sacos[q].empilhar(cep);
+        escreva(cep, "vai com", CARTEIROS[q]);
+    }
+}
+
+escreva("--- entrega, uma carta de cada por rodada");
+var rodada = 1;
+enquanto algum(sacos, (s) => nao s.vazio()) {
+    var saiu: texto[] = [];
+    para c em 0..3 {
+        se sacos[c].vazio() { continua; }
+        saiu.adicionar(CARTEIROS[c] + " " + sacos[c].removerUltimo());
+    }
+    escreva("rodada ${rodada}:", saiu.juntar(", "));
+    rodada++;
+}
+escreva("devolvidas:", devolver);

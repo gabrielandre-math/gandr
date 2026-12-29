@@ -1,0 +1,18 @@
+// 1, 11, 21, 1211, 111221... cada termo le em voz alta o anterior
+// a leitura tambem e recursiva: conta um bloco e chama para o resto
+funcao le(s: texto): texto {
+    se s.tamanho() == 0 { retorna ""; }
+    var n = 1;
+    enquanto n < s.tamanho() e s[n] == s[0] { n++; }
+    retorna texto(n) + texto(s[0]) + le(s.fatiar(n, s.tamanho()));
+}
+
+funcao termo(k: inteiro): texto {
+    se k == 1 { retorna "1"; }
+    var anterior = termo(k - 1);
+    var este = le(anterior);
+    escreva("${anterior} se le ${este}");
+    retorna este;
+}
+
+escreva("sexto termo:", termo(6));

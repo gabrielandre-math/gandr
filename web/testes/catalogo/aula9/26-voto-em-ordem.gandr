@@ -1,0 +1,63 @@
+// Eleicao do gremio com voto em ordem de preferencia.
+// Cada candidato tem uma urna (lista de cedulas). O menos votado sai e as
+// cedulas dele passam para o proximo nome que ainda esta no pareo.
+var cedulas = [
+    "Iris Joca Kely",
+    "Iris Kely Joca",
+    "Joca Kely Iris",
+    "Kely Joca Iris",
+    "Leo Joca Iris",
+    "Joca Leo Kely",
+    "Kely Leo Joca",
+    "Iris Leo Kely",
+    "Leo Kely Joca"
+];
+
+var urnas: dicionario<texto, texto[][]> = {"Iris": [], "Joca": [], "Kely": [], "Leo": []};
+para cada c em cedulas {
+    var nomes = c.dividir(" ");
+    urnas[nomes[0]].adicionar(nomes);
+}
+
+funcao apura(): (texto, texto) {
+    var frente, atras = "", "";
+    para cada (nome, votos) em urnas {
+        se frente == "" ou votos.tamanho() > urnas[frente].tamanho() { frente = nome; }
+        se atras == "" ou votos.tamanho() <= urnas[atras].tamanho() { atras = nome; }
+    }
+    retorna (frente, atras);
+}
+
+var turno = 1;
+var eleito: texto? = nulo;
+enquanto eleito == nulo {
+    escreva("--- turno ${turno}");
+    para cada (nome, votos) em urnas {
+        escreva("{:<5}{}".formatar(nome, "|".repetir(votos.tamanho())));
+    }
+    var (frente, atras) = apura();
+    se urnas[frente].tamanho() * 2 > cedulas.tamanho() {
+        eleito = frente;
+    } senao {
+        var sobra = urnas[atras];
+        urnas.remover(atras);
+        escreva("sai", atras);
+        enquanto nao sobra.vazio() {
+            var ced = sobra.removerUltimo();
+            para cada nome em ced {
+                se nome em urnas {
+                    urnas[nome].adicionar(ced);
+                    escreva("  uma cedula vai para", nome);
+                    sustar;
+                }
+            }
+        }
+        turno++;
+    }
+}
+escreva("eleita(o):", eleito ?? "ninguem", "no turno", turno);
+escreva("quem ficou ate o fim:");
+para cada (nome, votos) em urnas {
+    var primeiras = [v para cada v em votos se v[0] == nome].tamanho();
+    escreva("  ${nome}: ${primeiras} de primeira e ${votos.tamanho() - primeiras} herdados");
+}

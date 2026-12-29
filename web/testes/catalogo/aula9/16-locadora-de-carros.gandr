@@ -1,0 +1,84 @@
+// Trabalho: locadora. Patio = lista ligada (o ultimo que chega sai primeiro),
+// devolucoes = heap pelo dia, clientes = dicionario
+classe Carro {
+    placa: texto;
+    kmTotal: inteiro = 0;
+    proximo: Carro? = nulo;
+    construtor(placa: texto) { isto.placa = placa; }
+}
+
+classe Aluguel {
+    volta: inteiro;
+    cliente: texto;
+    carro: Carro;
+    construtor(volta: inteiro, cliente: texto, carro: Carro) {
+        isto.volta = volta;
+        isto.cliente = cliente;
+        isto.carro = carro;
+    }
+}
+
+classe Locadora {
+    patio: Carro? = nulo;
+    ruas: Aluguel[] = [];
+    gastos: dicionario<texto, inteiro> = {:};
+
+    estaciona(c: Carro) {
+        c.proximo = isto.patio;
+        isto.patio = c;
+    }
+
+    aluga(hoje: inteiro, cliente: texto, dias: inteiro) {
+        var c = isto.patio;
+        se c == nulo {
+            escreva("dia ${hoje}: ${cliente} ficou sem carro");
+        } senao {
+            isto.patio = c.proximo;
+            c.proximo = nulo;
+            isto.ruas.adicionar(novo Aluguel(hoje + dias, cliente, c));
+            var i = isto.ruas.tamanho() - 1;
+            enquanto i > 0 e isto.ruas[i].volta < isto.ruas[(i - 1) / 2].volta {
+                isto.ruas.trocar(i, (i - 1) / 2);
+                i = (i - 1) / 2;
+            }
+            isto.gastos[cliente] = isto.gastos.obter(cliente, 0) + dias * 90;
+            escreva("dia ${hoje}: ${cliente} levou ${c.placa}");
+        }
+    }
+
+    recebe(hoje: inteiro) {
+        enquanto isto.ruas.tamanho() > 0 e isto.ruas[0].volta <= hoje {
+            var a = isto.ruas[0];
+            var fim_ = isto.ruas.tamanho() - 1;
+            isto.ruas.trocar(0, fim_);
+            isto.ruas.removerUltimo();
+            var i = 0;
+            enquanto 2 * i + 1 < fim_ {
+                var f = 2 * i + 1;
+                se f + 1 < fim_ e isto.ruas[f + 1].volta < isto.ruas[f].volta { f += 1; }
+                se isto.ruas[i].volta <= isto.ruas[f].volta { sustar; }
+                isto.ruas.trocar(i, f);
+                i = f;
+            }
+            a.carro.kmTotal += 100;
+            isto.estaciona(a.carro);
+            escreva("dia ${hoje}: ${a.carro.placa} voltou de ${a.cliente}");
+        }
+    }
+}
+
+var loja = novo Locadora();
+para cada p em ["RIO1", "SAO2", "BHZ3"] { loja.estaciona(novo Carro(p)); }
+
+var pedidos = [(1, "Neide", 5), (1, "Otto", 2), (2, "Paula", 1), (2, "Quim", 3), (4, "Neide", 2), (6, "Otto", 1)];
+para cada (dia, quem, dias) em pedidos {
+    loja.recebe(dia);
+    loja.aluga(dia, quem, dias);
+}
+loja.recebe(10);
+para cada (quem, valor) em loja.gastos { escreva("{:<6} R$ {:>4}".formatar(quem, valor)); }
+var c = loja.patio;
+enquanto c != nulo {
+    escreva(c.placa, c.kmTotal, "km");
+    c = c.proximo;
+}

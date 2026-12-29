@@ -1,0 +1,78 @@
+// Tartaruga: le os comandos, guarda os "repete" numa pilha e pinta a matriz
+// A n = anda n, D = vira a direita, R n ... F = repete n vezes ate o F
+const LADO = 6;
+var chao = vetor(LADO, vetor(LADO, "."));
+
+var programa = "R 2 A 3 D A 2 D F D A 1 T A 2";
+var comandos = programa.dividir(" ");
+
+var lin, col = 1, 1;
+var rumo = 0; // 0 leste, 1 sul, 2 oeste, 3 norte
+const DL = [0, 1, 0, -1];
+const DC = [1, 0, -1, 0];
+var caneta = "#";
+
+classe Volta {
+    inicio: inteiro;
+    faltam: inteiro;
+    construtor(inicio: inteiro, faltam: inteiro) {
+        isto.inicio = inicio;
+        isto.faltam = faltam;
+    }
+}
+var voltas: Volta[] = [];
+
+funcao anda(n: inteiro) {
+    para passo_ de 1 ate n {
+        var nl = lin + DL[rumo];
+        var nc = col + DC[rumo];
+        se nl < 0 ou nl >= LADO ou nc < 0 ou nc >= LADO {
+            escreva("bateu na parede em", (lin, col));
+            retorna;
+        }
+        lin = nl;
+        col = nc;
+        chao[lin][col] = caneta;
+    }
+}
+
+chao[lin][col] = caneta;
+var pc = 0;
+enquanto pc < comandos.tamanho() {
+    var cmd = comandos[pc];
+    escolha cmd {
+        caso "A": {
+            anda(inteiro(comandos[pc + 1]));
+            pc += 2;
+        }
+        caso "D": {
+            rumo = (rumo + 1) % 4;
+            pc++;
+        }
+        caso "T": {
+            caneta = "o";
+            pc++;
+        }
+        caso "R": {
+            voltas.empilhar(novo Volta(pc + 2, inteiro(comandos[pc + 1])));
+            pc += 2;
+        }
+        caso "F": {
+            var v = voltas.ultimo();
+            v.faltam--;
+            se v.faltam > 0 {
+                pc = v.inicio;
+            } senao {
+                voltas.removerUltimo();
+                pc++;
+            }
+        }
+        padrao: {
+            escreva("comando estranho:", cmd);
+            pc++;
+        }
+    }
+}
+
+para cada linha em chao { escreva(linha.juntar(" ")); }
+escreva("terminou em", (lin, col));

@@ -1,0 +1,18 @@
+// maior sequencia de figurinhas seguidas sem ordenar o monte
+var monte = [14, 3, 9, 5, 15, 4, 20, 6, 13, 3];
+var tenho = conjunto(monte);
+
+var melhorInicio = 0;
+var melhorTam = 0;
+para cada fig em tenho {
+    // so comeca a contar se for o inicio de uma sequencia
+    se tenho.contem(fig - 1) { continua; }
+    var seg = fig;
+    faca { seg++; } enquanto tenho.contem(seg);
+    escreva("de ${fig} ate ${seg - 1}");
+    se seg - fig > melhorTam {
+        melhorTam = seg - fig;
+        melhorInicio = fig;
+    }
+}
+escreva("maior sequencia:", [x para cada x em melhorInicio..melhorInicio + melhorTam]);

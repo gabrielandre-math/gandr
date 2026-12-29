@@ -1,0 +1,23 @@
+// Vetor de diferencas: cada reserva mexe em 2 casas, a soma vem depois
+var reservas = [(1, 4, 2), (3, 7, 3), (0, 2, 1), (5, 8, 4), (4, 6, 2)];
+const DIAS = 9;
+const VAGAS = 8;
+
+var muda = vetor(DIAS + 1, 0);
+para cada (chega, sai, pessoas) em reservas {
+    muda[chega] += pessoas;
+    muda[sai + 1] -= pessoas;
+}
+escreva("mudancas:", muda);
+
+var hospedes = vetor(DIAS, 0);
+var agora = 0;
+para dia em 0..DIAS {
+    agora += muda[dia];
+    hospedes[dia] = agora;
+}
+escreva("hospedes:", hospedes);
+para dia em 0..DIAS {
+    var aviso = se hospedes[dia] > VAGAS { "LOTOU" } senao { "" };
+    escreva("dia ${dia}", "*".repetir(hospedes[dia]), aviso);
+}

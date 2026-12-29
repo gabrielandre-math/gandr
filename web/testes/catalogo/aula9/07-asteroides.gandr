@@ -1,0 +1,24 @@
+/* Pilha: positivo anda para a direita, negativo para a esquerda.
+   Quando batem o menor some; se forem iguais somem os dois. */
+var ceu = [4, 7, -3, 2, -7, 5, -9, 6, -2];
+var vivos: inteiro[] = [];
+
+para cada a em ceu {
+    var inteiroAinda = verdadeiro;
+    enquanto inteiroAinda e a < 0 e nao vivos.vazio() e vivos.ultimo() > 0 {
+        var topo = vivos.ultimo();
+        se topo < -a {
+            escreva(a, "destroi", topo);
+            vivos.removerUltimo();
+        } senao se topo == -a {
+            escreva(a, "e", topo, "explodem juntos");
+            vivos.removerUltimo();
+            inteiroAinda = falso;
+        } senao {
+            escreva(topo, "segura", a);
+            inteiroAinda = falso;
+        }
+    }
+    se inteiroAinda { vivos.empilhar(a); }
+}
+escreva("sobraram:", vivos);

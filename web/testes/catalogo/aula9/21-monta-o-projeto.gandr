@@ -1,0 +1,77 @@
+// Trabalho "make": so refaz o arquivo que esta mais velho que uma dependencia
+// dicionario de alvos, profundidade com cores e uma pilha para mostrar a volta
+enumeracao Cor { Branco, Cinza, Preto }
+
+classe Alvo {
+    nome: texto;
+    hora: inteiro;
+    usa: texto[];
+    cor: Cor = Cor.Branco;
+
+    construtor(nome: texto, hora: inteiro, usa: texto[]) {
+        isto.nome = nome;
+        isto.hora = hora;
+        isto.usa = usa;
+    }
+}
+
+classe Projeto {
+    alvos: dicionario<texto, Alvo> = {:};
+    caminho: texto[] = [];
+    privado relogio: inteiro = 100;
+    feitos: inteiro = 0;
+
+    inclui(nome: texto, hora: inteiro, usa: texto[]) {
+        isto.alvos[nome] = novo Alvo(nome, hora, usa);
+    }
+
+    monta(nome: texto): inteiro {
+        var a = isto.alvos[nome];
+        se a.cor == Cor.Cinza {
+            falhar ErroDeValor("volta: ${isto.caminho.juntar(" > ")} > ${nome}");
+        }
+        se a.cor == Cor.Preto { retorna a.hora; }
+
+        a.cor = Cor.Cinza;
+        isto.caminho.empilhar(nome);
+        var maisNovo = 0;
+        para cada dep em a.usa {
+            var h = isto.monta(dep);
+            se h > maisNovo { maisNovo = h; }
+        }
+        isto.caminho.removerUltimo();
+        a.cor = Cor.Preto;
+
+        se maisNovo > a.hora {
+            isto.relogio++;
+            isto.feitos++;
+            a.hora = isto.relogio;
+            escreva("  refaz ${nome} as ${a.hora}");
+        } senao {
+            escreva("  ${nome} esta em dia");
+        }
+        retorna a.hora;
+    }
+}
+
+var p = novo Projeto();
+p.inclui("app", 30, ["tela.o", "banco.o"]);
+p.inclui("tela.o", 25, ["tela.c", "cores.h"]);
+p.inclui("banco.o", 20, ["banco.c", "cores.h"]);
+p.inclui("tela.c", 10, []);
+p.inclui("banco.c", 22, []);
+p.inclui("cores.h", 5, []);
+
+escreva("montando app");
+p.monta("app");
+escreva("refeitos:", p.feitos);
+
+// agora alguem inventa de o cores.h depender do app
+escreva("montando de novo com a dependencia errada");
+para cada (_, alvo) em p.alvos { alvo.cor = Cor.Branco; }
+p.alvos["cores.h"].usa.adicionar("app");
+tente {
+    p.monta("app");
+} pegue (x: ErroDeValor) {
+    escreva("ERRO", x.mensagem);
+}

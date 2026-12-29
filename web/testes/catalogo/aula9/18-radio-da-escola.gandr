@@ -1,0 +1,96 @@
+// Radio da escola: acervo em arvore de busca, pedidos em fila ligada,
+// historico em pilha para poder repetir a anterior
+classe Musica {
+    titulo: texto;
+    segundos: inteiro;
+    tocou: inteiro = 0;
+    menor: Musica? = nulo;
+    maior: Musica? = nulo;
+    construtor(titulo: texto, segundos: inteiro) {
+        isto.titulo = titulo;
+        isto.segundos = segundos;
+    }
+}
+
+classe Pedido {
+    musica: Musica;
+    depois: Pedido? = nulo;
+    construtor(musica: Musica) { isto.musica = musica; }
+}
+
+var acervo = novo Musica("Garota", 160);
+
+funcao guarda(m: Musica) {
+    var atual = acervo;
+    enquanto verdadeiro {
+        se m.titulo < atual.titulo {
+            se var x = atual.menor { atual = x; } senao { atual.menor = m; retorna; }
+        } senao {
+            se var x = atual.maior { atual = x; } senao { atual.maior = m; retorna; }
+        }
+    }
+}
+
+funcao procura(m: Musica?, titulo: texto): Musica? {
+    se m == nulo { retorna nulo; }
+    senao se titulo == m.titulo { retorna m; }
+    senao se titulo < m.titulo { retorna procura(m.menor, titulo); }
+    senao { retorna procura(m.maior, titulo); }
+}
+
+var primeiro: Pedido? = nulo;
+var ultimo_: Pedido? = nulo;
+var tocadas: Musica[] = [];
+
+funcao pede(titulo: texto) {
+    se var m = procura(acervo, titulo) {
+        var p = novo Pedido(m);
+        se var u = ultimo_ { u.depois = p; } senao { primeiro = p; }
+        ultimo_ = p;
+    } senao {
+        escreva("nao temos", titulo);
+    }
+}
+
+funcao toca() {
+    se var p = primeiro {
+        primeiro = p.depois;
+        se primeiro == nulo { ultimo_ = nulo; }
+        p.musica.tocou += 1;
+        tocadas.empilhar(p.musica);
+        escreva("tocando", p.musica.titulo);
+    } senao {
+        escreva("silencio");
+    }
+}
+
+funcao repete() {
+    se tocadas.vazio() { retorna; }
+    var m = tocadas.removerUltimo();
+    m.tocou++;
+    escreva("de novo:", m.titulo);
+}
+
+guarda(novo Musica("Baiao", 190));
+guarda(novo Musica("Trem", 170));
+guarda(novo Musica("Asa", 200));
+guarda(novo Musica("Carinhoso", 180));
+guarda(novo Musica("Sampa", 195));
+
+para cada t em ["Trem", "Asa", "Rock", "Trem", "Carinhoso"] { pede(t); }
+toca();
+toca();
+repete();
+repete();
+toca();
+toca();
+toca();
+
+funcao relatorio(m: Musica?) {
+    se m != nulo {
+        relatorio(m.menor);
+        escreva("{:<10}{}x {}s".formatar(m.titulo, m.tocou, m.tocou * m.segundos));
+        relatorio(m.maior);
+    }
+}
+relatorio(acervo);

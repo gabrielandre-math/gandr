@@ -1,0 +1,65 @@
+// TRABALHO 2 - copa de robos
+// calendario numa fila, resultados na matriz, tabela ordenada por insercao
+var robos = ["Zeca", "Lata", "Parafuso", "Faisca"];
+var forca = [6, 4, 7, 5];
+var n = robos.tamanho();
+
+// monta a fila de lutas
+var lutas: (inteiro, inteiro)[] = [];
+para i em 0..n {
+    para j em i + 1..n { lutas.adicionar((i, j)); }
+}
+
+var golpes = vetor(n, vetor(n, 0));
+var cansaco = vetor(n, 0);
+enquanto nao lutas.vazio() {
+    var (a, b) = lutas.remover(0);
+    // quem lutou agora ha pouco espera: volta para o fim da fila uma vez
+    se cansaco[a] > 1 ou cansaco[b] > 1 {
+        cansaco[a] = 0;
+        cansaco[b] = 0;
+        lutas.adicionar((a, b));
+        escreva("adiada:", robos[a], "x", robos[b]);
+        continua;
+    }
+    golpes[a][b] = forca[a] - cansaco[a];
+    golpes[b][a] = forca[b] - cansaco[b];
+    escreva("${robos[a]} ${golpes[a][b]} x ${golpes[b][a]} ${robos[b]}");
+    cansaco[a]++;
+    cansaco[b]++;
+}
+
+desenhar(golpes);
+
+// pontos: 3 vitoria, 1 empate
+var pontos = vetor(n, 0);
+var saldo = vetor(n, 0);
+para i em 0..n {
+    para j em 0..n {
+        se i == j { continua; }
+        saldo[i] += golpes[i][j] - golpes[j][i];
+        se golpes[i][j] > golpes[j][i] { pontos[i] += 3; }
+        senao se golpes[i][j] == golpes[j][i] { pontos[i] += 1; }
+    }
+}
+
+funcao naFrente(x: inteiro, y: inteiro): logico {
+    se pontos[x] != pontos[y] { retorna pontos[x] > pontos[y]; }
+    retorna saldo[x] > saldo[y];
+}
+
+var ordem = [i para cada i em 0..n];
+para i em 1..n {
+    var quem = ordem[i];
+    var j = i;
+    enquanto j > 0 e naFrente(quem, ordem[j - 1]) {
+        ordem[j] = ordem[j - 1];
+        j--;
+    }
+    ordem[j] = quem;
+}
+escreva("CLASSIFICACAO");
+para p em 0..n {
+    var r = ordem[p];
+    escreva("${p + 1}. {:<9} {:>2} pts  saldo {:>3}".formatar(robos[r], pontos[r], saldo[r]));
+}

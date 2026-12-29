@@ -1,0 +1,22 @@
+// questao 4: arrumar o vetor em forma de serra: baixo, alto, baixo, alto...
+// uma passada so, trocando vizinhos quando o par esta no sentido errado
+var serra = [7, 3, 5, 6, 8, 9, 2, 1, 4];
+var trocas = 0;
+
+escreva("antes: ", serra);
+var sobe = verdadeiro;
+para k em 0..serra.tamanho() - 1 {
+    var errado = se sobe { serra[k] > serra[k + 1] } senao { serra[k] < serra[k + 1] };
+    se errado {
+        var guarda = serra[k];
+        serra[k] = serra[k + 1];
+        serra[k + 1] = guarda;
+        trocas++;
+    }
+    sobe = nao sobe;
+}
+escreva("depois:", serra);
+escreva("trocas:", trocas);
+
+// desenha os dentes deitados
+para cada altura em serra { escreva("#".repetir(altura), altura); }

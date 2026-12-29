@@ -1,0 +1,79 @@
+// Mini interpretador: cada { abre um dicionario novo na pilha de blocos.
+// Procurar uma variavel = descer da pilha de cima para baixo
+var fonte = [
+    "a = 5",
+    "b = 2",
+    "{",
+    "novo a = 9",
+    "b = a",
+    "{",
+    "novo c = b",
+    "a = c + 1",
+    "mostra a",
+    "}",
+    "mostra c",
+    "}",
+    "mostra a",
+    "mostra b",
+    "}"
+];
+
+classe Blocos {
+    pilha_: dicionario<texto, inteiro>[] = [{:}];
+
+    abre() { isto.pilha_.adicionar({:}); }
+
+    fecha() {
+        se isto.pilha_.tamanho() == 1 { falhar ErroDeValor("fechou bloco demais"); }
+        isto.pilha_.removerUltimo();
+    }
+
+    onde(nome: texto): inteiro {
+        para k de isto.pilha_.tamanho() - 1 ate 0 passo -1 {
+            se isto.pilha_[k].contem(nome) { retorna k; }
+        }
+        retorna -1;
+    }
+
+    le(nome: texto): inteiro {
+        var k = isto.onde(nome);
+        se k < 0 { falhar ErroDeValor("${nome} nao existe aqui"); }
+        retorna isto.pilha_[k][nome];
+    }
+
+    cria(nome: texto, v: inteiro) { isto.pilha_[isto.pilha_.tamanho() - 1][nome] = v; }
+
+    muda(nome: texto, v: inteiro) {
+        var k = isto.onde(nome);
+        se k < 0 { isto.cria(nome, v); } senao { isto.pilha_[k][nome] = v; }
+    }
+}
+
+var bl = novo Blocos();
+
+funcao calcula(pedacos: texto[]): inteiro {
+    var total = 0;
+    para cada p em pedacos {
+        se p == "+" { continua; }
+        total += se p.eNumero() { inteiro(p) } senao { bl.le(p) };
+    }
+    retorna total;
+}
+
+var numLinha = 0;
+para cada linha em fonte {
+    numLinha++;
+    tente {
+        escolha linha.dividir(" ") {
+            caso ["{"]: bl.abre();
+            caso ["}"]: bl.fecha();
+            caso ["mostra", nome]: escreva("linha ${numLinha}: ${nome} = ${bl.le(nome)}");
+            caso ["novo", nome, "=", ...resto]: bl.cria(nome, calcula(resto));
+            caso [nome, "=", ...resto]: bl.muda(nome, calcula(resto));
+            padrao: escreva("linha ${numLinha}: nao entendi");
+        }
+    } pegue (x: Erro) {
+        escreva("linha ${numLinha}: ERRO ${x.mensagem}");
+    }
+}
+escreva("no fim:", bl.pilha_);

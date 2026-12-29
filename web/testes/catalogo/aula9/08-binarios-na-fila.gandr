@@ -1,0 +1,34 @@
+// Fila ligada feita na mao. Tira um numero, poe ele com 0 e com 1 no fim
+classe Elo {
+    bits: texto;
+    atras: Elo? = nulo;
+    construtor(bits: texto) { isto.bits = bits; }
+}
+
+classe Fila_ {
+    privado frente: Elo? = nulo;
+    privado cauda: Elo? = nulo;
+
+    enfileira(b: texto) {
+        var elo = novo Elo(b);
+        se var c = isto.cauda { c.atras = elo; } senao { isto.frente = elo; }
+        isto.cauda = elo;
+    }
+
+    desenfileira(): texto {
+        var primeiro = isto.frente!;
+        isto.frente = primeiro.atras;
+        se isto.frente == nulo { isto.cauda = nulo; }
+        retorna primeiro.bits;
+    }
+}
+
+const QUANTOS = 9;
+var f = novo Fila_();
+f.enfileira("1");
+para n de 1 ate QUANTOS {
+    var b = f.desenfileira();
+    escreva("{:>2} = {:>5}".formatar(n, b));
+    f.enfileira(b + "0");
+    f.enfileira(b + "1");
+}

@@ -1,0 +1,34 @@
+// quem olha a arvore pelo lado direito ve quais nos?
+classe Galho {
+    letra: texto;
+    e_: Galho?;
+    d: Galho?;
+    construtor(letra: texto, e_: Galho?, d: Galho?) {
+        isto.letra = letra;
+        isto.e_ = e_;
+        isto.d = d;
+    }
+}
+
+funcao folha(x: texto): Galho { retorna novo Galho(x, nulo, nulo); }
+
+var arvore = novo Galho(
+    "M",
+    novo Galho("F", folha("B"), novo Galho("H", folha("G"), nulo)),
+    novo Galho("T", nulo, folha("W"))
+);
+
+var vistos: texto[] = [];
+
+funcao olha(g: Galho?, andar: inteiro) {
+    se g == nulo { retorna; } senao {
+        // o primeiro que chega em cada andar e o mais a direita
+        se andar == vistos.tamanho() { vistos.adicionar(g.letra); }
+        olha(g.d, andar + 1);
+        olha(g.e_, andar + 1);
+    }
+}
+
+olha(arvore, 0);
+para cada (andar, l) em vistos.enumerar() { escreva("andar ${andar}: aparece ${l}"); }
+escreva("vista:", vistos.juntar(" "));
