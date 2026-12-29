@@ -1133,10 +1133,14 @@ if (enxuto)
           const preso = x.planos.size > 1 ? 2.5 : 1;
           const vale = (z: Plano) => z.planta.nota - 0.1 * preso * quantasMexem(antes, z);
           let melhor = agora;
-          for (const ordem of new Set<Ordem>([agora.planta.ordem, 'dada', 'altas', 'largas', 'principal'])) {
-            const z = { ...planejar(agora.vs, pesos, vista, folgas, true, lugarDoPapel, { formas, ordem, antes }), fora: agora.fora };
-            if (vale(z) > vale(melhor) + 1e-6 && z.planta.menor > agora.planta.menor * 0.9 && z.planta.nota > agora.planta.nota - 0.15 * preso) melhor = z;
-          }
+          // com as formas dela ou, quando só entrou uma estrutura nova, com as que as outras tinham na cena de antes
+          const comoAntes = new Map([...formas].map(([papel, id]) => { const era = antes.lugares.get(papel)?.id; return [papel, era !== undefined && agora.vs.get(papel)?.formas.has(era) ? era : id]; }));
+          const cresceu = [...antes.lugares.keys()].every((papel) => agora.lugares.has(papel) || !doPrograma(papel));
+          for (const fs of cresceu && [...comoAntes].some(([papel, id]) => formas.get(papel) !== id) ? [formas, comoAntes] : [formas])
+            for (const ordem of new Set<Ordem>([agora.planta.ordem, 'dada', 'altas', 'largas', 'principal'])) {
+              const z = { ...planejar(agora.vs, pesos, vista, folgas, true, lugarDoPapel, { formas: fs, ordem, antes }), fora: agora.fora };
+              if (vale(z) > vale(melhor) + 1e-6 && z.planta.menor > agora.planta.menor * 0.9 && z.planta.nota > agora.planta.nota - 0.15 * preso) melhor = z;
+            }
           finais.set(y, melhor);
         }
         arrumados.add(y);

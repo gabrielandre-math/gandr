@@ -172,6 +172,17 @@ function semSetaDeQuemNaoLiga(passos: Passo[]) {
     }
 }
 
+/**
+ * Um vetor que guarda as fichas de uma tabela de dispersão, com poucas ainda, parece outra tabela dessas: cada
+ * ficha tem a corrente dela. Quando ele aparece depois como vetor, foi isso que ele sempre foi, e a forma é uma só.
+ */
+function vetorSempre(passos: Passo[]) {
+  const formas = new Map<number, Set<string>>();
+  for (const p of passos) for (const d of p.desenhos) if (d.forma === 'tabela_hash' || d.forma === 'vetor') (formas.get(d.id) ?? formas.set(d.id, new Set()).get(d.id)!).add(d.forma);
+  const vetores = new Set([...formas].flatMap(([id, s]) => (s.size > 1 ? [id] : [])));
+  if (!vetores.size) return;
+  for (const p of passos) p.desenhos = p.desenhos.map((d) => (d.forma === 'tabela_hash' && vetores.has(d.id) && p.montao[String(d.id)]?.itens ? { id: d.id, forma: 'vetor', nomes: d.nomes, espera: d.espera } as Desenho : d));
+}
 /** Uma função sem nome aparece pelo que faz: `x => x + n (n = 3)`. */
 function mostrarFuncoes(p: Passo & { funcoes?: Record<string, { codigo?: string; guarda: [string, Valor][] }> }, antes?: Passo) {
   for (const [id, f] of Object.entries(p.funcoes ?? {})) {
@@ -820,6 +831,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       soNaArvore(todos);
       foraDoHeap(todos);
       semArvoreDeZeros(todos);
+      vetorSempre(todos);
       vagasDosAneis(todos);
       casasDosBits(todos);
       anotarVertices(todos);
