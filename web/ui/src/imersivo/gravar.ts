@@ -496,9 +496,10 @@ function nomesDeQuemChamou(passos: Passo[]) {
       const tem = (vs: Passo['globais']) => d.nomes.filter((n) => vs.some((v) => v.nome === n && v.valor.ref === d.id));
       const deFora = new Set([...p.quadros.slice(1, -2).flatMap((q) => tem(q.variaveis))]);
       const valem = new Set([...tem(p.globais), ...tem(p.quadros[0].variaveis), ...tem(p.quadros[p.quadros.length - 2].variaveis)]);
-      // só com nomes de mais longe, sai o que na função de agora é o de outro vetor
-      const daqui = new Set(p.quadros.slice(-2).flatMap((q) => q.variaveis.map((v) => v.nome)));
-      const nomes = d.nomes.filter((n) => valem.has(n) || !deFora.has(n) || (!valem.size && !daqui.has(n)));
+      // o nome que na função de agora é o de outro vetor só fica quando não há outro
+      const deOutro = new Set(p.quadros[p.quadros.length - 1].variaveis.flatMap((v) => (v.valor.ref === d.id ? [] : [v.nome])));
+      const perto = d.nomes.filter((n) => valem.has(n) || !deFora.has(n));
+      const nomes = [perto, d.nomes].map((ns) => ns.filter((n) => !deOutro.has(n))).find((ns) => ns.length) ?? perto;
       if (nomes.length && nomes.length < d.nomes.length) d.deLonge = d.nomes.filter((n) => !nomes.includes(n));
     }
   }
