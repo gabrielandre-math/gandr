@@ -1,0 +1,43 @@
+// questao 13: do vertice A, em que ordem a largura e a profundidade visitam?
+var letra = "ABCDEFG";
+var adj = [
+    [0, 1, 1, 0, 0, 0, 0],
+    [1, 0, 0, 1, 1, 0, 0],
+    [1, 0, 0, 0, 0, 1, 0],
+    [0, 1, 0, 0, 0, 0, 0],
+    [0, 1, 0, 0, 0, 1, 0],
+    [0, 0, 1, 0, 1, 0, 1],
+    [0, 0, 0, 0, 0, 1, 0]
+];
+
+funcao largura(s: inteiro): texto {
+    var visto = vetor(7, falso);
+    var fila = vetor(7, 0);
+    var i, f = 0, 1;
+    fila[0] = s;
+    visto[s] = verdadeiro;
+    enquanto i < f {
+        var u = fila[i];
+        i++;
+        para w em 0..7 {
+            se adj[u][w] == 1 e nao visto[w] {
+                visto[w] = verdadeiro;
+                fila[f] = w;
+                f++;
+            }
+        }
+    }
+    retorna [texto(letra[u]) para cada u em fila].juntar("");
+}
+
+var marcado = vetor(7, falso);
+var ordem = "";
+funcao fundo(u: inteiro) {
+    marcado[u] = verdadeiro;
+    ordem += texto(letra[u]);
+    para w em 0..7 { se adj[u][w] == 1 e nao marcado[w] { fundo(w); } }
+}
+
+escreva("largura:     ", largura(0));
+fundo(0);
+escreva("profundidade:", ordem);

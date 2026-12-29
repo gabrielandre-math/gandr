@@ -1,0 +1,28 @@
+// questao 9: merge sort estavel; quem empata na nota continua na ordem de chegada
+funcao junta(a: (texto, inteiro)[], b: (texto, inteiro)[]): (texto, inteiro)[] {
+    var r: (texto, inteiro)[] = [];
+    var i, j = 0, 0;
+    enquanto r.tamanho() < a.tamanho() + b.tamanho() {
+        se j == b.tamanho() ou (i < a.tamanho() e a[i].1 >= b[j].1) {
+            r.adicionar(a[i]);
+            i += 1;
+        } senao {
+            r.adicionar(b[j]);
+            j += 1;
+        }
+    }
+    retorna r;
+}
+
+funcao ordena(t: (texto, inteiro)[]): (texto, inteiro)[] {
+    se t.tamanho() < 2 { retorna t; }
+    var m = t.tamanho() / 2;
+    retorna junta(ordena(t.fatiar(0, m)), ordena(t.fatiar(m, t.tamanho())));
+}
+
+var turma: (texto, inteiro)[] = [("Rita", 7), ("Beto", 9), ("Caue", 7), ("Duda", 10), ("Enzo", 9), ("Fabi", 4)];
+var pos = 0;
+para cada (nome, nota) em ordena(turma) {
+    pos++;
+    escreva("${pos}o ${nome}: ${nota}");
+}

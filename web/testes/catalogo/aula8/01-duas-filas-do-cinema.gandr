@@ -1,0 +1,51 @@
+// questao 1: intercalar duas listas encadeadas ordenadas sem criar nos novos
+classe Senha {
+    n: inteiro;
+    prox: Senha? = nulo;
+    construtor(n: inteiro) { isto.n = n; }
+}
+
+funcao encadeia(v: inteiro[]): Senha? {
+    var frente: Senha? = nulo;
+    para i de v.tamanho() - 1 ate 0 passo -1 {
+        var s = novo Senha(v[i]);
+        s.prox = frente;
+        frente = s;
+    }
+    retorna frente;
+}
+
+funcao imprime(l: Senha?) {
+    var p = l;
+    enquanto p != nulo {
+        escreva(p.n, fim: " -> ");
+        p = p.prox;
+    }
+    escreva("fim");
+}
+
+funcao intercala(a: Senha?, b: Senha?): Senha? {
+    var falso_ = novo Senha(0);
+    var cauda = falso_;
+    var x = a;
+    var y = b;
+    enquanto x != nulo e y != nulo {
+        se x.n <= y.n {
+            cauda.prox = x;
+            cauda = x;
+            x = x.prox;
+        } senao {
+            cauda.prox = y;
+            cauda = y;
+            y = y.prox;
+        }
+    }
+    cauda.prox = se x != nulo { x } senao { y };
+    retorna falso_.prox;
+}
+
+var esquerda = encadeia([3, 8, 12, 20]);
+var direita = encadeia([1, 8, 9, 25, 31]);
+imprime(esquerda);
+imprime(direita);
+imprime(intercala(esquerda, direita));

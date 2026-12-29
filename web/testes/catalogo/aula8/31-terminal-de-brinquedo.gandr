@@ -1,0 +1,104 @@
+// Trabalho 11: terminal com pastas (arvore filho/irmao), caminho e lixeira em pilha
+classe Pasta {
+    nome: texto;
+    pai: Pasta?;
+    filha: Pasta? = nulo;
+    irma: Pasta? = nulo;
+
+    construtor(nome: texto, pai: Pasta?) {
+        isto.nome = nome;
+        isto.pai = pai;
+    }
+
+    procura(nome: texto): Pasta? {
+        var f = isto.filha;
+        enquanto f != nulo {
+            se f.nome == nome { retorna f; }
+            f = f.irma;
+        }
+        retorna nulo;
+    }
+
+    caminho(): texto {
+        se var p = isto.pai { retorna p.caminho() + isto.nome + "/"; }
+        retorna "/";
+    }
+}
+
+var inicio = novo Pasta("", nulo);
+var aqui = inicio;
+var lixeira: Pasta[] = [];
+
+funcao cria(nome: texto) {
+    se aqui.procura(nome) != nulo {
+        escreva("ja existe", nome);
+        retorna;
+    }
+    var nova = novo Pasta(nome, aqui);
+    nova.irma = aqui.filha;
+    aqui.filha = nova;
+}
+
+funcao entra(nome: texto) {
+    se nome == ".." {
+        se var p = aqui.pai { aqui = p; }
+    } senao se var f = aqui.procura(nome) {
+        aqui = f;
+    } senao {
+        escreva("nao tem", nome, "aqui");
+    }
+}
+
+funcao joga(nome: texto) {
+    var antes: Pasta? = nulo;
+    var f = aqui.filha;
+    enquanto f != nulo {
+        se f.nome == nome {
+            se antes == nulo { aqui.filha = f.irma; } senao { antes.irma = f.irma; }
+            f.irma = nulo;
+            lixeira.empilhar(f);
+            retorna;
+        }
+        antes = f;
+        f = f.irma;
+    }
+}
+
+funcao restaura() {
+    se lixeira.vazio() {
+        escreva("lixeira vazia");
+        retorna;
+    }
+    var f = lixeira.removerUltimo();
+    var dona = f.pai!;
+    f.irma = dona.filha;
+    dona.filha = f;
+    escreva("voltou", f.caminho());
+}
+
+funcao arvore(p: Pasta, recuo: inteiro) {
+    escreva("  ".repetir(recuo) + (se p.nome == "" { "/" } senao { p.nome }));
+    var f = p.filha;
+    enquanto f != nulo {
+        arvore(f, recuo + 1);
+        f = f.irma;
+    }
+}
+
+var comandos = [
+    "mkdir fotos", "mkdir aulas", "mkdir fotos", "cd aulas", "mkdir aed", "mkdir bd", "cd aed",
+    "mkdir listas", "pwd", "cd ..", "rm aed", "cd ..", "rm fotos", "tree", "undo", "undo", "undo",
+    "cd musica", "tree"
+];
+para cada linha em comandos {
+    var partes = linha.dividir(" ");
+    escreva("$", linha);
+    escolha partes[0] {
+        caso "mkdir": cria(partes[1]);
+        caso "cd": entra(partes[1]);
+        caso "rm": joga(partes[1]);
+        caso "pwd": escreva(aqui.caminho());
+        caso "undo": restaura();
+        padrao: arvore(inicio, 0);
+    }
+}

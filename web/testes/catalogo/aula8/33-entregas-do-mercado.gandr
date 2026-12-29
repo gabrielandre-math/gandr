@@ -1,0 +1,93 @@
+// Trabalho 13: rotas de entrega. Grafo em listas encadeadas, heap de propostas
+// e a rota remontada com uma pilha
+classe Rua {
+    para_: inteiro;
+    min: inteiro;
+    outra: Rua?;
+    construtor(para_: inteiro, min: inteiro, outra: Rua?) {
+        isto.para_ = para_;
+        isto.min = min;
+        isto.outra = outra;
+    }
+}
+
+var bairro = ["mercado", "praca", "escola", "ponte", "igreja", "morro"];
+var saem: (Rua?)[] = vetor(6, nulo);
+
+funcao rua(a: inteiro, b: inteiro, min: inteiro) {
+    saem[a] = novo Rua(b, min, saem[a]);
+    saem[b] = novo Rua(a, min, saem[b]);
+}
+
+rua(0, 1, 4);
+rua(0, 2, 1);
+rua(2, 1, 2);
+rua(1, 3, 5);
+rua(2, 3, 8);
+rua(3, 4, 3);
+rua(1, 4, 9);
+
+// heap de pares (tempo, lugar)
+var hp: (inteiro, inteiro)[] = [];
+
+funcao poe(p: (inteiro, inteiro)) {
+    hp.adicionar(p);
+    var i = hp.tamanho() - 1;
+    enquanto i > 0 e hp[i].0 < hp[(i - 1) / 2].0 {
+        hp.trocar(i, (i - 1) / 2);
+        i = (i - 1) / 2;
+    }
+}
+
+funcao tira(): (inteiro, inteiro) {
+    var menor = hp[0];
+    var fim_ = hp.removerUltimo();
+    se nao hp.vazio() {
+        hp[0] = fim_;
+        var i = 0;
+        enquanto 2 * i + 1 < hp.tamanho() {
+            var f = 2 * i + 1;
+            se f + 1 < hp.tamanho() e hp[f + 1].0 < hp[f].0 { f++; }
+            se hp[i].0 <= hp[f].0 { sustar; }
+            hp.trocar(i, f);
+            i = f;
+        }
+    }
+    retorna menor;
+}
+
+var tempo: (inteiro?)[] = vetor(6, nulo);
+var veioDe = vetor(6, -1);
+tempo[0] = 0;
+poe((0, 0));
+enquanto nao hp.vazio() {
+    var (t, u) = tira();
+    se t > tempo[u]! { continua; }
+    var r = saem[u];
+    enquanto r != nulo {
+        var chega = t + r.min;
+        var antes = tempo[r.para_];
+        se antes == nulo ou chega < antes {
+            tempo[r.para_] = chega;
+            veioDe[r.para_] = u;
+            poe((chega, r.para_));
+        }
+        r = r.outra;
+    }
+}
+
+para i em 1..6 {
+    se tempo[i] == nulo {
+        escreva(bairro[i], "nao tem rua");
+        continua;
+    }
+    var pilha: texto[] = [];
+    var x = i;
+    enquanto x != -1 {
+        pilha.empilhar(bairro[x]);
+        x = veioDe[x];
+    }
+    var rota = pilha.removerUltimo();
+    enquanto nao pilha.vazio() { rota += " > " + pilha.removerUltimo(); }
+    escreva("{:<7}".formatar(bairro[i]), tempo[i], "min:", rota);
+}

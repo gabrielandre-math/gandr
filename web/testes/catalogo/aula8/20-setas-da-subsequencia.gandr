@@ -1,0 +1,40 @@
+// questao 20: tabela da maior subsequencia comum com as setas do caminho
+enumeracao Seta { Nada, Diagonal, Cima, Lado }
+
+var a = "CASACO";
+var b = "ACASO";
+var c = [vetor(b.tamanho() + 1, 0) para cada _ em 0..=a.tamanho()];
+var s = [vetor(b.tamanho() + 1, Seta.Nada) para cada _ em 0..=a.tamanho()];
+
+para i de 1 ate a.tamanho() {
+    para j de 1 ate b.tamanho() {
+        se a[i - 1] == b[j - 1] {
+            c[i][j] = c[i - 1][j - 1] + 1;
+            s[i][j] = Seta.Diagonal;
+        } senao se c[i - 1][j] >= c[i][j - 1] {
+            c[i][j] = c[i - 1][j];
+            s[i][j] = Seta.Cima;
+        } senao {
+            c[i][j] = c[i][j - 1];
+            s[i][j] = Seta.Lado;
+        }
+    }
+}
+
+para cada linha em c { escreva(linha.juntar(" ")); }
+
+var i, j = a.tamanho(), b.tamanho();
+var achado = "";
+enquanto s[i][j] != Seta.Nada {
+    escolha s[i][j] {
+        caso Diagonal: {
+            achado = texto(a[i - 1]) + achado;
+            i--;
+            j--;
+        }
+        caso Cima: i--;
+        caso Lado: j--;
+        padrao: sustar;
+    }
+}
+escreva("subsequencia:", achado);

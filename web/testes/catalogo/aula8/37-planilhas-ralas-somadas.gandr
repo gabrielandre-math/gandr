@@ -1,0 +1,94 @@
+// Trabalho 17: matriz esparsa com uma lista por linha; soma, transposta e consulta
+classe Celula {
+    col: inteiro;
+    val: inteiro;
+    prox: Celula?;
+    construtor(col: inteiro, val: inteiro, prox: Celula? = nulo) {
+        isto.col = col;
+        isto.val = val;
+        isto.prox = prox;
+    }
+}
+
+classe Rala {
+    const L: inteiro;
+    const C: inteiro;
+    privado filas: (Celula?)[];
+
+    construtor(L: inteiro, C: inteiro) {
+        isto.L = L;
+        isto.C = C;
+        isto.filas = vetor(L, nulo);
+    }
+
+    estatico de_(m: inteiro[][]): Rala {
+        var r = novo Rala(m.tamanho(), m[0].tamanho());
+        para i em 0..r.L {
+            para j de r.C - 1 ate 0 passo -1 {
+                se m[i][j] != 0 { r.filas[i] = novo Celula(j, m[i][j], r.filas[i]); }
+            }
+        }
+        retorna r;
+    }
+
+    mais(o: Rala): Rala {
+        var r = novo Rala(isto.L, isto.C);
+        para i em 0..isto.L {
+            var a = isto.filas[i];
+            var b = o.filas[i];
+            var fim_: Celula? = nulo;
+            enquanto a != nulo ou b != nulo {
+                var c, v = 0, 0;
+                se b == nulo ou (a != nulo e a.col < b!.col) {
+                    c, v = a!.col, a!.val;
+                    a = a!.prox;
+                } senao se a == nulo ou b.col < a.col {
+                    c, v = b.col, b.val;
+                    b = b.prox;
+                } senao {
+                    c, v = a.col, a.val + b.val;
+                    a = a.prox;
+                    b = b.prox;
+                }
+                se v == 0 { continua; }
+                var nova = novo Celula(c, v);
+                se fim_ == nulo { r.filas[i] = nova; } senao { fim_.prox = nova; }
+                fim_ = nova;
+            }
+        }
+        retorna r;
+    }
+
+    vira(): Rala {
+        var r = novo Rala(isto.C, isto.L);
+        para i de isto.L - 1 ate 0 passo -1 {
+            var c = isto.filas[i];
+            enquanto c != nulo {
+                r.filas[c.col] = novo Celula(i, c.val, r.filas[c.col]);
+                c = c.prox;
+            }
+        }
+        retorna r;
+    }
+
+    imprime(titulo: texto) {
+        escreva(titulo);
+        para i em 0..isto.L {
+            var s = "  ${i}:";
+            var c = isto.filas[i];
+            enquanto c != nulo {
+                s += " (${c.col})=${c.val}";
+                c = c.prox;
+            }
+            escreva(s);
+        }
+    }
+}
+
+var jan = Rala.de_([[0, 5, 0, 0], [0, 0, 0, 2], [7, 0, 0, 0]]);
+var fev = Rala.de_([[1, 0, 0, 3], [0, 0, 0, -2], [4, 0, 6, 0]]);
+jan.imprime("janeiro");
+fev.imprime("fevereiro");
+var bim = jan.mais(fev);
+bim.imprime("bimestre");
+bim.vira().imprime("bimestre virado");

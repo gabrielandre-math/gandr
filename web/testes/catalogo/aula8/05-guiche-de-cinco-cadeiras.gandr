@@ -1,0 +1,42 @@
+// questao 5: fila circular com inicio, fim e uma casa sempre livre
+classe Fila {
+    privado casas: texto[];
+    privado ini: inteiro = 0;
+    privado fim_: inteiro = 0;
+
+    construtor(cap: inteiro) { isto.casas = vetor(cap, "-"); }
+
+    privado depois(k: inteiro): inteiro { retorna (k + 1) % isto.casas.tamanho(); }
+
+    cheia(): logico { retorna isto.depois(isto.fim_) == isto.ini; }
+    vazia(): logico { retorna isto.ini == isto.fim_; }
+
+    entra(q: texto) {
+        se isto.cheia() {
+            escreva(q, "ficou em pe");
+            retorna;
+        }
+        isto.casas[isto.fim_] = q;
+        isto.fim_ = isto.depois(isto.fim_);
+    }
+
+    sai(): texto {
+        var q = isto.casas[isto.ini];
+        isto.casas[isto.ini] = "-";
+        isto.ini = isto.depois(isto.ini);
+        retorna q;
+    }
+
+    paraTexto(): texto { retorna isto.casas.juntar(" ") + " ini=${isto.ini} fim=${isto.fim_}"; }
+}
+
+var f = novo Fila(5);
+para cada nome em "Ivo Lia Gil Eva Noe".dividir(" ") { f.entra(nome); }
+escreva(f);
+escreva("chamou", f.sai());
+escreva("chamou", f.sai());
+f.entra("Noe");
+f.entra("Rui");
+escreva(f);
+repita { escreva("chamou", f.sai()); } ate f.vazia();
+escreva(f);

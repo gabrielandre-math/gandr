@@ -1,0 +1,103 @@
+// Trabalho 1: agenda. Contatos numa arvore por nome, recados numa lista em cada contato
+classe Recado {
+    dia: inteiro;
+    assunto: texto;
+    proximo: Recado? = nulo;
+
+    construtor(dia: inteiro, assunto: texto) {
+        isto.dia = dia;
+        isto.assunto = assunto;
+    }
+}
+
+classe Contato {
+    nome: texto;
+    fone: texto;
+    recados: Recado? = nulo;
+    antes: Contato? = nulo;
+    depois: Contato? = nulo;
+
+    construtor(nome: texto, fone: texto) {
+        isto.nome = nome;
+        isto.fone = fone;
+    }
+
+    // guarda em ordem de dia
+    anotar(dia: inteiro, assunto: texto) {
+        var novo_ = novo Recado(dia, assunto);
+        var r = isto.recados;
+        se r == nulo ou dia < r.dia {
+            novo_.proximo = r;
+            isto.recados = novo_;
+        } senao {
+            enquanto r.proximo != nulo e r.proximo!.dia <= dia { r = r.proximo!; }
+            novo_.proximo = r.proximo;
+            r.proximo = novo_;
+        }
+    }
+}
+
+classe Agenda {
+    privado topo: Contato? = nulo;
+
+    cadastrar(nome: texto, fone: texto) {
+        var c = novo Contato(nome, fone);
+        var atual = isto.topo;
+        se atual == nulo {
+            isto.topo = c;
+            retorna;
+        }
+        var pai = atual!;
+        enquanto verdadeiro {
+            se nome == pai.nome {
+                pai.fone = fone;
+                retorna;
+            }
+            var filho = se nome < pai.nome { pai.antes } senao { pai.depois };
+            se filho == nulo { sustar; } senao { pai = filho; }
+        }
+        se nome < pai.nome { pai.antes = c; } senao { pai.depois = c; }
+    }
+
+    achar(nome: texto): Contato? {
+        var c = isto.topo;
+        enquanto c != nulo e c.nome != nome {
+            c = se nome < c.nome { c.antes } senao { c.depois };
+        }
+        retorna c;
+    }
+
+    lembrar(nome: texto, dia: inteiro, assunto: texto) {
+        se var c = isto.achar(nome) { c.anotar(dia, assunto); } senao {
+            escreva("quem e", nome + "?");
+        }
+    }
+
+    listar() { isto.emOrdem(isto.topo); }
+
+    privado emOrdem(c: Contato?) {
+        se c == nulo { retorna; } senao {
+            isto.emOrdem(c.antes);
+            escreva(c.nome, c.fone);
+            var r = c.recados;
+            enquanto r != nulo {
+                escreva("   dia ${r.dia}: ${r.assunto}");
+                r = r.proximo;
+            }
+            isto.emOrdem(c.depois);
+        }
+    }
+}
+
+var ag = novo Agenda();
+ag.cadastrar("Marta", "3311");
+ag.cadastrar("Davi", "2020");
+ag.cadastrar("Tais", "7788");
+ag.cadastrar("Hugo", "4545");
+ag.cadastrar("Davi", "2121");
+ag.lembrar("Hugo", 12, "dentista");
+ag.lembrar("Hugo", 5, "pagar aluguel");
+ag.lembrar("Hugo", 20, "prova");
+ag.lembrar("Marta", 9, "aniversario");
+ag.lembrar("Zeze", 1, "nada");
+ag.listar();

@@ -1,0 +1,78 @@
+// Trabalho 9: biblioteca com dicionario de livros, fila de reserva em cada um
+// e historico geral em pilha
+classe Livro {
+    titulo: texto;
+    comQuem: texto? = nulo;
+    espera: texto[] = [];
+    construtor(titulo: texto) { isto.titulo = titulo; }
+}
+
+classe ErroDaBiblioteca herda Erro {
+    construtor(m: texto) { super.construtor(m); }
+}
+
+var estante: dicionario<inteiro, Livro> = {
+    101: novo Livro("Vidas Secas"),
+    205: novo Livro("Capitaes da Areia"),
+    330: novo Livro("O Cortico")
+};
+var historico: (texto, inteiro, texto)[] = [];
+
+funcao livro(cod: inteiro): Livro {
+    se cod nao em estante { falhar novo ErroDaBiblioteca("codigo ${cod} nao existe"); }
+    retorna estante[cod];
+}
+
+funcao emprestar(cod: inteiro, leitor: texto) {
+    var l = livro(cod);
+    se var dono = l.comQuem {
+        se dono == leitor { falhar novo ErroDaBiblioteca("${leitor} ja esta com ele"); }
+        se l.espera.inclui(leitor) { falhar novo ErroDaBiblioteca("${leitor} ja reservou"); }
+        l.espera.adicionar(leitor);
+        escreva("${leitor} e o ${l.espera.tamanho()}o da espera por ${l.titulo}");
+        historico.empilhar(("reservou", cod, leitor));
+    } senao {
+        l.comQuem = leitor;
+        historico.empilhar(("levou", cod, leitor));
+    }
+}
+
+funcao devolver(cod: inteiro) {
+    var l = livro(cod);
+    se var dono = l.comQuem {
+        historico.empilhar(("devolveu", cod, dono));
+        l.comQuem = nulo;
+        se nao l.espera.vazio() {
+            var sorteado = l.espera.remover(0);
+            escreva("avisar", sorteado, "que", l.titulo, "chegou");
+            emprestar(cod, sorteado);
+        }
+    } senao { falhar novo ErroDaBiblioteca("${l.titulo} esta na estante"); }
+}
+
+funcao arrisca(oQue: funcao()) {
+    tente { oQue(); } pegue (x: ErroDaBiblioteca) { escreva("!!", x.mensagem); }
+}
+
+arrisca(() => { emprestar(101, "Lu"); });
+arrisca(() => { emprestar(205, "Lu"); });
+arrisca(() => { emprestar(101, "Gui"); });
+arrisca(() => { emprestar(101, "Bel"); });
+arrisca(() => { emprestar(101, "Gui"); });
+arrisca(() => { emprestar(999, "Gui"); });
+arrisca(() => { devolver(101); });
+arrisca(() => { devolver(330); });
+arrisca(() => { devolver(205); });
+arrisca(() => { devolver(101); });
+
+escreva("situacao:");
+para cada (cod, l) em estante {
+    se var q = l.comQuem { escreva(" ", cod, l.titulo, "com", q); } senao {
+        escreva(" ", cod, l.titulo, "na estante");
+    }
+}
+escreva("ultimos movimentos:");
+para _ em 0..3 {
+    var (acao, cod, quem) = historico.removerUltimo();
+    escreva(" ", quem, acao, cod);
+}

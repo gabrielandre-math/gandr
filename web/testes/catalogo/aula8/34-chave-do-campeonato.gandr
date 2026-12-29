@@ -1,0 +1,87 @@
+// Trabalho 14: mata-mata. A fila de jogos monta a arvore de baixo para cima e
+// depois da para perguntar o caminho de cada time
+classe Jogo {
+    vencedor: texto;
+    forca: inteiro;
+    casa: Jogo? = nulo;
+    fora: Jogo? = nulo;
+
+    construtor(vencedor: texto, forca: inteiro) {
+        isto.vencedor = vencedor;
+        isto.forca = forca;
+    }
+
+    estatico disputa(a: Jogo, b: Jogo): Jogo {
+        var g = se a.forca >= b.forca { a } senao { b };
+        var j = novo Jogo(g.vencedor, g.forca - 1);
+        j.casa = a;
+        j.fora = b;
+        retorna j;
+    }
+
+    ehTime(): logico { retorna isto.casa == nulo; }
+}
+
+classe No<T> {
+    x: T;
+    p: No<T>? = nulo;
+    construtor(x: T) { isto.x = x; }
+}
+
+classe FilaDe<T> {
+    privado i: No<T>? = nulo;
+    privado f: No<T>? = nulo;
+    n: inteiro = 0;
+
+    chega(x: T) {
+        var novo_ = novo No<T>(x);
+        se isto.n == 0 { isto.i = novo_; } senao { isto.f!.p = novo_; }
+        isto.f = novo_;
+        isto.n += 1;
+    }
+
+    sai(): T {
+        var r = isto.i!;
+        isto.i = r.p;
+        isto.n -= 1;
+        retorna r.x;
+    }
+}
+
+var fila = novo FilaDe<Jogo>();
+para cada (time, forca) em [("Leao", 7), ("Galo", 5), ("Peixe", 8), ("Tigre", 6), ("Coruja", 9)] {
+    fila.chega(novo Jogo(time, forca));
+}
+
+enquanto fila.n > 1 {
+    var a = fila.sai();
+    var b = fila.sai();
+    var j = Jogo.disputa(a, b);
+    escreva("${a.vencedor} x ${b.vencedor}: deu ${j.vencedor}");
+    fila.chega(j);
+}
+
+var final_ = fila.sai();
+escreva("campeao:", final_.vencedor);
+
+funcao desenhe(j: Jogo, recuo: texto) {
+    se j.fora != nulo { desenhe(j.fora!, recuo + "    "); }
+    escreva(recuo + j.vencedor);
+    se var c = j.casa { desenhe(c, recuo + "    "); }
+}
+desenhe(final_, "");
+
+// quem o campeao teve de vencer, do ultimo jogo para o primeiro
+var batidos: texto[] = [];
+var j = final_;
+enquanto nao j.ehTime() {
+    var a, b = j.casa!, j.fora!;
+    se a.vencedor == j.vencedor {
+        batidos.adicionar(b.vencedor);
+        j = a;
+    } senao {
+        batidos.adicionar(a.vencedor);
+        j = b;
+    }
+}
+escreva("venceu:", batidos.juntar(", "));

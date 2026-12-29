@@ -1,0 +1,82 @@
+// Trabalho 4: labirinto. A pilha guarda o caminho; a matriz guarda onde ja pisei
+enumeracao Passo { Norte, Leste, Sul, Oeste }
+
+classe Lugar {
+    lin: inteiro;
+    col: inteiro;
+    veio: Lugar?;
+    construtor(lin: inteiro, col: inteiro, veio: Lugar?) {
+        isto.lin = lin;
+        isto.col = col;
+        isto.veio = veio;
+    }
+}
+
+classe Caverna {
+    privado mapa: caractere[][] = [];
+    privado topo: Lugar? = nulo;
+    voltas: inteiro = 0;
+
+    construtor(desenho: texto[]) {
+        para cada linha em desenho { isto.mapa.adicionar([c para cada c em linha]); }
+    }
+
+    privado livre(l: inteiro, c: inteiro): logico {
+        se l < 0 ou c < 0 ou l >= isto.mapa.tamanho() ou c >= isto.mapa[0].tamanho() {
+            retorna falso;
+        }
+        retorna isto.mapa[l][c] == `.` ou isto.mapa[l][c] == `S`;
+    }
+
+    privado anda(p: Passo, l: inteiro, c: inteiro): (inteiro, inteiro) {
+        escolha p {
+            caso Norte: retorna (l - 1, c);
+            caso Leste: retorna (l, c + 1);
+            caso Sul: retorna (l + 1, c);
+            caso Oeste: retorna (l, c - 1);
+        }
+    }
+
+    procura(): logico {
+        isto.topo = novo Lugar(0, 0, nulo);
+        enquanto isto.topo != nulo {
+            var aqui = isto.topo!;
+            se isto.mapa[aqui.lin][aqui.col] == `S` { retorna verdadeiro; }
+            isto.mapa[aqui.lin][aqui.col] = `+`;
+            var andou = falso;
+            para cada p em [Passo.Norte, Passo.Leste, Passo.Sul, Passo.Oeste] {
+                var (l, c) = isto.anda(p, aqui.lin, aqui.col);
+                se isto.livre(l, c) {
+                    isto.topo = novo Lugar(l, c, aqui);
+                    andou = verdadeiro;
+                    sustar;
+                }
+            }
+            se nao andou {
+                // beco: marca e volta
+                isto.mapa[aqui.lin][aqui.col] = `x`;
+                isto.topo = aqui.veio;
+                isto.voltas++;
+            }
+        }
+        retorna falso;
+    }
+
+    mostra() {
+        para cada linha em isto.mapa { escreva([texto(c) para cada c em linha].juntar("")); }
+    }
+}
+
+var cav = novo Caverna([
+    "..#..",
+    "#...#",
+    "..#..",
+    ".##.#",
+    "...S#"
+]);
+se cav.procura() { escreva("achei a saida, voltando", cav.voltas, "vezes"); } senao {
+    escreva("sem saida");
+}
+cav.mostra();
+var fechada = novo Caverna([".#", "#S"]);
+escreva("a outra tem saida?", fechada.procura());

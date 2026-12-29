@@ -1,0 +1,44 @@
+// questao 10: construir o heap maximo no proprio vetor e tirar os 3 primeiros
+var A = [4, 11, 7, 2, 15, 9, 20, 6];
+var n = tamanho(A);
+
+funcao desce(k: inteiro) {
+    var pai = k;
+    enquanto 2 * pai + 1 < n {
+        var f = 2 * pai + 1;
+        se f + 1 < n e A[f + 1] > A[f] { f++; }
+        se A[pai] >= A[f] { sustar; }
+        A[pai], A[f] = A[f], A[pai];
+        pai = f;
+    }
+}
+
+funcao desenho() {
+    var nivel = 1;
+    var i = 0;
+    enquanto i < n {
+        var ate_ = menorDe(i + nivel, n);
+        escreva("  ", A.fatiar(i, ate_).juntar(" "));
+        i = ate_;
+        nivel *= 2;
+    }
+}
+
+funcao menorDe(x: inteiro, y: inteiro): inteiro {
+    se x < y { retorna x; }
+    retorna y;
+}
+
+para i de n / 2 - 1 ate 0 passo -1 {
+    desce(i);
+    escreva("acertou a posicao", i, "->", A);
+}
+desenho();
+
+para vez de 1 ate 3 {
+    n--;
+    A[0], A[n] = A[n], A[0];
+    escreva("saiu", A[n]);
+    desce(0);
+}
+desenho();

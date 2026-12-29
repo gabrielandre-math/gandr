@@ -1,0 +1,31 @@
+// questao 11: h(k) = k mod 11, colisao resolvida andando de um em um
+const M = 11;
+var T: (inteiro?)[] = vetor(M, nulo);
+var totalDeColisoes = 0;
+
+para cada k em [22, 41, 53, 46, 30, 13, 1, 67] {
+    var h = k % M;
+    var caminho = [h];
+    enquanto T[h] != nulo {
+        h = (h + 1) % M;
+        caminho.adicionar(h);
+    }
+    T[h] = k;
+    totalDeColisoes += caminho.tamanho() - 1;
+    escreva("{:>3}".formatar(k), "passou por", caminho);
+}
+
+para i em 0..M {
+    se var k = T[i] { escreva("T[${i}] = ${k}"); } senao { escreva("T[${i}] livre"); }
+}
+
+funcao busca(k: inteiro): inteiro {
+    para passos_ em 0..M {
+        var i = (k + passos_) % M;
+        se T[i] == nulo { retorna -1; }
+        se T[i] == k { retorna i; }
+    }
+    retorna -1;
+}
+
+escreva("colisoes:", totalDeColisoes, "| 1 esta em", busca(1), "| 35 esta em", busca(35));

@@ -1,0 +1,83 @@
+// Trabalho 3: simulador de banco. Uma fila encadeada, dois caixas num vetor
+registro Cliente {
+    nome: texto;
+    chegou: inteiro;
+    demora: inteiro;
+}
+
+classe NaFila {
+    quem: Cliente;
+    atras: NaFila? = nulo;
+    construtor(quem: Cliente) { isto.quem = quem; }
+}
+
+var primeiroDaFila: NaFila? = nulo;
+var ultimoDaFila: NaFila? = nulo;
+var naFila = 0;
+
+funcao entrar(c: Cliente) {
+    var lugar = novo NaFila(c);
+    se var u = ultimoDaFila { u.atras = lugar; } senao { primeiroDaFila = lugar; }
+    ultimoDaFila = lugar;
+    naFila += 1;
+}
+
+funcao chamar(): Cliente {
+    var lugar = primeiroDaFila!;
+    primeiroDaFila = lugar.atras;
+    se primeiroDaFila == nulo { ultimoDaFila = nulo; }
+    naFila -= 1;
+    retorna lugar.quem;
+}
+
+const CAIXAS = 2;
+var atendendo: (Cliente?)[] = vetor(CAIXAS, nulo);
+var acaba = vetor(CAIXAS, 0);
+var atendidos = vetor(CAIXAS, 0);
+
+var movimento = [
+    Cliente("Olga", 0, 4),
+    Cliente("Pepe", 1, 2),
+    Cliente("Quim", 1, 3),
+    Cliente("Rosa", 2, 1),
+    Cliente("Saul", 6, 2)
+];
+var seguinte = 0;
+var esperaTotal = 0;
+var maiorFila = 0;
+var minuto = 0;
+var prontos = 0;
+
+enquanto prontos < movimento.tamanho() {
+    // quem termina libera o caixa
+    para g em 0..CAIXAS {
+        se var c = atendendo[g] {
+            se acaba[g] == minuto {
+                escreva("min ${minuto}: ${c.nome} saiu do caixa ${g + 1}");
+                atendendo[g] = nulo;
+                atendidos[g] += 1;
+                prontos += 1;
+            }
+        }
+    }
+    // quem chega entra na fila
+    enquanto seguinte < movimento.tamanho() e movimento[seguinte].chegou == minuto {
+        entrar(movimento[seguinte]);
+        seguinte += 1;
+    }
+    // caixa livre chama
+    para g em 0..CAIXAS {
+        se atendendo[g] == nulo e naFila > 0 {
+            var c = chamar();
+            atendendo[g] = c;
+            acaba[g] = minuto + c.demora;
+            esperaTotal += minuto - c.chegou;
+            escreva("min ${minuto}: ${c.nome} no caixa ${g + 1}, esperou ${minuto - c.chegou}");
+        }
+    }
+    se naFila > maiorFila { maiorFila = naFila; }
+    minuto += 1;
+}
+
+escreva("espera media:", esperaTotal / real(movimento.tamanho()));
+escreva("maior fila:", maiorFila, "| por caixa:", atendidos);

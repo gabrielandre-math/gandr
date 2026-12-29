@@ -1,0 +1,35 @@
+// questao 8: quicksort com o pivo escolhido entre o primeiro, o do meio e o ultimo
+funcao troca(a: inteiro[], p: inteiro, q: inteiro) {
+    var t = a[p];
+    a[p] = a[q];
+    a[q] = t;
+}
+
+funcao escolhePivo(a: inteiro[], l: inteiro, r: inteiro) {
+    var m = (l + r) / 2;
+    se a[m] < a[l] { troca(a, m, l); }
+    se a[r] < a[l] { troca(a, r, l); }
+    se a[r] < a[m] { troca(a, r, m); }
+    troca(a, m, r);
+}
+
+funcao quick(a: inteiro[], l: inteiro, r: inteiro) {
+    se l >= r { retorna; }
+    escolhePivo(a, l, r);
+    var p = a[r];
+    var i = l;
+    para j em l..r {
+        se a[j] < p {
+            se i != j { troca(a, i, j); }
+            i++;
+        }
+    }
+    troca(a, i, r);
+    escreva("pivo", p, "caiu em", i, a);
+    quick(a, l, i - 1);
+    quick(a, i + 1, r);
+}
+
+var alturas = [62, 15, 48, 91, 33, 77, 20, 54, 5];
+quick(alturas, 0, alturas.tamanho() - 1);
+escreva(alturas);

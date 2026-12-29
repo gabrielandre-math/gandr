@@ -1,0 +1,99 @@
+// Trabalho 16: pedidos mudam de estado; fila da cozinha, pilha de bandejas e
+// dicionario do que mais saiu
+enumeracao Estado { Aberto, NaChapa, Pronto, Entregue, Cancelado }
+
+classe Pedido {
+    estatico privado seq: inteiro = 0;
+    const num: inteiro;
+    mesa: inteiro;
+    itens: (texto, inteiro)[];
+    estado: Estado = Estado.Aberto;
+
+    construtor(mesa: inteiro, itens: (texto, inteiro)[]) {
+        Pedido.seq += 1;
+        isto.num = Pedido.seq;
+        isto.mesa = mesa;
+        isto.itens = itens;
+    }
+
+    avanca() {
+        escolha isto.estado {
+            caso Aberto: isto.estado = Estado.NaChapa;
+            caso NaChapa: isto.estado = Estado.Pronto;
+            caso Pronto: isto.estado = Estado.Entregue;
+            padrao: escreva("pedido", isto.num, "nao anda mais");
+        }
+    }
+}
+
+const PRECO = {"x-salada": 18, "suco": 7, "batata": 12};
+var cozinha: Pedido[] = [];
+var bandejas = [1, 2];
+var pedidos: Pedido[] = [];
+var saiu: dicionario<texto, inteiro> = {:};
+var faturou = 0;
+
+funcao pede(mesa: inteiro, ...itens: (texto, inteiro)[]): Pedido {
+    var p = novo Pedido(mesa, itens);
+    pedidos.adicionar(p);
+    cozinha.adicionar(p);
+    retorna p;
+}
+
+funcao cozinha1() {
+    // descarta os cancelados que chegaram na frente
+    enquanto nao cozinha.vazio() e cozinha[0].estado == Estado.Cancelado {
+        escreva("pula o", cozinha.remover(0).num);
+    }
+    se cozinha.vazio() {
+        escreva("cozinha parada");
+        retorna;
+    }
+    se bandejas.vazio() {
+        escreva("sem bandeja limpa");
+        retorna;
+    }
+    var p = cozinha.remover(0);
+    var b = bandejas.removerUltimo();
+    p.avanca();
+    p.avanca();
+    para cada (nome, qtd) em p.itens { saiu[nome] = saiu.obter(nome, 0) + qtd; }
+    escreva("pedido ${p.num} na bandeja ${b} para a mesa ${p.mesa}");
+}
+
+funcao entrega(num: inteiro, bandeja: inteiro) {
+    para cada p em pedidos {
+        se p.num == num e p.estado == Estado.Pronto {
+            p.avanca();
+            var conta = 0;
+            para cada (nome, qtd) em p.itens { conta += PRECO[nome] * qtd; }
+            faturou += conta;
+            bandejas.empilhar(bandeja);
+            escreva("pedido ${num} entregue, R$ ${conta}");
+            retorna;
+        }
+    }
+    escreva("pedido", num, "ainda nao saiu");
+}
+
+pede(4, ("x-salada", 2), ("suco", 2));
+pede(7, ("batata", 1));
+var desistente = pede(2, ("suco", 1));
+pede(4, ("batata", 2), ("suco", 1));
+desistente.estado = Estado.Cancelado;
+
+cozinha1();
+cozinha1();
+cozinha1();
+entrega(4, 1);
+entrega(1, 2);
+cozinha1();
+entrega(4, 2);
+cozinha1();
+
+para cada p em pedidos { escreva("#${p.num} mesa ${p.mesa}: ${p.estado}"); }
+var campeao = "";
+para cada (nome, q) em saiu {
+    se campeao == "" ou q > saiu[campeao] { campeao = nome; }
+}
+escreva("mais pedido:", campeao, "| caixa: R$", faturou);
