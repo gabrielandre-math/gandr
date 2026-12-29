@@ -8,6 +8,7 @@ import { deOutroEixo, ehRef, variaveisDe, type Apontado, type Cena, type Desenho
 import { letrasDe } from './casas';
 import { emCasa, emTexto, naChave, nomeDeObjeto } from './nome';
 import { donosDosTextos } from './nomes';
+import { chegarPerto, osDois, quantoEncurta, valeEncurtar, type Encurta } from './perto';
 import { achatar, dobrar, ehNo, fileirasDeNos, soArvore } from './nucleo';
 
 export const CASA = 78;
@@ -59,6 +60,8 @@ export interface Tamanhos {
   metade: Map<number, { ate: number; itens: number; tabela: [number, number] }>;
   /** Dos desenhos que ficam menores depois de prontos (o nó solto que entrou na lista): a partir de que passo, e o maior que ficam daí em diante. */
   prontas: Map<number, { de: number; w: number; h: number }>;
+  /** De cada grafo que pode vir com as ligações mais curtas, o quanto elas encurtam. */
+  encurta: Map<number, Encurta>;
   /** Os vetores que guardam uma tabela, com o tanto de casas de cada linha dela. */
   dobra: Map<number, number>;
   /** Destes, os que são lidos com `l * largura + c`: as letras dos nomes que param juntos numa linha, e quantos param na mesma coluna. */
@@ -132,6 +135,8 @@ export interface Cenas {
   soArvore: Map<number, [number, number]>;
   /** O tamanho da árvore de muitos andares com eles mais juntos. */
   achatada: Map<number, [number, number]>;
+  /** O tamanho do grafo com as ligações mais curtas. */
+  perto: Map<number, [number, number]>;
   /** As árvores que podem virar uma lista recuada, e o maior que ela fica assim. */
   recuada: Map<number, { w: number; h: number; vezes: number; contra: number; varios: boolean; serve: boolean }>;
   /** Os grafos deitados que também podem ficar em pé, no telefone, e as listas que cabem duas por linha, no computador: o tamanho assim. */
@@ -563,8 +568,8 @@ function emFases(passos: Passo[], estreita: boolean): Passo[][] {
 /** A partir de quantos andares uma árvore fica melhor deitada numa tela deitada. */
 const FUNDA = 7;
 /** O tamanho dos desenhos do núcleo nos passos de uma fase. */
-function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Cenas {
-  const t: Cenas = { cena: new Map(), dobradas: new Map(), soArvore: new Map(), achatada: new Map(), recuada: new Map(), virados: new Map(), comNotas: new Map() };
+function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>, encurta: Map<number, Encurta>): Cenas {
+  const t: Cenas = { cena: new Map(), dobradas: new Map(), soArvore: new Map(), achatada: new Map(), perto: new Map(), recuada: new Map(), virados: new Map(), comNotas: new Map() };
   const emFila = new Map<number, number>();
   const maisCheio = new Map<number, number>();
   const semDescer = new Set<number>();
@@ -581,6 +586,11 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
         const virado = estreita ? grafoEmPe(d) : grafoDeitado(d);
         if (cheio > (maisCheio.get(d.id) ?? 0)) t.virados.delete(d.id);
         if (virado && cheio >= (maisCheio.get(d.id) ?? 0)) t.virados.set(d.id, [Math.max(t.virados.get(d.id)?.[0] ?? 0, virado.largura), Math.max(t.virados.get(d.id)?.[1] ?? 0, virado.altura)]);
+        const curto = encurta.get(d.id);
+        if (curto && cheio >= (maisCheio.get(d.id) ?? 0)) {
+          const [r, u] = [chegarPerto(d, curto), cheio > (maisCheio.get(d.id) ?? 0) ? [0, 0] : (t.perto.get(d.id) ?? [0, 0])];
+          t.perto.set(d.id, [Math.max(u[0], r.largura), Math.max(u[1], r.altura)]);
+        }
         if (cheio >= (maisCheio.get(d.id) ?? 0)) t.cena.set(d.id, cheio > (maisCheio.get(d.id) ?? 0) ? [agora.largura, agora.altura] : [Math.max(c[0], agora.largura), Math.max(c[1], agora.altura)]);
         maisCheio.set(d.id, Math.max(cheio, maisCheio.get(d.id) ?? 0));
       } else t.cena.set(d.id, [Math.max(c[0], agora.largura), Math.max(c[1], agora.altura)]);
@@ -597,7 +607,7 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
       }
       const colunas = estreita ? deOutroJeito(d) : fundas.has(d.id) ? arvoreDeitada(d) : emDuasColunas(d);
       if (colunas) t.virados.set(d.id, [Math.max(t.virados.get(d.id)?.[0] ?? 0, colunas.largura), Math.max(t.virados.get(d.id)?.[1] ?? 0, colunas.altura)]);
-      const baixa = d.forma === 'árvore' ? achatar(agora) : null;
+      const baixa = d.forma === 'árvore' ? achatar(agora, estreita) : null;
       if (baixa) t.achatada.set(d.id, [Math.max(t.achatada.get(d.id)?.[0] ?? 0, baixa.largura), Math.max(t.achatada.get(d.id)?.[1] ?? 0, baixa.altura)]);
       const [estreitada, nela] = [estreita ? notasEmbaixo(d) : null, t.comNotas.get(d.id) ?? [0, 0]];
       if (estreitada) t.comNotas.set(d.id, [Math.max(nela[0], estreitada.largura), Math.max(nela[1], estreitada.altura)]);
@@ -669,7 +679,7 @@ function verQuadro(q: Quadro, xs: Valor[]) {
 const ehQuadro = (q: Quadro, itens: number) => q.serve && !(q.cresce && q.palavras && itens > 2 * Math.max(0, ...q.tamanhos)) && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), porNumero: new Map(passos.map((p) => [p.passo, p])), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), prontas: new Map(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), chaveComposta: new Set(), parDePares: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), porNumero: new Map(passos.map((p) => [p.passo, p])), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), prontas: new Map(), encurta: new Map(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), chaveComposta: new Set(), parDePares: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   const ultimos = new Map<string, Valor[]>();
@@ -786,9 +796,10 @@ for (const n of d.nomes) (deCadaNome.get(n) ?? deCadaNome.set(n, new Set()).get(
     }
   /** As árvores que chegam a ter muitos andares e são mais altas do que largas. */
   const fundas = new Set(estreita ? [] : passos.flatMap((p) => p.desenhos.flatMap((d) => (d.forma === 'árvore' && d.cena && d.cena.altura > d.cena.largura * 0.8 && andaresDe(d.cena) >= FUNDA && arvoreDeitada(d) ? [d.id] : []))));
+  t.encurta = acharCurtos(passos, estreita);
   t.fases = emFases(passos, estreita).map((ps, i) => {
     for (const p of ps) t.faseDe.set(p, i);
-    return medirCenas(ps, estreita, fundas);
+    return medirCenas(ps, estreita, fundas, t.encurta);
   });
   acharProntas(t, passos, estreita);
   // se a árvore pode vir recuada, isso vale do começo ao fim
@@ -796,6 +807,25 @@ for (const n of d.nomes) (deCadaNome.get(n) ?? deCadaNome.set(n, new Set()).get(
   for (const f of t.fases) for (const [id, m] of f.recuada) { const r = recuos.get(id) ?? { vezes: 0, contra: 0, varios: false, serve: false }; recuos.set(id, { vezes: r.vezes + m.vezes, contra: r.contra + m.contra, varios: r.varios || m.varios, serve: r.serve || m.serve }); }
   for (const f of t.fases) for (const [id, m] of f.recuada) Object.assign(m, recuos.get(id));
   return t;
+}
+
+/** De cada grafo, o quanto as ligações dele encurtam: o mesmo do começo ao fim, para os vértices não andarem. */
+function acharCurtos(passos: Passo[], estreita: boolean): Map<number, Encurta> {
+  const [r, larguras, vistos, nao] = [new Map<number, Encurta>(), new Map<number, number>(), new Set<unknown>(), new Set<number>()];
+  for (const p of passos)
+    for (const desenho of p.desenhos) {
+      if (desenho.forma !== 'grafo' || !desenho.cena || nao.has(desenho.id) || vistos.has(desenho.cena)) continue;
+      vistos.add(desenho.cena);
+      const d = comPares(desenho, p, estreita);
+      if (!d.cena!.pecas.some((q) => q.tipo === 'linha')) continue;
+      const k = quantoEncurta(d);
+      if (k) r.set(d.id, osDois(k, r.get(d.id) ?? k));
+      else nao.add(d.id);
+      larguras.set(d.id, Math.max(larguras.get(d.id) ?? 0, d.cena!.largura));
+    }
+  for (const id of nao) r.delete(id);
+  for (const [id, k] of r) if (!valeEncurtar(k, larguras.get(id)!)) r.delete(id);
+  return r;
 }
 
 /** O que ainda tem no máximo metade das casas não precisa do lugar inteiro: a cena cresce uma vez só, e a letra é maior até lá. */

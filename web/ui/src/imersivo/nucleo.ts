@@ -5,6 +5,7 @@ import { arvoreDeitada, deLado, deOutroJeito, emDuasColunas, grafoDeitado, grafo
 import { noGrafo, type NoGrafo } from './grafo';
 import { ehRef, type Desenho, type Passo, type Peca } from './rastro';
 import { donosDosTextos, nomesDeFora, type Donos } from './nomes';
+import { chegarPerto } from './perto';
 import { emEscala, type Bloco } from './planta';
 import { cenasDe, comPares, CRESCE, estaPronta, larguraDe, naTela, type Tamanhos, titulo } from './medidas';
 
@@ -226,9 +227,10 @@ export function dobrar(c: CenaDoNucleo, porLinha: number, donos?: Donos): CenaDo
 }
 
 /** Uma árvore de muitos andares com menos espaço entre um e outro: o tamanho dos nós não muda. */
-export function achatar(c: CenaDoNucleo): CenaDoNucleo | null {
+export function achatar(c: CenaDoNucleo, estreita: boolean): CenaDoNucleo | null {
   const ys = fileirasDeNos(c).fs.map((f) => f.y);
-  if (ys.length < 5) return null;
+  // no telefone a altura é dividida com todo o resto, e já com três andares isso conta
+  if (ys.length < (estreita ? 3 : 5)) return null;
   const novos = ys.map((_, i) => ys[0] + ys.slice(1, i + 1).reduce((s, y, k) => s + Math.max(50, (y - ys[k]) * 0.76), 0));
   const vai = (y: number) => {
     const i = ys.reduce((m, r, k) => (Math.abs(r - y) < Math.abs(ys[m] - y) ? k : m), 0);
@@ -359,7 +361,10 @@ export function blocosDaCena(desenho: Desenho, p: Passo, t: Tamanhos, estreita: 
   if (lugarDasNotas) formas.push({ ...blocoDaCena(d, notasEmbaixo(d) ?? inteira, lugarDasNotas, t, p, g, daChamada.get(p), apagadas), id: 'notas', perde: 0.14 });
   // andares demais: eles se aproximam, para os nós não encolherem
   const lugarBaixo = c.achatada.get(d.id);
-  if (lugarBaixo) formas.push({ ...blocoDaCena(d, achatar(inteira) ?? inteira, lugarBaixo, t, p, g, daChamada.get(p), apagadas), id: 'achatada', perde: 0.05 });
+  if (lugarBaixo) formas.push({ ...blocoDaCena(d, achatar(inteira, estreita) ?? inteira, lugarBaixo, t, p, g, daChamada.get(p), apagadas), id: 'achatada', perde: 0.05 });
+  const [curto, lugarCurto] = [t.encurta.get(d.id), c.perto.get(d.id)];
+  const junta = curto && lugarCurto ? chegarPerto(d, curto) : null;
+  if (junta) formas.push({ ...blocoDaCena(d, junta, [Math.max(lugarCurto![0], junta.largura), Math.max(lugarCurto![1], junta.altura)], t, p, g, daChamada.get(p), apagadas), id: 'perto', perde: 0.05 });
   // uma árvore larga demais para a tela em pé: os filhos embaixo do pai, recuados
   const daFase = c.recuada.get(d.id);
   const recuada = daFase?.serve ? daFase : undefined;

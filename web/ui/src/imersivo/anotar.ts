@@ -12,7 +12,7 @@ const LINHAS = 3;
 const COMPRIDO = 8;
 const ALTO = 13;
 const limpo = (v: Valor | undefined) => (v?.texto ?? '').replace(/^["`]([\s\S]*)["`]$/, '$1');
-const ehVertice = (q: Peca) => !!q.chave && (q.tipo === 'circulo' || (q.tipo === 'caixa' && q.papel === 'valor')) && !/^o\d+$/.test(q.chave);
+export const ehVertice = (q: Peca) => !!q.chave && (q.tipo === 'circulo' || (q.tipo === 'caixa' && q.papel === 'valor')) && !/^o\d+$/.test(q.chave);
 const ehNota = (q: Peca) => q.tipo === 'texto' && /\.r\d+$/.test(q.chave ?? '');
 
 /** As coleções que a função de agora alcança por um nome: as variáveis dela, as do programa e os campos dos objetos na mão. */
@@ -263,7 +263,7 @@ function apertarColunas(c: Cena, k: number, donos: Donos): Cena {
   return { ...mudarLugares(c, new Map(xs.map(([chave, o]) => [chave, [vai(o.x), o.y]])), donos, ([x, y]) => [vai(x), y]), largura: vai(x1) + c.largura - x1 };
 }
 /** A cena com cada vértice no lugar novo dele, e as ligações, os pesos e as notas junto. `ponto`: para onde vai o meio de uma ligação que faz curva; sem ele, todas ficam retas. */
-function mudarLugares(c: Cena, onde: Map<string, [number, number]>, donos: Donos, ponto?: (p: [number, number]) => [number, number]): Cena {
+export function mudarLugares(c: Cena, onde: Map<string, [number, number]>, donos: Donos, ponto?: (p: [number, number]) => [number, number]): Cena {
   const nos = new Map(c.pecas.filter(ehVertice).map((q) => [q.chave!, pesoDe(q)]));
   const novos = new Map([...nos].map(([k, o]) => [k, { ...o, x: onde.get(k)![0], y: onde.get(k)![1] }]));
   const pontas = (chave = '') => { const m = /^([^<>]+)[<>-]([^<>]+?)(?:\.w)?$/.exec(chave); return m && nos.has(m[1]) && nos.has(m[2]) ? [m[1], m[2]] : null; };
