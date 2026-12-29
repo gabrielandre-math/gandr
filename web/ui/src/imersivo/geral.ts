@@ -744,7 +744,7 @@ if (enxuto)
     const quais = fora?.size ? new Set(idsDe(p).filter((id) => !fora.has(papelDe(id)))) : undefined;
     const repetidas = naTabela(p, quais);
     const ds = aVista(p).filter((d) => (!quais || quais.has(d.id)) && !repetidas.has(d.id));
-    const recolhidas = aVista(p).filter((d) => !ds.includes(d) && !(d.lista && d.espera) && !repetidas.has(d.id) && !(repetem.has(d.id) && !vetorCurto(d, p) && (p.regua?.toda.id === d.id || ds.some((x) => x.id === d.id + 1e9)))).map((d) => recolher(d, e, t, estreita));
+    const recolhidas = aVista(p).filter((d) => !ds.includes(d) && !(d.lista && d.espera) && !repetidas.has(d.id) && !(repetem.has(d.id) && !vetorCurto(d, p) && (p.regua?.toda.id === d.id || ds.some((x) => x.id === d.id + 1e9))) && !(d.cena && d.forma === 'grafo' && d.id > 1e9 && d.id < 2e9 && aVista(p).some((x) => x.id === d.id - 1e9))).map((d) => recolher(d, e, t, estreita));
     const ms = montagens(e, quais);
     const tem = temObjetos(p) && (!quais || quais.has(OBJETOS));
     if (tem) comObjetos(ms, formasDosObjetos(e));
@@ -767,7 +767,7 @@ if (enxuto)
     const dasCaixas = formasDasCaixas(cs, p, soltas.length - cs.length);
     if (dasCaixas[0].w) ms.push({ papel: 'caixas', formas: dasCaixas, peso: 0.6 });
     const fim = !soLugar && (e as Estado).fim;
-    const chamadas = soLugar ? null : !recursao || (chamadasEm === 'no fim' && !fim) || !chamadasEm ? null : (chamadasEm === 'caminho' || chamadasEm === 'largo') && !(fim && recursao.inteira) ? blocoDoCaminho(recursao, e as Estado, recursao.caminho.colunas[chamadasEm]) : blocoDasChamadas(recursao, e as Estado);
+    const chamadas = soLugar ? null : !recursao || (!fim && fora?.has('chamadas')) || (chamadasEm === 'no fim' && !fim) || !chamadasEm ? null : (chamadasEm === 'caminho' || chamadasEm === 'largo') && !(fim && recursao.inteira) ? blocoDoCaminho(recursao, e as Estado, recursao.caminho.colunas[chamadasEm]) : blocoDasChamadas(recursao, e as Estado);
     if (chamadas) ms.push(formasDasChamadas(chamadas, fim && recursao?.inteira && chamadasEm !== 'todas' ? 'chamadas:todas' : 'chamadas'));
     if (pilha && !fim) ms.push(formasDasChamadas(blocoDaPilha(pilha, e as Estado)));
     if (saidaViva && (!fim || saidaViva.inteira) && momentoDe(t, p).passo >= saidaViva.desde) ms.push({ papel: 'saida', formas: [soLugar ? { ...lugarDaSaida(saidaViva), por() {} } : blocoDaSaida(saidaViva, e as Estado)], peso: 0.3 });
@@ -1013,11 +1013,13 @@ if (enxuto)
         return { vs, pesos: new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? 1 : (PESOS[papel] ?? 0.6)])) };
       };
       const usam = pedacos.flatMap((x) => (x.planos.size ? [...x.planos.values()] : [x.junta.plano]));
+      /** Os planos em que só a função que se chama de novo aparece, cada função com o dela. */
+      const quemSeDivide = new Set(pedacos.flatMap((x) => [...x.planos].flatMap(([c, y]) => (passos.slice(x.de, x.ate).some((p) => p.quadros[p.quadros.length - 1]?.funcao === recursao.funcao && classeDe(p) === c) ? [y] : []))));
       // a árvore inteira ou, se ela não couber com letra de ler, só o caminho aberto
       for (const como of ['todas', 'largo', 'caminho'] as const) {
         if (chamadasEm || (como === 'todas' && !recursao.inteira)) continue;
         const novas = usam.map((x) => ({ x, ...com(x, como === 'todas' ? recursao : { w: recursao.larguraDoCaminho(recursao.caminho.colunas[como]), h: recursao.caminho.h }) }));
-        const cabem = novas.every(({ x, vs, pesos }) => {
+        const cabe = ({ x, vs, pesos }: (typeof novas)[number]) => {
           const { menor } = planejar(vs, pesos, vista, folgas, false, lugarDoPapel).planta;
           // a coluna a mais só vale quando não tira lugar das estruturas
           if (como === 'largo') {
@@ -1027,10 +1029,13 @@ if (enxuto)
             if (cede) return false;
           }
           return menor >= (como === 'todas' ? (estreita ? 0.33 : 0.5) : estreita ? 0.3 : 0.43) || menor >= Math.max(x.planta.menor * 0.85, 0.36) || (!estreita && menor >= x.planta.menor * 0.91);
-        });
-        if (!cabem) continue;
+        };
+        const cabem = novas.filter(cabe);
+        // no telefone, a função que junta os pedaços enche a tela, mas a que se divide não: a árvore fica na cena dela
+        if (cabem.length < novas.length && !(estreita && como === 'todas' && quemSeDivide.size && cabem.some(({ x }) => quemSeDivide.has(x)) && [...quemSeDivide].every((x) => cabem.some((y) => y.x === x)))) continue;
         chamadasEm = como;
-        for (const { x, vs, pesos } of novas) finais.set(x, { ...planejar(vs, pesos, vista, folgas, true, lugarDoPapel), fora: x.fora });
+        for (const { x } of novas) if (!cabem.some((y) => y.x === x)) x.fora = new Set([...x.fora, 'chamadas']);
+        for (const { x, vs, pesos } of cabem) finais.set(x, { ...planejar(vs, pesos, vista, folgas, true, lugarDoPapel), fora: x.fora });
       }
       // sem lugar para nenhuma das duas, ela fica para o fim, quando as estruturas de dentro já saíram
       if (!chamadasEm && recursao.inteira) chamadasEm = 'no fim';
@@ -1214,6 +1219,38 @@ if (enxuto)
         return r;
       });
       enquadrar(passos.slice(x.de, x.ate).map((p) => planosDe.get(p)!), deles, Math.max(20, Math.round(N * 0.1)), folgas, vista).forEach((q, i) => q && quadros.set(passos[x.de + i], q));
+    }
+    // a estrutura que o laço percorre fica aberta enquanto uma variável anda nela, e no lugar dela recolhe quem o laço não usa
+    const fechadas = new Set([...new Set(planosDe.values())].flatMap((y) => [...y.fora].filter((x) => comForma.has(x))));
+    for (const x of fechadas) {
+      const usada = (i: number) => usadosEm[i].has(x) && planosDe.get(passos[i])!.fora.has(x);
+      for (let i = 0; i < N; i++) {
+        if (!usada(i)) continue;
+        const plano = planosDe.get(passos[i])!;
+        const de = i;
+        let ate = i + 1;
+        for (let k = ate; k < N && k - ate < 3 && planosDe.get(passos[k]) === plano; k++) if (usada(k)) ate = k + 1;
+        i = ate;
+        // andar é apontar para um nó depois do outro
+        const onde = new Set(passos.slice(de, ate).flatMap((p) => p.desenhos.flatMap((d) => (d.cena && papelDe(d.id) === x ? (d.apontam ?? []).filter(([n]) => p.daLinha?.includes(n)).map(([n, em]) => `${n} ${em}`) : []))));
+        const nomes = [...onde].map((k) => k.split(' ')[0]);
+        if (ate - de < 4 || !nomes.some((n) => nomes.filter((o) => o === n).length > 2)) continue;
+        // o que vem depois do laço e já é o fim fica como ele
+        if (N - ate < Math.max(4, N * 0.03) && passos.slice(ate).every((p) => planosDe.get(p) === plano)) ate = N;
+        const emUso = new Set(usadosEm.slice(de, ate).flatMap((s) => [...s]));
+        const parados = [...plano.lugares.keys()].filter((papel) => (plano.vs.get(papel)?.ids.size ?? 0) && !emUso.has(papel) && papel !== 'objetos');
+        for (const saem of [[], parados.filter((papel) => !comForma.has(papel)), parados]) {
+          const fora = new Set([...[...plano.fora].filter((y) => y !== x), ...saem]);
+          const vs: Vagas = new Map();
+          const vistos = new Set<string>();
+          for (const p of passos.slice(de, ate)) { const chave = oQueMostra(p); if (!vistos.has(chave) && vistos.add(chave)) juntar(vs, pecasDe({ passo: p, pecas: {} }, fora, true).ms); }
+          const formas = new Map([...plano.lugares].flatMap(([papel, l]) => (vs.has(papel) ? [[papel, l.id] as const] : [])));
+          const novo = { ...planejar(vs, pesosDe(de, ate, vs), vista, folgas, true, lugarDoPapel, { formas, ordem: 'melhor', antes: plano }), fora };
+          if (!novo.lugares.has(x) || novo.planta.menor < Math.max(estreita ? 0.27 : 0.36, plano.planta.menor * 0.92)) continue;
+          for (const p of passos.slice(de, ate)) { planosDe.set(p, novo); quadros.delete(p); }
+          break;
+        }
+      }
     }
   }
 
@@ -1432,6 +1469,34 @@ if (enxuto)
       })));
     return { m, ds, tem, melhor, ms, plano };
   };
+  /** No telefone, o campo escrito do lado de um nó (as coordenadas que o programa compara) tem a cor de um valor e, se couber, uma letra que se lê: a de todos os da estrutura ou a de nenhum. */
+  const notasLegiveis = (m: Atores, w: number, h: number) => {
+    if (!estreita) return;
+    const minima = 8.8 / zoomDe(w, h);
+    const deCada = new Map<string, Ator[]>();
+    for (const [k, a] of m) {
+      const de = a.forma === 'texto' ? /^cena:(\d+):o\d+\.r\d*(~\d+)?$/.exec(k)?.[1] : undefined;
+      if (de) deCada.set(de, [...(deCada.get(de) ?? []), a]);
+    }
+    if (!deCada.size) return;
+    const caixa = (a: Ator, k = 1) => { const [e, d, t, b] = espacoDe(k === 1 ? a : { ...a, tam: a.tam * k }); return [a.x - e, a.x + d, a.y - t, a.y + b]; };
+    const fixos = [...m.values()].filter((a) => a.alfa > 0.1 && !a.lugares && !/^(aresta|chao|moldura)$/.test(a.forma));
+    for (const notas of deCada.values()) {
+      for (const a of notas) if (a.apagado < 0.2) a.apagado = 0;
+      const vezes = Math.min(1.25, minima / Math.min(...notas.map((a) => a.tam)));
+      if (vezes < 1.02) continue;
+      const bate = notas.some((a, i) => {
+        const [x0, x1, y0, y1] = caixa(a, vezes);
+        return fixos.some((o) => {
+          const n = notas.indexOf(o);
+          if (o === a || (n >= 0 && n < i)) return false;
+          const q = caixa(o, n < 0 ? 1 : vezes);
+          return x0 < q[1] + 3 && x1 > q[0] - 3 && y0 < q[3] && y1 > q[2];
+        });
+      });
+      if (!bate) for (const a of notas) a.tam *= vezes;
+    }
+  };
   const montar = (e: Estado) => {
     let g = prontos.get(e);
     if (g) return g;
@@ -1457,14 +1522,17 @@ if (enxuto)
       f.linhas.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: f.x0, y: f.y0 + i * f.salto, anc: 'e', texto: l, tam: f.tam, peso: 500 })));
       if (n) {
         m.set('saida', novo({ forma: 'texto', x: f.doLado ? f.x0 : f.x0 + f.larg / 2, y: f.y0 - f.salto - 4, anc: f.doLado ? 'e' : 'c', texto: f.titulo, tam: Math.max(20, f.tam * 0.72), mono: false, apagado: 0.45 }));
+        notasLegiveis(m, f.w, f.h + f.alto);
         acomodarNomes(m);
         prontos.set(e, (g = { m, w: f.w, h: f.h, x: f.x, y: f.y, alto: f.alto }));
         return g;
       }
     }
-    acomodarNomes(m);
     const q = e.fim ? (saidaViva?.inteira ? cercoDe(plano, ms.map((x) => x.papel)) : undefined) : quadroDoMomento(e.passo);
-    prontos.set(e, (g = q && melhor.doPedaco ? { m, w: q.w, h: q.h, x: q.x, y: q.y, alto: e.fim ? MESA : daFaixa(e) } : { m, w: melhor.W, h: melhor.H, x: 0, y: 0, alto: e.fim ? MESA : daFaixa(e) }));
+    g = q && melhor.doPedaco ? { m, w: q.w, h: q.h, x: q.x, y: q.y, alto: e.fim ? MESA : daFaixa(e) } : { m, w: melhor.W, h: melhor.H, x: 0, y: 0, alto: e.fim ? MESA : daFaixa(e) };
+    notasLegiveis(m, g.w, g.h + (e.fim ? MESA : daFaixa({ ...e, placa: undefined })));
+    acomodarNomes(m);
+    prontos.set(e, g);
     return g;
   };
   /** A cena do fim: a parte das estruturas, a saída em cima ou do lado dela e o alto que a saída toma. */
