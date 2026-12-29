@@ -275,6 +275,11 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   // câmera
   const vc = parado ? (v < 0.5 ? 0 : 1) : v;
   const cam: Camera = { x: entre(g.ca.x, g.cb.x, vc), y: entre(g.ca.y, g.cb.y, vc), z: entre(g.ca.z, g.cb.z, vc), w: entre(g.ca.w, g.cb.w, vc), h: entre(g.ca.h, g.cb.h, vc) };
+  // o que entra na cena enquanto a câmera ainda abre só aparece quando já cabe na tela
+  if (g.cb.w > g.ca.w * 1.05) for (const [k, a] of at) if (!g.a.has(k)) {
+    const passa = Math.abs(a.x - cam.x) + Math.max(a.w, a.anc === 'c' ? a.texto.length * a.tam * 0.6 : 0) / 2 - cam.w / 2;
+    if (passa > -40) a.alfa *= prender(-passa / 40);
+  }
   // no cenário geral, a faixa da conta fica presa no alto da tela
   if (arranjo.cenario === 'geral') [mesa.x, mesa.y] = [cam.x, cam.y - cam.h / 2 + 74];
   /** Metade da largura da faixa da conta, quando ela está na tela. */
