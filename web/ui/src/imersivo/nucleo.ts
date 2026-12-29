@@ -40,14 +40,16 @@ export function anotarNos(passos: Passo[]) {
   const feitas = new Set<unknown>();
   for (const p of passos) {
     for (const d of p.desenhos) {
-      if (!d.cena || !d.doPrograma || feitas.has(d.cena)) continue;
+      // numa tabela de listas, só quando os dois são números: `1: 5` não diz qual é a coluna
+      const deListas = d.forma === 'tabela_hash';
+      if (!d.cena || (!d.doPrograma && !deListas) || feitas.has(d.cena)) continue;
       feitas.add(d.cena);
       for (const q of d.cena.pecas) {
         // só os campos por onde a árvore desce: o que volta para o pai não é um ramo
         const [, a, b] = (d.forma === 'árvore' && q.tipo === 'linha' && /^o(\d+)>o(\d+)$/.exec(q.chave ?? '')) || [];
         const pai = a ? p.montao[a] : undefined;
         if (pai?.classe) for (const [n, v] of Object.entries(pai.campos ?? {})) if (ehRef(v) && String(v.ref) === b) (campos.get(pai.classe) ?? campos.set(pai.classe, new Set()).get(pai.classe)!).add(n);
-        const m = q.tipo === 'caixa' && /^o\d+$/.test(q.chave ?? '') ? /^(.+): (.+)$/.exec(q.texto ?? '') : null;
+        const m = q.tipo === 'caixa' && /^o\d+$/.test(q.chave ?? '') ? (deListas ? /^(-?\d+): (-?\d+)$/ : /^(.+): (.+)$/).exec(q.texto ?? '') : null;
         const o = m && p.montao[q.chave!.slice(1)];
         if (!o?.campos) continue;
         const quem = (t: string) => Object.entries(o.campos!).filter(([, v]) => !ehRef(v) && v.tipo !== 'nulo' && semAspas(v.texto) === semAspas(t)).map(([n]) => n);
@@ -455,6 +457,18 @@ export function blocoDaCena(d: Desenho, inteira: NonNullable<Desenho['cena']>, [
           const lugares: Ator['lugares'] = [1, -1].map((s) => [mx + nx * 26 * s, my + ny * 26 * s + i * 26, nx * s > 0.3 ? 'e' : nx * s < -0.3 ? 'd' : 'c']);
           m.set(`vertice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: lugares[0][0], y: lugares[0][1], anc: lugares[0][2], texto: a.nome, tam: 23, peso: 700, camada: 5, tapa: 1, lugares }));
         });
+        // `leste` de um lado da porta e `oeste` do outro: cada um encostado no lado de quem sai por ali
+        for (const [lado, ini, prox] of [['a', ps[0], ps[1]], ['b', ps[ps.length - 1], ps[ps.length - 2]]] as const) {
+          const dito = c.pecas.find((q) => q.tipo === 'texto' && q.chave === `${p.chave}.${lado}`)?.texto;
+          if (!dito) continue;
+          const longe = Math.hypot(prox[0] - ini[0], prox[1] - ini[1]) || 1;
+          const [ux, uy] = [(prox[0] - ini[0]) / longe, (prox[1] - ini[1]) / longe];
+          const meia = larguraDe(dito.length, 19) / 2 + 4;
+          // de pé, o texto fica do lado da linha; deitada, em cima ou embaixo dela
+          const perto = (anda: number, s: number): [number, number, Ator['anc']] => (Math.abs(ux) < 0.35 ? [ini[0] + ux * anda + 9 * s, ini[1] + uy * anda, s > 0 ? 'e' : 'd'] : [ini[0] + ux * (meia + anda - 14) - uy * 15 * s * Math.sign(ux), ini[1] + uy * (meia + anda - 14) + (Math.abs(ux) > 0.9 ? 15 : 15 + meia * Math.abs(uy) * 0.6) * s, 'c']);
+          const lugares: Ator['lugares'] = [16, 34, 52, 2].flatMap((anda) => [perto(anda, Math.abs(ux) < 0.35 ? 1 : -1), perto(anda, Math.abs(ux) < 0.35 ? -1 : 1)]);
+          m.set(`cena:${d.id}:${p.chave}.${lado}`, novo({ forma: 'texto', x: lugares[0][0], y: lugares[0][1], anc: lugares[0][2], texto: dito, tam: 19, apagado: 0.4, camada: 1, lugares }));
+        }
         const ramo = ramos?.get(p.chave ?? '');
         // no meio da linha ou, se ali já tem um nome, mais perto do pai ou do lado
         const lugares: Ator['lugares'] = [[mx, my, 'c'], [mx + (ax - mx) * 0.4, my + (ay - my) * 0.4, 'c'], ...[1, -1].map((s): [number, number, Ator['anc']] => [mx + nx * 16 * s, my + ny * 16 * s, nx * s > 0 ? 'e' : 'd'])];
@@ -479,6 +493,8 @@ export function blocoDaCena(d: Desenho, inteira: NonNullable<Desenho['cena']>, [
           const fora = p.papel === 'livre';
           m.set(chave, novo({ forma: 'disco', x: cx, y: cy, w: r * 2, h: r * 2, esp: fora ? 0 : 26, oco: fora ? 1 : 0, apagado: fora ? 0.55 : 0, texto: p.texto || '', tam: letraDaPeca(p), cor: p.cor === 'vermelho' ? '#c4463d' : p.cor === 'preto' ? '#3b3934' : '', entra, ...noCaminho(p), ...noGrafo(g, d, p.chave), ...longe(p.chave) }));
           nomesEm(p, cx, cy, r, r);
+        } else if (p.tipo === 'texto' && m.has(chave)) {
+          // o texto de uma ponta da ligação já foi escrito com ela
         } else if (p.tipo === 'texto') {
           const [tx, ty] = em(p.x || 0, p.y || 0);
           // o que o programa anota num nó (`nivel 2`) é para ler

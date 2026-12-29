@@ -151,14 +151,13 @@ function lerTabela(d: any) {
 function daTabela(d: any, antes: any | null): string {
   const agora = lerTabela(d);
   const velho = antes ? lerTabela(antes) : null;
-  const casa = agora.aberta ? 'a casa' : 'o balde';
-  const na = agora.aberta ? 'na casa' : 'no balde';
-  const da = agora.aberta ? 'da casa' : 'do balde';
+  // o vetor de listas em que a conta não é a de um espalhamento (uma lista por linha da matriz) tem posições, e não baldes
+  const [casa, na, da, casas, vazio] = agora.aberta ? ['a casa', 'na casa', 'da casa', 'casas', 'vazia'] : d.semResto ? ['a posição', 'na posição', 'da posição', 'posições', 'vazia'] : ['o balde', 'no balde', 'do balde', 'baldes', 'vazio'];
   const dentro = (t: typeof agora, b: string) => [...t.entradas.values()].filter((e) => e.balde === b).map((e) => e.texto);
   if (velho) {
     const [n, eram] = [agora.baldes.size, velho.baldes.size];
-    if (eram && n !== eram && !agora.entradas.size) return `Agora são ${n} ${agora.aberta ? 'casas' : 'baldes'}, todos vazios.`.replace('casas, todos vazios', 'casas, todas vazias');
-    if (eram && n !== eram) return `A tabela foi de ${eram} para ${n} ${agora.aberta ? 'casas' : 'baldes'}, e as entradas foram distribuídas de novo.`;
+    if (eram && n !== eram && !agora.entradas.size) return `Agora são ${n} ${casas}, ${vazio === 'vazia' ? 'todas vazias' : 'todos vazios'}.`;
+    if (eram && n !== eram) return `A tabela foi de ${eram} para ${n} ${casas}, e as entradas foram distribuídas de novo.`;
     const novas = [...agora.entradas].filter(([k]) => !velho.entradas.has(k)).map(([, e]) => e);
     const sairam = [...velho.entradas].filter(([k]) => !agora.entradas.has(k)).map(([, e]) => e);
     if (novas.length === 1 && sairam.length === 1 && novas[0].balde === sairam[0].balde) return `${sairam[0].texto} virou ${novas[0].texto} ${na} ${novas[0].balde}.`;
@@ -167,7 +166,7 @@ function daTabela(d: any, antes: any | null): string {
       const primeira = [...agora.notas].find(([, t]) => t.includes('1ª'))?.[0];
       if (agora.aberta) return primeira && primeira !== e.balde ? `${e.texto} foi para a casa ${e.balde}: a ${primeira} já estava ocupada.` : `${e.texto} entrou na casa ${e.balde}.`;
       const la = dentro(velho, e.balde);
-      return `${e.texto} entrou no balde ${e.balde}, que ${la.length ? `já tinha ${poucos(la, 'entradas')}` : 'estava vazio'}.`;
+      return `${e.texto} entrou ${na} ${e.balde}, que ${la.length ? `já tinha ${poucos(la, 'entradas')}` : `estava ${vazio}`}.`;
     }
     if (novas.length) return `Entraram ${novas.length} entradas.`;
     if (sairam.length) return sairam.length > 2 ? `Saíram ${sairam.length} entradas.` : `Saiu ${juntar(sairam.map((e) => `${e.texto} ${da} ${e.balde}`))}.`;
@@ -184,10 +183,10 @@ function daTabela(d: any, antes: any | null): string {
     const jaEstava = velho?.baldes.get(lidos[0])?.uso === 'lida';
     if (olhadas.length && jaEstava && !agora.aberta) return `Comparou com ${poucos(olhadas.map((e) => e.texto), 'entradas')}.`;
     if (olhadas.length && !agora.aberta) return `Olhou ${casa} ${lidos[0]} e comparou com ${poucos(olhadas.map((e) => e.texto), 'entradas')}.`;
-    return `Olhou ${casa} ${lidos[0]}, ${la.length ? `que tem ${poucos(la, 'entradas')}` : agora.aberta ? 'vazia' : 'vazio'}.`;
+    return `Olhou ${casa} ${lidos[0]}, ${la.length ? `que tem ${poucos(la, 'entradas')}` : vazio}.`;
   }
   if (olhadas.length) return `Comparou com ${poucos(olhadas.map((e) => e.texto), 'entradas')}.`;
-  if (lidos.length) return `Passou por ${lidos.length} ${agora.aberta ? 'casas' : 'baldes'}.`;
+  if (lidos.length) return `Passou por ${lidos.length} ${casas}.`;
   if (velho) for (const [v, k] of agora.nomes) if (velho.nomes.get(v) !== k) return `${v} aponta para ${casa} ${k.slice(1)}.`;
   return '';
 }

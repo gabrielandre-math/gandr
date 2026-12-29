@@ -25,7 +25,7 @@ export interface CaixaDeVariavel {
 /** `Folha`: o valor que o programa usa no lugar de um nó, e que não guarda nada. */
 const vazioDe = (p: Passo, v: Valor) => ehRef(v) && !!p.ninguem?.[v.ref] && !Object.keys(p.montao[String(v.ref)]?.campos ?? { x: 0 }).length;
 /** As variáveis da função que está rodando que não aparecem em nenhum bloco. */
-export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: boolean, ordem?: Map<string, number>, nomesNaCena?: Set<string>): CaixaDeVariavel[] {
+export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: boolean, ordem?: Map<string, number>, nomesNaCena?: Set<string>, nasLinhas?: Set<number>): CaixaDeVariavel[] {
   const indices = nomesNaCena ?? new Set([...indicesNaCena(p), ...emLetras(p).flatMap((x) => [x.nome, ...x.indices.filter((i) => !i.campo).map((i) => i.nome)])]);
   const esperam = new Set<Variavel>(variaveisEmEspera(p));
   const isto = variaveisDe(p).find((v) => v.nome === 'isto')?.valor;
@@ -81,11 +81,28 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
       const tam = linhas.length > 2 ? 21 : 23;
       if (!linhas.some((l) => l.endsWith('…'))) return { nome: v.nome, texto: '', linhas, tam, nulo: false, espera: esperam.has(v), w: Math.max(92, larguraDe(Math.max(...linhas.map((l) => l.length)), tam) + 30, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
     }
+    const dentro = oQueOProgramaUsa(p, v.valor, nasLinhas);
+    if (dentro) {
+      const linhas = [cortar(emTexto(v.valor, p), estreita ? 24 : 30), dentro];
+      return { nome: v.nome, texto: '', linhas, tam: 23, nulo: false, espera: esperam.has(v), w: Math.max(92, larguraDe(Math.max(...linhas.map((l) => l.length)), 23) + 30, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
+    }
     const texto = pelasPontas(emTexto(v.valor, p), estreita ? 46 : 70);
     // um texto comprido vem em letra menor, para caber inteiro
     const tam = texto.length > (estreita ? 32 : 46) ? 20 : texto.length > 20 ? 25 : 34;
     return { nome: v.nome, texto, tam, nulo: v.valor.tipo === 'nulo' || vazioDe(p, v.valor), espera: esperam.has(v), w: Math.max(92, larguraDe(texto.length, tam) + 34, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
   }
+}
+/**
+ * O objeto que nenhum cartão mostra (a tarefa que saiu da fila) não é só o nome
+ * dele: os números que o programa lê ou muda vão embaixo, `prio 5, falta 3`.
+ */
+function oQueOProgramaUsa(p: Passo, v: Valor, nasLinhas?: Set<number>): string | null {
+  const o = ehRef(v) ? p.montao[String(v.ref)] : undefined;
+  if (!o?.campos || o.classe?.includes('.') || !/^"/.test(emTexto(v, p))) return null;
+  // numa tabela à vista, a linha dele já tem todos os campos
+  if (nasLinhas?.has(v.ref!)) return null;
+  const cs = Object.entries(o.campos).filter(([n, x]) => /^(inteiro|real)$/.test(x.tipo ?? '') && p.camposUsados?.has(n));
+  return cs.length && cs.length < 4 ? cs.map(([n, x]) => `${n.replace(/_$/, '')} ${emTexto(x, p)}`).join(', ') : null;
 }
 /** Com dois objetos da mesma classe à vista, `isto.quantos` não diz de qual: vale o nome que quem chamou dá a ele. */
 function doDono(p: Passo, nome: string): string | undefined {

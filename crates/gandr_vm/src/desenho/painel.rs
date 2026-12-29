@@ -16,7 +16,7 @@ use super::indicios::{nome_da_funcao, RedeNoCodigo};
 use super::ligados::{Dona, Solto};
 use super::no_codigo::Papeis;
 use super::nos_em_vetores::NosEmVetores;
-use super::reconhecer::FormasDasClasses;
+use super::reconhecer::{FormasDasClasses, TipoCampo};
 use super::redes::Semente;
 use super::{Corpo, Desenho};
 use crate::nativo::Vista;
@@ -130,6 +130,9 @@ pub struct Painel {
     /// No modo de assistir, o que cada lista ou árvore de nós cobriu: quem
     /// tem um desenho próprio para ela devolve essas caixas.
     pub ligadas: Vec<(u64, Vec<u64>)>,
+    /// No modo de assistir, os desenhos com uma lista para cada nó de outra
+    /// estrutura: quantos donos há e, se um deles está em uso, só a parte dele.
+    pub de_donos: Vec<(u64, usize, Option<Box<Desenho>>)>,
     /// No modo de assistir, os vetores em que o programa dá a volta: depois da
     /// última casa vem a primeira.
     pub circulares: HashSet<u64>,
@@ -850,21 +853,23 @@ impl<'a> Montador<'a> {
                 let troca = papeis.iter().any(|p| p.troca);
                 // só vale o fim que a função de agora conhece
                 let raso = self.r.quadros.len() < 2;
-                let fim = self.r.quadros.last().and_then(|q| {
-                    let funcao = if raso { "" } else { nome_da_funcao(&q.funcao) };
-                    papeis
-                        .iter()
-                        .flat_map(|p| &p.fins)
-                        .find_map(|(f, v, inclui)| {
-                            let dele = q.variaveis.iter().find(|(n, _)| **n == **v)?;
-                            match &dele.1 {
-                                Visto::Simples { texto, .. } if funcao == f => {
-                                    let n: usize = texto.parse().ok()?;
-                                    Some(n + usize::from(*inclui))
-                                }
-                                _ => None,
-                            }
-                        })
+                let q = self.r.quadros.last();
+                let funcao = q
+                    .filter(|_| !raso)
+                    .map_or("", |q| nome_da_funcao(&q.funcao));
+                let fins = papeis.iter().flat_map(|p| &p.fins);
+                let fim = fins.into_iter().find_map(|(f, v, inclui)| {
+                    // o tamanho guardado fora das funções vale em todas elas
+                    let fora = self.r.globais.iter().filter(|_| f.is_empty());
+                    let daqui = q.into_iter().flat_map(|q| &q.variaveis);
+                    let mut vs = daqui.filter(|_| f == funcao).chain(fora);
+                    match &vs.find(|(n, _)| **n == **v)?.1 {
+                        Visto::Simples { texto, .. } => {
+                            let n: usize = texto.parse().ok()?;
+                            Some(n + usize::from(*inclui))
+                        }
+                        _ => None,
+                    }
                 });
                 self.ctx.arvore_do_papel(id, xs, (base, ramos), troca, fim)
             })
@@ -1699,6 +1704,15 @@ impl<'a> Montador<'a> {
         let mut soltos = std::mem::take(&mut self.soltos);
         // quem aponta para uma entrada de tabela hash vira um nome nela
         soltos.retain(|s| !self.nomear_entrada(s));
+        let presas = match self.cena {
+            true => self.presas_aos_nos(&donas, &mut soltos),
+            false => Vec::new(),
+        };
+        let todos = if presas.is_empty() {
+            Vec::new()
+        } else {
+            soltos.clone()
+        };
         for l in self.ctx.ligadas(donas, soltos) {
             let antes = self.cena.then(|| self.p.cobertas.clone());
             for id in &l.cobre {
@@ -1706,6 +1720,40 @@ impl<'a> Montador<'a> {
             }
             if let Some(antes) = antes {
                 let mut novas: Vec<u64> = self.p.cobertas.difference(&antes).copied().collect();
+                // quem está preso a um nó de outro desenho já podia estar coberto por ele
+                let daqui: HashSet<u64> = l.cobre.iter().copied().collect();
+                let das_presas = || {
+                    let nomes = todos.iter().skip(todos.len() - presas.len());
+                    presas
+                        .iter()
+                        .zip(nomes)
+                        .filter(|(x, _)| daqui.contains(&x.1))
+                };
+                // o nó que só leva o outro (a fila de jogos) não é dono: a floresta fica inteira
+                let mut donos: Vec<u64> = das_presas()
+                    .filter(|(_, s)| !s.nome.is_empty())
+                    .map(|(x, _)| x.0)
+                    .collect();
+                donos.dedup();
+                if donos.len() > 1 {
+                    let um = self.dono_em_uso(&donos).and_then(|dono| {
+                        let ficam = todos.iter().enumerate().filter(|(i, s)| {
+                            daqui.contains(&s.no)
+                                && match i.checked_sub(todos.len() - presas.len()) {
+                                    Some(k) => presas[k].0 == dono,
+                                    None => true,
+                                }
+                        });
+                        let ficam = ficam.map(|(_, s)| s.clone()).collect();
+                        self.ctx.ligadas(Vec::new(), ficam).into_iter().next()
+                    });
+                    self.p
+                        .de_donos
+                        .push((l.id, donos.len(), um.map(|l| Box::new(l.desenho))));
+                }
+                if das_presas().next().is_some() {
+                    novas.extend(l.cobre.iter().filter(|id| antes.contains(id)));
+                }
                 novas.sort_unstable();
                 self.p.ligadas.push((l.id, novas));
             }
@@ -1718,6 +1766,122 @@ impl<'a> Montador<'a> {
                 conteudo: Conteudo::Cena(Box::new(l.desenho)),
             });
         }
+    }
+
+    /// Uma lista ou uma árvore que começa num campo de um nó de outra estrutura
+    /// (os recados de cada contato, o jogo que espera na fila) também é
+    /// desenhada, desde a cabeça, com o nome do dono dela. Devolve cada
+    /// dono com a cabeça da dele, na ordem em que entraram em `soltos`.
+    fn presas_aos_nos(&self, donas: &[Dona], soltos: &mut Vec<Solto>) -> Vec<(u64, u64)> {
+        let ctx = &self.ctx;
+        let classe_de = |id: u64| match ctx.montao.get(&id) {
+            Some(Caixa::Objeto { classe, .. }) => Some(&**classe),
+            _ => None,
+        };
+        let das_donas = donas.iter().flat_map(|d| {
+            d.entradas
+                .iter()
+                .filter_map(|(_, x)| Some(((*x)?, d.espera)))
+        });
+        let mut fila: Vec<(u64, bool)> = das_donas
+            .chain(soltos.iter().map(|s| (s.no, s.espera)))
+            .collect();
+        // as fichas de uma tabela de espalhamento também são nós com dono
+        for i in &self.p.itens {
+            if let Conteudo::Cena(d) = &i.conteudo {
+                if let Corpo::Baldes { baldes, .. } = &d.corpo {
+                    let nos = baldes.iter().flat_map(|b| &b.entradas);
+                    fila.extend(nos.filter_map(|e| Some((e.id?, i.espera))));
+                }
+            }
+        }
+        // o que a função de agora alcança vem antes do que só as que esperam alcançam
+        fila.sort_by_key(|(_, espera)| *espera);
+        let mut fila = std::collections::VecDeque::from(fila);
+        let mut vistos: HashSet<u64> = HashSet::new();
+        let mut presas: Vec<(u64, u64)> = Vec::new();
+        while let Some((id, espera)) = fila.pop_front() {
+            let Some(p) = ctx.papeis_de(id).filter(|_| vistos.insert(id)) else {
+                continue;
+            };
+            let (Some(no @ Caixa::Objeto { classe, campos }), true) =
+                (ctx.montao.get(&id).copied(), presas.len() < GUARDADOS)
+            else {
+                continue;
+            };
+            fila.extend(ctx.vizinhos_do_no(id, &p).into_iter().map(|x| (x, espera)));
+            let de_fora: Vec<(&Txt, u64)> = campos
+                .iter()
+                .filter(|(c, _)| !p.eh_ligacao(c))
+                .filter_map(|(c, v)| match v {
+                    Visto::Ref(x) if !ctx.ninguem.contains_key(x) => Some((c, *x)),
+                    _ => None,
+                })
+                .filter(|(_, x)| {
+                    // um valor (o caso de uma enumeração, uma equipe) não leva a
+                    // ninguém; e quem aponta de volta para o dono já diz de quem é
+                    let anda = ctx.papeis_de(*x).is_some_and(|p| p.ligacoes().next().is_some());
+                    let do_dono = |t: &TipoCampo| match t {
+                        TipoCampo::Classe(c) => **c == **classe,
+                        TipoCampo::Vetor(t) | TipoCampo::Dicionario(t) => {
+                            matches!(&**t, TipoCampo::Classe(c) if **c == **classe)
+                        }
+                        _ => false,
+                    };
+                    let volta = matches!(ctx.montao.get(x), Some(Caixa::Objeto { classe: outra, campos })
+                        if campos.iter().any(|(c, _)| ctx.classes.tipo(outra, c).is_some_and(do_dono)));
+                    let outra = classe_de(*x).is_some_and(|c| !ctx.classes.aparentadas(classe, c));
+                    anda && outra && !volta
+                })
+                .collect();
+            let nomeia = ctx.campo_que_nomeia(no, &p, false);
+            for (k, (campo, x)) in de_fora.iter().enumerate() {
+                if nomeia.as_deref() != Some(&***campo) && de_fora[..k].iter().any(|(_, y)| y == x)
+                {
+                    continue;
+                }
+                let quem = nomeia
+                    .as_deref()
+                    .filter(|n| *n != &***campo)
+                    .and_then(|n| ctx.campo(no, n))
+                    .map(|v| super::extrair::sem_aspas(&ctx.resumo(v)));
+                let nome = match quem {
+                    // o nó só leva o outro: a ordem da fila já diz de quem ele é
+                    None => String::new(),
+                    Some(_) if k > 0 => campo.to_string(),
+                    Some(q) if de_fora.len() > 1 => q,
+                    Some(q) => format!("{q}.{campo}"),
+                };
+                presas.push((id, *x));
+                fila.push_back((*x, espera));
+                soltos.push(Solto {
+                    no: *x,
+                    nome,
+                    espera,
+                    de_fora: false,
+                });
+            }
+        }
+        presas
+    }
+
+    /// Dos donos de uma lista cada um, aquele de que a linha de agora fala: o
+    /// do método, o de uma variável ou o que ela leu.
+    fn dono_em_uso(&self, donos: &[u64]) -> Option<u64> {
+        let r = self.r;
+        let quadro = r.quadros.last();
+        let fora = r.globais.iter().filter(|_| r.quadros.len() < 2);
+        let vs = quadro.into_iter().flat_map(|q| &q.variaveis).chain(fora);
+        let mut na_mao: Vec<(bool, u64)> = vs
+            .filter_map(|(n, v)| match v {
+                Visto::Ref(id) if donos.contains(id) => Some((**n != *"isto", *id)),
+                _ => None,
+            })
+            .collect();
+        na_mao.sort_by_key(|x| x.0);
+        let usados = r.usos.objetos.escritas.iter().chain(&r.usos.objetos.lidas);
+        let mut usados = usados.copied().filter(|id| donos.contains(id));
+        na_mao.first().map(|x| x.1).or_else(|| usados.next())
     }
 
     fn nomear_entrada(&mut self, s: &Solto) -> bool {

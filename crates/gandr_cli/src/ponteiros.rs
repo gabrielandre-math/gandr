@@ -2155,6 +2155,17 @@ impl<'a> Analise<'a> {
         let mut dentro = sem_desembrulhar(e);
         if let ExprK::Binaria(OpBin::Resto, a, _) = &dentro.tipo {
             dentro = sem_desembrulhar(a);
+            // `(k + passos) % n`, com `passos` contando do zero: é o tanto que se
+            // andou a partir de `k`, e a casa só sai da conta inteira
+            if let ExprK::Binaria(OpBin::Soma, x, y) = &dentro.tipo {
+                if numero(x).is_none() && numero(y).is_none() {
+                    let do_zero = |l: &Lugar| {
+                        let mut vs = self.voltas.iter().filter(|v| v.var == *l).peekable();
+                        vs.peek().is_some() && vs.all(|v| numero(v.inicio) == Some(0))
+                    };
+                    ls.retain(|l| c.diretos.contains(l) || !do_zero(l));
+                }
+            }
         }
         while let ExprK::Binaria(OpBin::Soma | OpBin::Sub, a, b) = &dentro.tipo {
             if numero(b).is_none() {

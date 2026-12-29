@@ -209,6 +209,11 @@ impl<'a> Ctx<'a> {
         r
     }
 
+    /// Os nós a que as ligações deste levam.
+    pub(super) fn vizinhos_do_no(&self, id: u64, p: &Papeis) -> Vec<u64> {
+        self.ligas_de(id, p).into_iter().map(|l| l.para).collect()
+    }
+
     /// O uso do valor de um nó: os campos que não são ligações.
     pub(super) fn uso_do_no(&self, id: u64, p: &Papeis) -> Usado {
         let Some(u) = self.usos else {
@@ -288,8 +293,10 @@ impl<'a> Ctx<'a> {
                 el.texto = format!("{}\n{}", el.texto, mudam.join(" "));
             } else if let Some(n) = self.campo_que_decide(no, c) {
                 el.texto = format!("{n}: {}", el.texto);
-            } else if let Some(v) = self.outro_dado(no, p, c) {
-                el.texto = format!("{}: {}", el.texto, self.resumo(v));
+            } else if let Some((m, _)) = self.outro_dado(no, p, c) {
+                el.texto = self.par_do_no(no, c, m);
+            } else if let Some(t) = valor.and_then(|v| self.o_que_ele_compara(no, v)) {
+                el.texto = format!("{}\n{t}", el.texto);
             }
         }
         if self.cena && valor.is_none() {
@@ -512,7 +519,12 @@ impl<'a> Ctx<'a> {
 
     /// O que o nó guarda além de `nome`: o único outro número ou texto dele
     /// ou, com mais de um, o que muda enquanto o programa roda.
-    pub(super) fn outro_dado(&self, no: &'a Caixa, p: &Papeis, nome: &str) -> Option<&'a Visto> {
+    pub(super) fn outro_dado(
+        &self,
+        no: &'a Caixa,
+        p: &Papeis,
+        nome: &str,
+    ) -> Option<(&'a Txt, &'a Visto)> {
         let Caixa::Objeto { classe, campos } = no else {
             return None;
         };
@@ -528,12 +540,75 @@ impl<'a> Ctx<'a> {
             })
             .collect();
         match dados.as_slice() {
-            [(_, v)] => Some(v),
+            [(c, v)] => Some((c, v)),
             _ => dados
                 .iter()
                 .find(|(c, _)| self.classes.indicios.muda(classe, c))
-                .map(|(_, v)| v),
+                .map(|(c, v)| (c, v)),
         }
+    }
+
+    /// Dois dados do mesmo nó, na mesma casa. Dois números vêm na ordem em que
+    /// a classe os declara (`1: 5` para `col` e `val`); quando é o segundo que o
+    /// programa compara para achar o lugar do nó, cada um vai com o nome.
+    pub(super) fn par_do_no(&self, no: &'a Caixa, nome: &str, outro: &str) -> String {
+        let Caixa::Objeto { classe, campos } = no else {
+            return String::new();
+        };
+        let onde = |n: &str| campos.iter().position(|(c, _)| **c == *n);
+        let numero = |n: &str| matches!(self.campo(no, n), Some(Visto::Simples { tipo, .. }) if matches!(*tipo, "inteiro" | "real"));
+        let texto = |n: &str| {
+            self.campo(no, n)
+                .map_or_else(String::new, |v| self.resumo(v))
+        };
+        if !numero(nome) || !numero(outro) {
+            return format!("{}: {}", texto(nome), texto(outro));
+        }
+        let (a, b) = match onde(outro) < onde(nome) {
+            true => (outro, nome),
+            false => (nome, outro),
+        };
+        let ordena = |c: &str| self.classes.indicios.ordena(classe, c);
+        match ordena(b) && !ordena(a) {
+            true => format!("{a} {} {b} {}", texto(a), texto(b)),
+            false => format!("{}: {}", texto(a), texto(b)),
+        }
+    }
+
+    /// `q.prox.v.urgencia >= v.urgencia`: o nó só leva o carro, e é um campo do
+    /// carro que o programa compara para achar o lugar.
+    fn o_que_ele_compara(&self, no: &Caixa, levado: &Visto) -> Option<String> {
+        let Some(Caixa::Objeto { classe, campos }) = self.caixa(levado) else {
+            return None;
+        };
+        let nome = self.nome_da_ficha(campos);
+        campos.iter().find_map(|(c, v)| match v {
+            Visto::Simples { texto, tipo }
+                if self.classes.indicios.ordena(classe, c)
+                    && matches!(*tipo, "inteiro" | "real")
+                    && nome != Some(&**c)
+                    && classe_de(no) != &**classe =>
+            {
+                Some(format!("{} {texto}", nome_curto(c)))
+            }
+            _ => None,
+        })
+    }
+
+    /// O campo que dá nome a um objeto que não é nó: o primeiro texto dele ou,
+    /// sem nenhum, o primeiro valor.
+    fn nome_da_ficha(&self, campos: &'a [(Txt, Visto)]) -> Option<&'a str> {
+        let do_tipo = |t: &str| {
+            campos
+                .iter()
+                .find(|(_, v)| matches!(v, Visto::Simples { tipo, .. } if *tipo == t))
+        };
+        let primeiro = || {
+            campos
+                .iter()
+                .find(|(_, v)| matches!(v, Visto::Simples { .. }))
+        };
+        do_tipo("texto").or_else(primeiro).map(|(c, _)| &**c)
     }
 
     /// Quando um campo só não diz qual nó é: o trecho que ele cobre (`0 a 7`,

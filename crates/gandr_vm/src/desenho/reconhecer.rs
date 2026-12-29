@@ -183,10 +183,18 @@ impl Classes {
                 },
                 _ => None,
             })
-            .filter(|c| self.conhece(c) && acima.contains(*c))
+            .filter(|c| self.conhece(c) && acima.contains(*c) && !self.so_de_valores(c))
             .collect();
         achados.sort_by_key(|c| (self.todas_acima(c).len(), (*c).clone()));
         achados.first().map(|c| c.to_string())
+    }
+
+    /// Uma enumeração em que nenhum caso leva a outro objeto dela: `Inseriu(1,
+    /// "leite")` é um valor que o nó guarda, e não outro nó.
+    fn so_de_valores(&self, classe: &str) -> bool {
+        let dela = |k: &str| k.rsplit_once('.').is_some_and(|(mae, _)| mae == classe);
+        let mut casos = self.campos.keys().filter(|k| dela(k)).peekable();
+        casos.peek().is_some() && !casos.any(|k| self.eh_no(k))
     }
 
     /// A classe do nó que o campo guarda, se o tipo dele é um nó.

@@ -2,6 +2,7 @@
 // objeto tem o mesmo nome numa casa, numa ficha, num cartão e numa frase.
 import { ehRef, variaveisDe, type Passo, type Valor } from './rastro';
 import { parCurto, resumo } from '../paineis/usosDaGrade';
+import { nomesDosNos } from './nomes';
 
 /** `Forma.Circulo` vira `Circulo`. */
 export const semDono = (classe = 'objeto') => classe.split('.').pop() || classe;
@@ -71,15 +72,35 @@ export function semClasseNosNos(passos: Passo[]) {
         const o = q.texto && /^o\d+$/.test(q.chave ?? '') ? p.montao[q.chave!.slice(1)] : undefined;
         if (!o?.campos || !/^\p{Lu}/u.test(q.texto!)) continue;
         const v = Object.values(o.campos).find((x) => ehRef(x) && p.montao[String(x.ref)]?.campos && p.montao[String(x.ref)].classe !== o.classe && q.texto!.startsWith(`${semDono(p.montao[String(x.ref)].classe)} `));
-        const nome = v && ehRef(v) ? nomeDeObjeto(p, v.ref) : '';
-        if (!nome.startsWith('"')) continue;
-        const texto = nome.length > 17 ? `${nome.slice(0, 16)}…` : nome;
-        // a caixa acompanha o texto, em volta do mesmo meio: as ligações continuam chegando nela
-        if (q.tipo === 'caixa' && q.largura && texto.length < q.texto!.length) {
-          const larga = (q.largura * texto.length) / q.texto!.length;
-          [q.x, q.largura] = [q.x! + (q.largura - larga) / 2, larga];
+        if (!v || !ehRef(v)) continue;
+        const dentro = p.montao[String(v.ref)];
+        // o caso da enumeração é o que a ação faz: sem ele, `"feijao"` não diz se entrou ou se saiu
+        const caso = dentro.classe?.includes('.');
+        if (caso && !q.texto!.includes('…')) continue;
+        const nome = caso ? `${semDono(dentro.classe)} ${(Object.values(dentro.campos!).find((x) => x.tipo === 'texto')?.texto ?? '').replace(/^"|"$/g, '')}` : nomeDeObjeto(p, v.ref);
+        if (!caso && !nome.startsWith('"')) continue;
+        // embaixo do nome continua o campo que o programa compara: `urgencia 5`
+        const [era, ...embaixo] = q.texto!.split('\n');
+        const curto = nome.length > 17 ? `${nome.slice(0, 16)}…` : nome;
+        const letras = (xs: string[]) => Math.max(...xs.map((x) => x.length));
+        const [antes, agora] = [letras([era, ...embaixo]), letras([curto, ...embaixo])];
+        if (q.tipo === 'caixa' && q.largura && agora < antes) {
+          const [sobra, x0] = [q.largura * (1 - agora / antes), q.x!];
+          const colada = d.cena!.pecas.some((o) => o.chave === `${q.chave}.p` && o.x! > x0 && Math.abs(o.x! - x0 - q.largura!) < 6);
+          // a caixa acompanha o texto: em volta do mesmo meio, ou encostada na casa da seta dela, com quem chega e o nome em cima indo junto
+          [q.x, q.largura] = [x0 + (colada ? sobra : sobra / 2), q.largura - sobra];
+          if (colada) {
+            const nomes = new Set(nomesDosNos(d).flatMap((x) => (x.no === q.chave ? [x.texto, x.linha] : [])));
+            for (const o of d.cena!.pecas) {
+              if (o.tipo === 'linha' && o.chave?.endsWith(`>${q.chave}`) && o.pontos?.length && Math.abs(o.pontos[o.pontos.length - 1][0] - x0) < 8) o.pontos = [...o.pontos.slice(0, -1), [o.pontos[o.pontos.length - 1][0] + sobra, o.pontos[o.pontos.length - 1][1]]];
+              else if (nomes.has(o.chave ?? '')) {
+                if (o.x !== undefined) o.x += sobra / 2;
+                o.pontos = o.pontos?.map(([a, b]): [number, number] => [a + sobra / 2, b]);
+              }
+            }
+          }
         }
-        q.texto = texto;
+        q.texto = [curto, ...embaixo].join('\n');
       }
 }
 

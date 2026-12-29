@@ -501,7 +501,7 @@ export function emLinhasEColunas(xs: Apontado[], largura: number): [{ nome: stri
 /** Um índice à vista: em cima de uma casa ou uma antes da primeira ou depois da última. */
 export const cabeNoVetor = (a: Apontado, n: number) => a.eixo === 0 && a.valor >= -1 && a.valor <= n;
 /** Está fora do trecho em que a função trabalha? A posição que uma variável aponta (o pivô, no fim do trecho) está em jogo. */
-export const foraDoTrecho = (t: [number, number] | undefined, k: number, apontados: Pick<Apontado, 'valor' | 'guarda' | 'longe'>[] = []) => !!t && (k < t[0] || k > t[1]) && !apontados.some((a) => a.valor === k && !a.guarda && !a.longe);
+export const foraDoTrecho = (t: [number, number] | undefined, k: number, apontados: Pick<Apontado, 'valor' | 'guarda' | 'longe' | 'acaba'>[] = []) => !!t && (k < t[0] || k > t[1]) && !apontados.some((a) => a.valor === k && !a.guarda && !a.longe && !a.acaba);
 export const FORA = 0.72;
 
 /**

@@ -233,6 +233,8 @@ struct Leitor<'a> {
     /// Coleções que ganham itens no fim, e as que ganham de outro jeito ou
     /// perdem algum.
     crescem: BTreeSet<usize>,
+    /// As que ganham no fim um valor que não é o nulo de uma casa vazia.
+    enfileiram: BTreeSet<usize>,
     mexidas: BTreeSet<usize>,
     /// Coleções de que o programa olha o primeiro item, e as de que olha o
     /// último.
@@ -2234,6 +2236,10 @@ impl<'a> Leitor<'a> {
             }
         }
         let lidos: Vec<Val> = args.iter().map(|a| self.ler(&a.valor)).collect();
+        let cheio = |a: &Arg| !matches!(sem_desembrulhar(&a.valor).tipo, ExprK::Nulo);
+        if nome == "adicionar" && args.first().is_some_and(cheio) {
+            self.enfileiram.insert(o.no);
+        }
         match nome.as_str() {
             "adicionar" | "empilhar" | "enfileirar" => self.crescem.insert(o.no),
             "inserir" | "ordenar" | "inverter" | "limpar" => self.mexidas.insert(o.no),
@@ -2528,6 +2534,7 @@ impl<'a> Leitor<'a> {
             p.topo = self.topo_do_vetor(n);
             (p.barras, p.faixas) = self.barras(n, p.posicoes);
             p.correntes = na_raiz(&self, &self.casas_postas, n)
+                && !na_raiz(&self, &self.enfileiram, n)
                 && self.nos[n]
                     .item
                     .and_then(|i| self.nos[self.achar(i)].classe.as_ref())
