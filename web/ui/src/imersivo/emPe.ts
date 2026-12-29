@@ -451,13 +451,13 @@ const [grafosEmPe, grafosDeitados] = [new WeakMap<Cena, Cena | null>(), new Weak
  */
 export const grafoEmPe = (d: Desenho) => grafoVirado(d, grafosEmPe, d.cena!.largura > d.cena!.altura * 1.15);
 /** Um grafo mais alto do que largo, numa tela deitada: as colunas de vértices viram linhas, e a tela, que é larga, mostra o grafo maior. */
-export const grafoDeitado = (d: Desenho) => grafoVirado(d, grafosDeitados, d.cena!.altura > 250 && d.cena!.altura > d.cena!.largura * 0.95);
-function grafoVirado(d: Desenho, prontos: WeakMap<Cena, Cena | null>, serve: boolean): Cena | null {
+export const grafoDeitado = (d: Desenho) => grafoVirado(d, grafosDeitados, d.cena!.altura > 250 && d.cena!.altura > d.cena!.largura * 0.95, true);
+function grafoVirado(d: Desenho, prontos: WeakMap<Cena, Cena | null>, serve: boolean, deitada = false): Cena | null {
   if (d.roda || d.emOrdem) return null;
   const c = d.cena!;
   let r = prontos.get(c);
   if (r === undefined) {
-    const virado = serve ? virarGrafo(c, 2, donosDosTextos(d)) : null;
+    const virado = serve ? virarGrafo(c, 2, donosDosTextos(d), deitada) : null;
     prontos.set(c, (r = virado && desviar(virado)));
   }
   return r;
@@ -504,7 +504,7 @@ interface No {
   h: number;
   redondo: boolean;
 }
-function virarGrafo(c: Cena, minimo: number, donos: Donos): Cena | null {
+function virarGrafo(c: Cena, minimo: number, donos: Donos, deitada = false): Cena | null {
   const nos = new Map<string, No>();
   for (const q of c.pecas) {
     if (!q.chave || q.papel === 'etiqueta') continue;
@@ -528,8 +528,8 @@ function virarGrafo(c: Cena, minimo: number, donos: Donos): Cena | null {
   const pares = xs.flatMap((a, i) => xs.slice(i + 1).map((b) => ({ dx: Math.abs(a.y - b.y), dy: Math.abs(a.x - b.x), w: (larguraDo(a) + larguraDo(b)) / 2, h: (a.h + b.h) / 2 + fundo })));
   // sem peso no meio da ligação nem texto embaixo, os vértices chegam mais perto
   const vao = linhas || c.pecas.some((q) => q.papel === 'etiqueta' && q.texto) ? 34 : 28;
-  // o que a ligação diz de cada lado cabe no comprimento dela
-  const deLado = Math.max(30, ...c.pecas.map((q) => (q.tipo === 'texto' && /^[^<>]+>[^<>]+\.[ab]$/.test(q.chave ?? '') ? (q.texto ?? '').length * 7.2 + 16 : 0)));
+  // o que a ligação diz de cada lado cabe no comprimento dela, e, na tela deitada, o nome escrito no meio dela também
+  const deLado = Math.max(30, ...c.pecas.map((q) => (q.tipo === 'texto' && /^[^<>]+>[^<>]+\.[ab]$/.test(q.chave ?? '') ? (q.texto ?? '').length * 7.2 + 16 : deitada && q.papel === 'etiqueta' && /\p{L}{3}/u.test(q.texto ?? '') ? q.largura! + 30 : 0)));
   let [kx, ky] = [0.5, minimo < 2 || linhas ? 0.62 : 0.4];
   for (const p of pares) if (p.dy * ky < p.h + 18 && p.dx > 4) kx = Math.max(kx, (p.w + deLado) / p.dx);
   for (const p of pares) if (p.dx * kx < p.w + 14) ky = Math.max(ky, (p.h + vao) / Math.max(1, p.dy));

@@ -154,6 +154,9 @@ impl<'a> Ctx<'a> {
         let c @ Caixa::Objeto { classe, campos } = self.montao.get(&id).copied()? else {
             return None;
         };
+        if let Some(fio) = self.fio(classe) {
+            return self.campo(c, fio);
+        }
         if let Some(p) = self.papeis_de(id).and_then(|p| p.proximo.clone()) {
             return self.campo(c, &p);
         }

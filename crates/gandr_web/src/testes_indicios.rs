@@ -830,3 +830,317 @@ escreva(\"fim\");
         "{textos:?}"
     );
 }
+
+#[test]
+fn o_mesmo_objeto_entra_na_tabela_e_na_lista() {
+    let codigo = "classe Aluno {
+    mat: inteiro;
+    media: real;
+    colide: Aluno? = nulo;
+    atras: Aluno? = nulo;
+    construtor(mat: inteiro, media: real) { isto.mat = mat; isto.media = media; }
+}
+var tab: (Aluno?)[] = vetor(3, nulo);
+var primeiro: Aluno? = nulo;
+funcao poe(a: Aluno) {
+    var i = a.mat % 3;
+    a.colide = tab[i];
+    tab[i] = a;
+    se primeiro == nulo ou primeiro.media < a.media {
+        a.atras = primeiro;
+        primeiro = a;
+    } senao {
+        var q = primeiro!;
+        enquanto q.atras != nulo e q.atras!.media >= a.media { q = q.atras!; }
+        a.atras = q.atras;
+        q.atras = a;
+    }
+}
+poe(novo Aluno(10, 7.5));
+poe(novo Aluno(4, 9.0));
+poe(novo Aluno(3, 6.0));
+var x = primeiro;
+enquanto x != nulo { escreva(x.mat); x = x.atras; }
+escreva(\"fim\");
+";
+    let ultimo = passos(codigo).pop().unwrap();
+    // a mesma chave nas duas é o mesmo objeto
+    let cheios: Vec<&str> = ultimo
+        .iter()
+        .filter(|d| ["o1", "o2", "o4"].iter().all(|o| d.tem(o)))
+        .map(|d| d.forma.as_str())
+        .collect();
+    assert_eq!(cheios, ["tabela_hash", "lista"]);
+}
+
+const CURSO: &str = "classe Materia {
+    nome: texto;
+    faltam: inteiro = 0;
+    libera: inteiro[] = [];
+    construtor(nome: texto) { isto.nome = nome; }
+}
+var curso = [novo Materia(\"Conta\"), novo Materia(\"Fisica\"), novo Materia(\"Redes\")];
+funcao exige(antes: inteiro, depois: inteiro) {
+    curso[antes].libera.adicionar(depois);
+    curso[depois].faltam++;
+}
+exige(0, 1);
+exige(1, 2);
+exige(0, 2);
+var prontas = [0];
+enquanto prontas.tamanho() > 0 {
+    var d = prontas.removerPrimeiro();
+    para cada v em curso[d].libera {
+        curso[v].faltam--;
+        se curso[v].faltam == 0 { prontas.adicionar(v); }
+    }
+}
+escreva(\"fim\");
+";
+
+#[test]
+fn objetos_com_a_lista_de_quem_alcancam_viram_grafo() {
+    let d = no_fim(CURSO, "curso");
+    assert_eq!(d.forma, "grafo");
+    assert_eq!(
+        d.ligacoes(),
+        ["Conta>Fisica", "Conta>Redes", "Fisica>Redes"]
+    );
+    // o 0 do primeiro é quanto falta, e não o número dele de novo
+    let faltam = d.textos().iter().filter(|t| **t == "faltam 0").count();
+    assert_eq!(faltam, 3, "{:?}", d.textos());
+
+    let d = no_fim(
+        "classe Comodo { visto: logico = falso; portas: dicionario<texto, texto> = {:}; }
+var casa: dicionario<texto, Comodo> = {:};
+para cada n em [\"sala\", \"copa\", \"porao\"] { casa[n] = novo Comodo(); }
+casa[\"sala\"].portas[\"norte\"] = \"copa\";
+casa[\"copa\"].portas[\"desce\"] = \"porao\";
+var aqui = \"sala\";
+para cada passo em [\"norte\", \"desce\"] {
+    casa[aqui].visto = verdadeiro;
+    aqui = casa[aqui].portas[passo];
+}
+escreva(aqui);
+",
+        "casa",
+    );
+    assert_eq!(d.forma, "grafo");
+    assert_eq!(d.ligacoes(), ["sala>copa", "copa>porao"]);
+    assert!(d.textos().contains(&"desce"));
+}
+
+#[test]
+fn lista_de_dados_em_cada_objeto_nao_vira_grafo() {
+    for codigo in [
+        // as notas são menores do que o número de turmas, mas ninguém anda por elas
+        "classe Turma { nome: texto; notas: inteiro[]; construtor(nome: texto, notas: inteiro[]) { isto.nome = nome; isto.notas = notas; } }
+var turmas = [novo Turma(\"A\", [1, 2]), novo Turma(\"B\", [0, 2]), novo Turma(\"C\", [1])];
+var soma = 0;
+para cada t em turmas { para cada n em t.notas { soma += n; } }
+escreva(soma);
+",
+        "classe Prato { nome: texto; leva: texto[]; construtor(nome: texto, leva: texto[]) { isto.nome = nome; isto.leva = leva; } }
+var turmas = {\"a\": novo Prato(\"bolo\", [\"ovo\", \"leite\"]), \"b\": novo Prato(\"pao\", [\"sal\"])};
+para cada (k, p) em turmas { para cada i em p.leva { escreva(k, i); } }
+",
+    ] {
+        for d in passos(codigo).iter().flatten() {
+            assert!(d.forma != "grafo" && d.ao_lado != "grafo", "{}: {}", d.nome, d.forma);
+        }
+    }
+}
+
+#[test]
+fn a_vaga_do_filho_e_o_nome_dele_na_trie() {
+    let d = no_fim(
+        "classe Bit { vagas: (Bit?)[] = vetor(2, nulo); numero: inteiro = -1; }
+var topo = novo Bit();
+funcao guarda(n: inteiro) {
+    var b = topo;
+    para k de 1 ate 0 passo -1 {
+        var d = (n >> k) & 1;
+        se b.vagas[d] == nulo { b.vagas[d] = novo Bit(); }
+        b = b.vagas[d]!;
+    }
+    b.numero = n;
+}
+guarda(2);
+guarda(1);
+escreva(\"fim\");
+",
+        "Bit",
+    );
+    let mut ls = d.ligacoes();
+    ls.sort();
+    assert_eq!(ls, ["0>1", "1>0"], "{:?}", d.pecas);
+    assert!(d.textos().contains(&"numero 2") && d.textos().contains(&"numero 1"));
+}
+
+/// Um heap pelo campo `decide`, com os objetos que `itens` cria.
+fn heap(classes: &str, tipo: &str, decide: &str, itens: &str) -> String {
+    format!(
+        "{classes}
+var fila: {tipo}[] = [];
+funcao entra(x: {tipo}) {{
+    fila.adicionar(x);
+    var i = fila.tamanho() - 1;
+    enquanto i > 0 e fila[i].{decide} < fila[(i - 1) / 2].{decide} {{
+        fila.trocar(i, (i - 1) / 2);
+        i = (i - 1) / 2;
+    }}
+}}
+{itens}
+escreva(\"fim\");
+"
+    )
+}
+
+#[test]
+fn o_no_do_heap_mostra_o_campo_comparado() {
+    let d = no_fim(
+        &heap(
+            "classe Lugar { x: inteiro; y: inteiro; custo: inteiro; construtor(x: inteiro, y: inteiro, custo: inteiro) { isto.x = x; isto.y = y; isto.custo = custo; } }",
+            "Lugar",
+            "custo",
+            "entra(novo Lugar(1, 2, 30)); entra(novo Lugar(0, 4, 12));",
+        ),
+        "fila",
+    );
+    assert_eq!(d.ligacoes(), ["12>30"]);
+    assert!(d.textos().contains(&"x 1, y 2"), "{:?}", d.textos());
+    // quem tem número de identificação continua sendo ele
+    let d = no_fim(
+        &heap(
+            "classe Pedido { id: inteiro; prazo: inteiro; construtor(id: inteiro, prazo: inteiro) { isto.id = id; isto.prazo = prazo; } }",
+            "Pedido",
+            "prazo",
+            "entra(novo Pedido(101, 30)); entra(novo Pedido(102, 12));",
+        ),
+        "fila",
+    );
+    assert_eq!(d.ligacoes(), ["102>101"]);
+}
+
+#[test]
+fn o_objeto_usado_por_outro_fica_escrito_no_no_dele() {
+    let livro = "classe Livro { titulo: texto; prox: Livro? = nulo; construtor(titulo: texto) { isto.titulo = titulo; } }
+classe Saida { dia: inteiro; quem: texto; livro: Livro; construtor(dia: inteiro, quem: texto, livro: Livro) { isto.dia = dia; isto.quem = quem; isto.livro = livro; } }
+var estante: Livro? = nulo;
+para cada t em [\"Iracema\", \"Capitu\", \"Quincas\"] { var l = novo Livro(t); l.prox = estante; estante = l; }
+funcao tira(): Livro { var l = estante!; estante = l.prox; l.prox = nulo; retorna l; }";
+    let codigo = heap(
+        livro,
+        "Saida",
+        "dia",
+        "entra(novo Saida(9, \"Ana\", tira())); entra(novo Saida(4, \"Ana\", tira()));",
+    );
+    let ultimo = passos(&codigo).pop().unwrap();
+    let fila = ultimo.iter().find(|d| d.nome == "fila").unwrap();
+    assert!(
+        fila.textos().iter().any(|t| t.contains("livro Capitu")),
+        "{:?}",
+        fila.textos()
+    );
+    assert!(ultimo.iter().all(|d| !d.nome.starts_with("fila[")));
+    // a lista de que cada item é o dono continua desenhada
+    let setor = "classe Tarefa { nome: texto; prox: Tarefa? = nulo; construtor(nome: texto) { isto.nome = nome; } }
+classe Setor { prazo: inteiro; sigla: texto; primeira: Tarefa? = nulo; construtor(prazo: inteiro, sigla: texto) { isto.prazo = prazo; isto.sigla = sigla; } poe(t: texto) { var n = novo Tarefa(t); n.prox = isto.primeira; isto.primeira = n; } }";
+    let codigo = heap(setor, "Setor", "prazo", "entra(novo Setor(8, \"RH\")); entra(novo Setor(3, \"TI\")); fila[0].poe(\"rede\"); fila[1].poe(\"folha\");");
+    let ultimo = passos(&codigo).pop().unwrap();
+    assert!(
+        ultimo
+            .iter()
+            .any(|d| d.nome.starts_with("fila[") && d.forma == "lista"),
+        "{:?}",
+        ultimo
+            .iter()
+            .map(|d| (&d.nome, &d.forma))
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn lista_dupla_com_qualquer_nome_mostra_os_dois_sentidos() {
+    let ps = passos(
+        "classe Placar { nome: texto; acima: Placar? = nulo; abaixo: Placar? = nulo; construtor(nome: texto) { isto.nome = nome; } }
+var topo = novo Placar(\"Ana\");
+var fim_ = topo;
+para cada n em [\"Bia\", \"Caio\"] {
+    var p = novo Placar(n);
+    p.acima = fim_;
+    fim_.abaixo = p;
+    fim_ = p;
+}
+var p: Placar? = fim_;
+enquanto p != nulo { escreva(p.nome); p = p.acima; }
+",
+    );
+    let d = ps.last().and_then(|p| p.first()).unwrap();
+    let setas = |s: char| {
+        d.pecas
+            .iter()
+            .filter(|(c, _)| c.starts_with('o') && c.contains(s))
+            .count()
+    };
+    assert!(
+        setas('>') >= 2 && setas('<') >= 2,
+        "{} {:?}",
+        d.forma,
+        d.pecas
+    );
+}
+
+#[test]
+fn listas_de_nomes_num_dicionario_nao_sao_ligacoes() {
+    let ps = passos(
+        "var urnas = {\"norte\": [[\"Iris\", \"Joca\", \"Kely\"], [\"Joca\", \"Iris\", \"Kely\"]], \"sul\": [[\"Kely\", \"Joca\", \"Iris\"]]};
+var votos = {\"Iris\": 0, \"Joca\": 0, \"Kely\": 0};
+para cada (u, cedulas) em urnas { para cada c em cedulas { votos[c[0]] += 1; } }
+escreva(votos);
+",
+    );
+    for d in ps.iter().flatten() {
+        assert!(d.forma != "grafo" && d.ao_lado != "grafo", "{}", d.nome);
+    }
+}
+
+#[test]
+fn tabela_de_celulas_e_tabela_de_saltos_nao_ganham_grafo() {
+    for codigo in [
+        // virar a planilha usa a coluna da célula como linha: não é uma ligação
+        "classe Casa { col: inteiro; v: inteiro; prox: Casa?; construtor(col: inteiro, v: inteiro, prox: Casa?) { isto.col = col; isto.v = v; isto.prox = prox; } }
+var filas: (Casa?)[] = vetor(3, nulo);
+filas[0] = novo Casa(1, 5, nulo);
+filas[1] = novo Casa(2, 7, nulo);
+filas[2] = novo Casa(0, 4, nulo);
+var virada: (Casa?)[] = vetor(3, nulo);
+para i em 0..3 {
+    var c = filas[i];
+    enquanto c != nulo {
+        virada[c.col] = novo Casa(i, c.v, virada[c.col]);
+        c = c.prox;
+    }
+}
+filas = virada;
+escreva(\"fim\");
+",
+        // o próximo da rota depende de onde se quer chegar
+        "var km = [[0, 5, 99], [5, 0, 2], [99, 2, 0]];
+var salto = [[j para cada j em 0..3] para cada i em 0..3];
+para m em 0..3 { para a em 0..3 { para b em 0..3 {
+    se km[a][m] + km[m][b] < km[a][b] {
+        km[a][b] = km[a][m] + km[m][b];
+        salto[a][b] = salto[a][m];
+    }
+} } }
+var onde = 0;
+enquanto onde != 2 { onde = salto[onde][2]; escreva(onde); }
+",
+    ] {
+        for d in passos(codigo).iter().flatten() {
+            let grafo = d.forma == "grafo" || d.ao_lado == "grafo";
+            assert!(!grafo || d.nome == "km", "{}", d.nome);
+        }
+    }
+}

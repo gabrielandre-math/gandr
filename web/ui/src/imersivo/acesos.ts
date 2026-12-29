@@ -81,3 +81,19 @@ export function posicoesDosNos(d: Desenho, p: Passo): { no: string; k: number }[
   }
   return comeco === undefined ? [] : com(nos.map((_, k) => k + comeco!));
 }
+
+const repetidos = new WeakMap<Passo, string[][]>();
+/** O objeto que está em duas estruturas, a peça do balde que também é um nó da árvore: as peças dele nos dois desenhos. */
+export function pecasDoMesmo(p: Passo): string[][] {
+  let r = repetidos.get(p);
+  if (r) return r;
+  const onde = new Map<string, string[]>();
+  for (const d of p.desenhos)
+    for (const q of d.cena?.pecas ?? []) {
+      if (!/^o\d+$/.test(q.chave ?? '') || q.tipo === 'texto') continue;
+      const xs = onde.get(q.chave!) ?? onde.set(q.chave!, []).get(q.chave!)!;
+      if (!xs.includes(`cena:${d.id}:${q.chave}`)) xs.push(`cena:${d.id}:${q.chave}`);
+    }
+  repetidos.set(p, (r = [...onde.values()].filter((xs) => xs.length > 1)));
+  return r;
+}

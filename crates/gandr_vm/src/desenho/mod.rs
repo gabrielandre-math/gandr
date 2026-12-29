@@ -533,6 +533,8 @@ pub struct Pintura {
     /// Os vértices são de dois lados, com números que se repetem: que variável
     /// está em que vértice.
     pub dois_lados: bool,
+    /// A ligação que cada variável de agora guarda: `r` é uma rua.
+    pub nas_ligacoes: Vec<(Txt, String)>,
     pub apontam: Vec<(Txt, String)>,
 }
 

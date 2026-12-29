@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::cartoes::{Cartoes, Comum};
 use super::extrair::Ctx;
-use super::indicios::{nome_da_funcao, RedeNoCodigo};
+use super::indicios::{nome_da_funcao, Parte, RedeNoCodigo};
 use super::ligados::{Dona, Solto};
 use super::no_codigo::Papeis;
 use super::nos_em_vetores::NosEmVetores;
@@ -136,6 +136,9 @@ pub struct Painel {
     /// No modo de assistir, os vetores em que o programa dá a volta: depois da
     /// última casa vem a primeira.
     pub circulares: HashSet<u64>,
+    /// No modo de assistir, o grafo que uma tabela de correntes guarda, ao lado
+    /// dela.
+    pub redes: Vec<(u64, Box<Desenho>)>,
 }
 
 /// O que desenhar do retrato.
@@ -192,6 +195,7 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
             HashMap::new()
         },
         em_vetores: Vec::new(),
+        nas_ligacoes: HashSet::new(),
         p: Painel::default(),
     };
     m.em_vetores = m.ctx.nos_em_vetores(r, &m.papeis);
@@ -278,6 +282,10 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
             }
         }
     }
+    // `a.usa` também se chega pela variável `a`: fica só a que tem nome próprio
+    let repete =
+        |i: &Item| m.nas_ligacoes.contains(&i.id) && i.nomes.iter().all(|n| n.contains(['.', '[']));
+    m.p.itens.retain(|i| !repete(i));
     let mut p = m.p;
     let da_volta = m
         .papeis
@@ -333,6 +341,8 @@ struct Montador<'a> {
     papeis: Papeis<'a>,
     /// As listas e árvores guardadas em vetores.
     em_vetores: Vec<NosEmVetores>,
+    /// As listas que já são as ligações de um grafo.
+    nas_ligacoes: HashSet<u64>,
     p: Painel,
 }
 
@@ -630,12 +640,12 @@ impl<'a> Montador<'a> {
         }
         self.por(id, nome, espera, grade);
         self.nos_guardados(c, espera);
-        self.donas_guardadas(c, nome, espera);
+        self.donas_guardadas(id, c, nome, espera);
     }
 
     /// Os objetos de uma coleção que guardam, cada um, a sua lista ou árvore:
     /// cada estrutura tem o nome da casa em que o dono dela mora.
-    fn donas_guardadas(&mut self, c: &'a Caixa, nome: &str, espera: bool) {
+    fn donas_guardadas(&mut self, vetor: u64, c: &'a Caixa, nome: &str, espera: bool) {
         let casas: Vec<(String, &Visto)> = match c {
             Caixa::Vetor(xs) if xs.len() <= DONAS => {
                 let casa = |(k, v)| (format!("{nome}[{k}]"), v);
@@ -650,6 +660,21 @@ impl<'a> Montador<'a> {
                 .collect(),
             _ => return,
         };
+        // num heap, o nó já diz qual objeto ele usa
+        let em_arvore = self
+            .papeis
+            .get(&vetor)
+            .into_iter()
+            .flatten()
+            .any(|p| p.arvore.is_some());
+        let (ditos, casas): (Vec<_>, Vec<_>) = casas
+            .into_iter()
+            .partition(|(_, v)| em_arvore && self.ctx.so_usa(v));
+        for (_, v) in ditos {
+            if let Visto::Ref(id) = v {
+                self.cobrir_tudo(*id);
+            }
+        }
         let donas: Vec<_> = casas
             .into_iter()
             .filter_map(|(casa, v)| match self.caixa(v) {
@@ -1468,6 +1493,9 @@ impl<'a> Montador<'a> {
             });
             return true;
         }
+        if self.grafo_de_objetos(id, c, nome, espera) {
+            return true;
+        }
         let mut d = match c {
             Caixa::Dicionario(xs) => self
                 .ctx
@@ -1503,10 +1531,55 @@ impl<'a> Montador<'a> {
             if self.cena && (das_ligacoes || matches!(d.corpo, Corpo::Baldes { .. })) {
                 self.cobrir_tudo(id);
             }
+            if let (Corpo::Baldes { .. }, Caixa::Vetor(xs), true) =
+                (&d.corpo, c, self.rumo(id).is_some())
+            {
+                let rede = self.ctx.rede_do_papel(self.r, id, xs, &self.papeis);
+                self.p.redes.extend(rede.map(|r| (id, Box::new(r))));
+            }
             self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
             return true;
         }
         false
+    }
+
+    fn rumo(&self, id: u64) -> Option<&'a super::indicios::Rumo> {
+        self.papeis.get(&id)?.iter().find_map(|p| p.rumo())
+    }
+
+    /// Os objetos de uma coleção que dizem, cada um, de quem ele precisa pela
+    /// chave ou pela posição: o desenho é o do grafo, com o que cada um guarda
+    /// embaixo dele.
+    fn grafo_de_objetos(&mut self, id: u64, c: &'a Caixa, nome: &str, espera: bool) -> bool {
+        let Some(rumo) = self.rumo(id) else {
+            return false;
+        };
+        // no vetor de correntes, a tabela dele continua ao lado do grafo
+        if rumo.lista.is_none() && matches!(c, Caixa::Vetor(_)) {
+            return false;
+        }
+        let d = match c {
+            Caixa::Dicionario(xs) => self.ctx.rede_do_dicionario(id, xs, &self.papeis),
+            Caixa::Vetor(xs) => self.ctx.rede_do_papel(self.r, id, xs, &self.papeis),
+            _ => None,
+        };
+        let Some(mut d) = d else { return false };
+        if matches!(c, Caixa::Dicionario(_)) {
+            d.pintura = self.ctx.pintura_do_grafo(self.r, id, &mut d, &self.papeis);
+        }
+        // a lista de cada um já são as ligações dele
+        let lista = Parte::Campo(rumo.lista.clone().unwrap_or_default());
+        let casas: Vec<&Visto> = match c {
+            Caixa::Dicionario(xs) => xs.iter().map(|(_, v)| v).collect(),
+            Caixa::Vetor(xs) => xs.iter().collect(),
+            _ => Vec::new(),
+        };
+        let listas = casas.into_iter().filter_map(|v| self.ctx.parte(v, &lista));
+        let listas = listas.filter_map(|v| self.caixa(v)).map(|(i, _)| i);
+        self.nas_ligacoes.extend(listas.collect::<Vec<_>>());
+        self.cobrir_tudo(id);
+        self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
+        true
     }
 
     /// O código diz que cada item da coleção é uma ligação?
@@ -1549,6 +1622,20 @@ impl<'a> Montador<'a> {
             return false;
         };
         if let Some(d) = self.ctx.tabela_do_objeto(id) {
+            // as peças dos baldes também estão numa árvore que começa noutro
+            // campo: cada estrutura tem o desenho dela
+            let entradas = self.entradas(classe, campos);
+            let em_duas = |(campo, _): &(Txt, Option<u64>)| self.guarda_em_duas(classe, campo);
+            if entradas.iter().any(em_duas) {
+                self.donas.push(Dona {
+                    id,
+                    nomes: vec![nome.to_string()],
+                    espera,
+                    entradas,
+                });
+                self.campos(id, campos, nome, 1, espera);
+                return true;
+            }
             for (_, v) in campos {
                 if let Some((i, Caixa::Vetor(_))) = self.caixa(v) {
                     self.p.cobertas.insert(i);
@@ -1679,10 +1766,16 @@ impl<'a> Montador<'a> {
                             .any(|o| f.campo(o) == Some(&**nome))
                         && matches!(v, Visto::Simples { tipo, .. } if *tipo == "nulo")
                 });
-                let declarado = self.r.classes.no_do_campo(classe, nome).is_some();
+                let declarado = self.r.classes.no_do_campo(classe, nome).is_some()
+                    || self.guarda_em_duas(classe, nome);
                 (no.is_some() || marcado || declarado).then(|| (nome.clone(), no))
             })
             .collect()
+    }
+
+    /// O campo leva a um objeto que também está na corrente de um balde?
+    fn guarda_em_duas(&self, classe: &str, campo: &str) -> bool {
+        matches!(self.r.classes.tipo(classe, campo), Some(TipoCampo::Classe(c)) if self.ctx.fio(c).is_some())
     }
 
     /// As listas, árvores e grafos feitos de objetos ligados.
@@ -1896,12 +1989,13 @@ impl<'a> Montador<'a> {
                 .iter_mut()
                 .flat_map(|b| &mut b.entradas)
                 .find(|e| e.id == Some(s.no));
+            let em_duas = matches!(self.ctx.montao.get(&s.no), Some(Caixa::Objeto { classe, .. }) if self.ctx.fio(classe).is_some());
             if let Some(e) = no {
                 let nome = crate::Txt::from(s.nome.as_str());
                 if !s.espera && !matches!(&*s.nome, "" | "isto") && !e.nomes.contains(&nome) {
                     e.nomes.push(nome);
                 }
-                return true;
+                return !em_duas;
             }
         }
         false

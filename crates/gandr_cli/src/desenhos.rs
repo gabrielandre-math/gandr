@@ -665,11 +665,17 @@ fn cena_do_painel(d: &Desenho) -> Json {
         if let Some(v) = &p.escolhidas {
             t.inserir("escolhidas", lista(v));
         }
+        let pares = |xs: &[(Txt, String)]| {
+            let par = |(n, c): &(Txt, String)| {
+                Json::Lista(vec![Json::from(&**n), Json::from(c.as_str())])
+            };
+            Json::Lista(xs.iter().map(par).collect())
+        };
         if p.dois_lados {
-            let pares = p.apontam.iter();
-            let pares =
-                pares.map(|(n, c)| Json::Lista(vec![Json::from(&**n), Json::from(c.as_str())]));
-            t.inserir("apontam", Json::Lista(pares.collect()));
+            t.inserir("apontam", pares(&p.apontam));
+        }
+        if !p.nas_ligacoes.is_empty() {
+            t.inserir("nasLigacoes", pares(&p.nas_ligacoes));
         }
         if p.da_lista {
             t.inserir("daLista", true);
@@ -915,6 +921,9 @@ fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
                     j.inserir("leu", campos_lidos(r));
                     if let Some((_, c)) = p.ligadas.iter().find(|(id, _)| *id == i.id) {
                         j.inserir("cobre", Json::Lista(c.iter().map(|&x| x.into()).collect()));
+                    }
+                    if let Some((_, rede)) = p.redes.iter().find(|(id, _)| *id == i.id) {
+                        j.inserir("rede", cena_do_painel(rede));
                     }
                     if let Some((_, donos, um)) = p.de_donos.iter().find(|(id, ..)| *id == i.id) {
                         j.inserir("donos", *donos);

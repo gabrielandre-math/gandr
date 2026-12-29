@@ -256,7 +256,7 @@ export function andarNosGrafos(passos: Passo[]): NosGrafos {
     return null;
   };
   /** Os objetos que são uma ligação do grafo (`Aresta` com origem e destino), nas variáveis e nas listas que o programa enche com eles. */
-  const comLigacoes = (p: Passo, ligadas: Map<string, boolean>) => {
+  const comLigacoes = (p: Passo, ligadas: Map<string, boolean>, guardadas: [string, string][] = []) => {
     const linha = (v: Valor) => {
       const pontas = ehRef(v) ? asPontas(p, v.ref) : null;
       const [ida, volta] = pontas ? [`o${pontas[0]}>o${pontas[1]}`, `o${pontas[1]}>o${pontas[0]}`] : ['', ''];
@@ -267,6 +267,11 @@ export function andarNosGrafos(passos: Passo[]): NosGrafos {
       const em = linha(v.valor);
       return em ? [{ nome: v.nome, em }] : [];
     });
+    // `r = ruas[u]`: a rua é um objeto à parte, e o núcleo diz qual ligação ela é
+    for (const [nome, em] of guardadas) {
+      const volta = em.split('>').reverse().join('>');
+      if (!uma.some((x) => x.nome === nome)) uma.push(...(ligadas.has(em) ? [{ nome, em }] : ligadas.get(volta) === false ? [{ nome, em: volta }] : []));
+    }
     // uma lista com todas não escolheu nenhuma
     const listas = vs.flatMap((v) => (ehRef(v.valor) ? [p.montao[String(v.valor.ref)]?.itens ?? []] : [])).map((xs) => xs.map(linha)).filter((ls) => ls.length && ls.every(Boolean) && new Set(ls).size < ligadas.size);
     return { uma, escolhidas: listas.length === 1 ? (listas[0] as string[]) : [] };
@@ -366,7 +371,7 @@ export function andarNosGrafos(passos: Passo[]): NosGrafos {
       if (lidas.length === 1) ligacao = lidas[0].chave!;
       const naMatriz = lidaNaMatriz(p, d, ligadas);
       if (naMatriz !== undefined) ligacao = naMatriz;
-      const objetos = comLigacoes(p, ligadas);
+      const objetos = comLigacoes(p, ligadas, d.pintura?.nasLigacoes);
       if (daLista) {
         // juntou dois grupos com ela na mão: foi aceita, e fica
         const juntou = grupos !== undefined && s.grupos !== undefined && grupos < s.grupos;

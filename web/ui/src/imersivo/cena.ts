@@ -5,7 +5,7 @@ import { cortar, soONome, VAO, type Acontecimento, type Operando, type Origem } 
 import type { Linha } from './contas';
 import { letrasDaCena } from './letras';
 import { variavel } from './rastro';
-import { campoLido, nosDasCasas, semAsPosicoes } from './acesos';
+import { campoLido, nosDasCasas, pecasDoMesmo, semAsPosicoes } from './acesos';
 import { apelidos, aMaisNaFaixa, espacoDe, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import type { Medir, Traco } from './pintor';
 
@@ -1092,6 +1092,12 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   for (const [no, casa] of nosDasCasas(ev.para.passo, ev.para.pecas)) {
     const [a, b] = [at.get(no), at.get(casa)];
     if (a && b) [a.uso, a.verde, a.usado] = [b.uso, b.verde, b.usado];
+  }
+  // e o objeto que está em duas estruturas acende nas duas
+  for (const chaves of pecasDoMesmo(ev.para.passo)) {
+    const xs = chaves.flatMap((k) => at.get(k) ?? []);
+    const [uso, verde] = [Math.max(0, ...xs.map((a) => a.uso)), Math.max(0, ...xs.map((a) => a.verde))];
+    for (const a of xs) [a.uso, a.verde] = [uso, verde];
   }
   // o campo em uso, no cartão ou na tabela, acende como uma casa
   for (const [k, a] of at) if (a.uso > 0 && a.forma === 'texto' && k.startsWith('valor:')) a.tapa = 2;
