@@ -712,8 +712,15 @@ if (enxuto)
         const [nx, ny] = notas.length && (!folha || embaixo) ? [a.x + (rx + (4 + 6 * `${onde}`.length) * letra) * (notas.some((x) => x.x > a.x + rx * 0.9) ? -1 : 1), a.y + ry * 0.5] : folha ? [a.x, a.y + ry + 14 * letra] : [a.x + doLado, a.y - ry * 0.5];
         numeros.push({ chave: `num:${d.id}:0:${onde}`, no: a, x: novo({ forma: 'texto', x: nx, y: ny, texto: `${onde}`, tam: 20 * letra, apagado: aqui.length ? 0 : 0.45, camada: 1 }) });
         for (const x of aqui) {
-          const lugares: Ator['lugares'] = [[a.x, a.y - ry - 27, 'c'], [a.x + rx + 12, a.y, 'e'], [a.x - rx - 12, a.y, 'd'], [a.x, a.y + ry + 32, 'c'], [a.x, a.y - ry - 49, 'c'], [a.x + rx + 12, a.y + 27, 'e'], [a.x - rx - 12, a.y + 27, 'd']];
-          m.set(`indice:${d.id}:${x.nome}`, novo({ forma: 'texto', x: a.x, y: lugares[0][1], texto: x.nome, tam: 24 * Math.max(0.8, letra), peso: 700, apagado: x.longe ? 0.55 : 0, camada: 5, tapa: 1, lugares }));
+          const lugares: NonNullable<Ator['lugares']> = [[a.x, a.y - ry - 27, 'c'], [a.x + rx + 12, a.y, 'e'], [a.x - rx - 12, a.y, 'd'], [a.x, a.y + ry + 32, 'c'], [a.x, a.y - ry - 49, 'c'], [a.x + rx + 12, a.y + 27, 'e'], [a.x - rx - 12, a.y + 27, 'd']];
+          // com os andares juntos, o nome em cima do nó ficaria mais perto do pai dele: ele encosta mais, e esses lugares são os últimos
+          const meia = (x.nome.length * 24 * 0.6 * Math.max(0.8, letra)) / 2;
+          const vao = (q: [number, number, string], b: Ator) => Math.hypot(Math.max(0, Math.abs(q[0] + (q[2] === 'e' ? meia : q[2] === 'd' ? -meia : 0) - b.x) - meia), Math.max(0, Math.abs(q[1] - b.y) - 12)) - b.w / 2;
+          const outros = [...m].flatMap(([k, b]) => (b !== a && k.startsWith(`cena:${d.id + 1e9}:`) && b.forma === 'disco' ? [b] : []));
+          const deOutro = (q: [number, number, string]) => Number(outros.some((b) => vao(q, b) < vao(q, a)));
+          if (deOutro(lugares[0])) lugares.unshift([a.x, a.y - ry - 17, 'c']);
+          lugares.sort((q, r) => deOutro(q) - deOutro(r));
+          m.set(`indice:${d.id}:${x.nome}`, novo({ forma: 'texto', x: lugares[0][0], y: lugares[0][1], anc: lugares[0][2], texto: x.nome, tam: 24 * Math.max(0.8, letra), peso: 700, apagado: x.longe ? 0.55 : 0, camada: 5, tapa: 1, lugares }));
         }
       }
       const daArvore = [...m].flatMap(([k, a]) => (k.startsWith(`cena:${d.id + 1e9}:`) && a.forma !== 'aresta' && !k.includes(':nome:') ? [a] : []));
