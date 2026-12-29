@@ -4,6 +4,8 @@
 // guarda é nome de vértice.
 import { asPontas } from './nome';
 import { ehRef, recebidas, variavel, type Desenho, type Passo, type Peca, type Valor, type Variavel } from './rastro';
+/** `p.sala`, e não uma conta como `letras.indice(c)`. */
+export const CAMPO = /^[\p{L}_][\p{L}\d_]*(?:!?\.[\p{L}_][\p{L}\d_]*)+$/u;
 
 export interface NoGrafo {
   /** As variáveis que estão num vértice agora, com a chave da peça dele. A que andou por último vem primeiro. `fora`: só guarda um vértice, fora da função que está andando. */
@@ -89,7 +91,7 @@ export function andarNosGrafos(passos: Passo[]): NosGrafos {
     const f = p.quadros[p.quadros.length - 1]?.funcao ?? '';
     for (const x of p.desenhos)
       for (const a of x.apontados ?? []) {
-        if (a.eixo || a.item || a.guarda || a.limite || a.longe || !(a.campo || a.nome.includes('.')) || variavel(p, a.nome)) continue;
+        if (a.eixo || a.item || a.guarda || a.limite || a.longe || !CAMPO.test(a.nome) || variavel(p, a.nome)) continue;
         vs.set(a.nome, { nome: a.nome, valor: { tipo: 'inteiro', texto: String(a.valor) } });
         for (const d of grafosDe(p)) if (d.id !== x.id && d.id % 1e9 === x.id && !d.pintura?.daLista) {
           doGrafo.add(`${f}/${a.nome}`);

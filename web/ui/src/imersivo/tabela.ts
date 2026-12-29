@@ -15,7 +15,7 @@ export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t:
   const maximo = naMetade(t, d.id, p)?.itens || t.itens.get(d.id) || xs.length;
   const [wc, wv] = [tamanhoDaCasa(t.chaves.get(d.id) || 1), tamanhoDaCasa(t.letras.get(d.id) || 1, CASA, 30, t.comColecao.has(d.id) ? 560 : undefined)];
   // a grossura da casa do valor cobriria o fim de uma chave de vários valores
-  const vao = t.chaveComposta.has(d.id) ? 24 : 5;
+  const vao = t.parDePares.has(d.id) ? 20 : t.chaveComposta.has(d.id) ? 14 : 5;
   const w = wc.w + vao + wv.w;
   const cabem = Math.min(Math.max(1, maximo), estreita ? 20 : 30);
   const [de, ate] = janela(d, 0, xs.length, cabem, t, p);

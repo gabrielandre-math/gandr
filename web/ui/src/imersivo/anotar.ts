@@ -3,6 +3,7 @@
 // não com uma casa por vértice (`critico[v]`) e, num grafo de números, a medida
 // que cada um tem (`altura[i]`).
 import { beira, pesoDe, type Peso } from './desvio';
+import { CAMPO } from './grafo';
 import { ehRef, type Cena, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 
 const LINHAS = 3;
@@ -85,7 +86,7 @@ export function anotarVertices(passos: Passo[]): void {
         const s = ponteiros.get(d.id) ?? ponteiros.set(d.id, new Set()).get(d.id)!;
         for (const n of d.pintura?.ponteiros ?? []) s.add(n);
         // `portas[p.sala]`: o campo que é índice do próprio grafo
-        for (const x of p.desenhos) if (x.id === d.id - 1e9) for (const a of x.apontados ?? []) if (!a.eixo && !a.item && a.nome.includes('.')) s.add(a.nome);
+        for (const x of p.desenhos) if (x.id === d.id - 1e9) for (const a of x.apontados ?? []) if (!a.eixo && !a.item && CAMPO.test(a.nome)) s.add(a.nome);
         if (d.pintura?.vistos) comVistos.add(d.id);
       }
   const doPasso = new Map<Passo, Map<number, string>>();
@@ -270,7 +271,9 @@ function mudarLugares(c: Cena, onde: Map<string, [number, number]>, ponto?: (p: 
     if (q.papel === 'etiqueta' && par) {
       const [a, b] = par.map((k) => novos.get(k)!);
       const [x, y] = ponto ? ponto([q.x + mw, q.y + mh]) : [(a.x + b.x) / 2, (a.y + b.y) / 2];
-      return { ...q, x: x - mw, y: y - mh };
+      // numa ligação curta, a letra fica do lado da saída, para a ponta da seta aparecer inteira
+      const recua = ponto && q.chave!.includes('>') ? 5 * Math.sign(b.x - a.x) : 0;
+      return { ...q, x: x - mw - recua, y: y - mh };
     }
     const k = dono(q);
     return { ...q, x: q.x + novos.get(k)!.x - nos.get(k)!.x, y: q.y + novos.get(k)!.y - nos.get(k)!.y };

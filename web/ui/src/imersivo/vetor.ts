@@ -19,6 +19,13 @@ export const EM_COLUNAS = 12;
 /** A altura de uma casa quando falta lugar. */
 const BAIXA = 50;
 
+/** A letra com que os nomes de índices vizinhos cabem um do lado do outro, até `tam`. 0 quando ela não se leria. */
+function ladoALado(indices: Apontado[], passo: number, tam: number): number {
+  const xs = [...indices].sort((a, b) => a.valor - b.valor);
+  const cabe = Math.min(tam, ...xs.slice(1).map((b, i) => ((b.valor - xs[i].valor) * passo - 17) / ((b.nome.length + xs[i].nome.length) * 0.3)));
+  return cabe < 17 ? 0 : cabe;
+}
+
 /**
  * Vetor, tupla e conjunto: casas em linha, com a posição embaixo. Vetores
  * paralelos, lidos com o mesmo índice, ficam um embaixo do outro com as mesmas
@@ -75,7 +82,10 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
       por(m, x, y) {
         const esq = x - W / 2 + margem + fa;
         const topo = y - H / 2 + topoDoTitulo + alto / 2;
-        const f = fileirasEm(indices.map((a) => ({ ...a, valor: a.valor - de })), naLinha, w + VAO, tamanho - de, [W, 0]);
+        const escada = fileirasEm(indices.map((a) => ({ ...a, valor: a.valor - de })), naLinha, w + VAO, tamanho - de, [W, 0]);
+        // com outra linha de casas logo embaixo, um nome que descesse para o vizinho passar cairia nela: eles ficam menores, na mesma linha
+        const cede = linhas > 1 && nomes < 2 ? ladoALado(indices, w + VAO, fina ? 25 : 26) : 0;
+        const f = cede ? escada.map(() => 0) : escada;
         const emX = (k: number) => esq + w / 2 + ((k - de) % naLinha) * (w + VAO);
         const emY = (k: number, i: number) => topo + Math.floor((k - de) / naLinha) * (passoY + (doLado ? 12 : junto ? 40 : 0)) + i * passo;
         ds.forEach((d, i) => {
@@ -96,7 +106,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
           const aqui = indices.filter((a) => a.valor === k);
           // a posição é uma só, mas quem procura a de cada vetor acha o lugar dela
           ds.forEach((d, i) => m.set(`num:${d.id}:0:${k}`, novo({ forma: 'texto', x: cx, y: cy + doNumero, texto: num(k), tam: aqui.length ? (fina ? 22 : 25) : fina ? 18 : 20, apagado: aqui.length ? 0 : 0.6, alfa: i ? 0 : 1 })));
-          aqui.forEach((a) => m.set(`indice:${ds[0].id}:${a.nome}`, novo({ forma: 'texto', x: noBloco(cx, a.nome, x, W + (sozinho(indices, f, a) ? 0 : 2 * SOBRA)), y: cy + doNome + f[indices.indexOf(a)] * (fina ? 29 : 32), texto: a.nome, tam: fina ? 25 : 26, peso: 700, apagado: a.longe ? 0.55 : 0, camada: 3 })));
+          aqui.forEach((a) => m.set(`indice:${ds[0].id}:${a.nome}`, novo({ forma: 'texto', x: noBloco(cx, a.nome, x, W + (sozinho(indices, f, a) ? 0 : 2 * SOBRA)), y: cy + doNome + f[indices.indexOf(a)] * (fina ? 29 : 32), texto: a.nome, tam: cede || (fina ? 25 : 26), peso: 700, apagado: a.longe ? 0.55 : 0, camada: 3 })));
         };
         if (comPosicao) {
           for (let k = de; k < ate; k++) numero(k, emX(k), emY(k, ds.length - 1) + alto / 2);
@@ -198,6 +208,8 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
           let ox = nx - 20;
           aqui.forEach((a, i) => {
             const texto = i ? `${a.nome},` : a.nome;
+            // o que é conta e não cabe do lado do nome que já está ali entraria na estrutura vizinha
+            if (i && /[^\p{L}\d_.]/u.test(a.nome) && ox - larguraDe(texto.length, 26) < x - W / 2) return;
             m.set(`indice:${ds[0].id}:${a.nome}`, novo({ forma: 'texto', x: ox, y: cy, anc: 'd', texto, tam: 26, peso: 700, apagado: a.longe ? 0.55 : 0, camada: 3 }));
             ox -= larguraDe(texto.length + 1, 26);
           });
