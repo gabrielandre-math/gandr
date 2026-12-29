@@ -25,6 +25,8 @@ export interface Guardado {
   semCartao?: Set<number>;
   /** Objetos de classes diferentes sem nome próprio: a classe diz mais do que os números. */
   porClasse: boolean;
+  /** Ele e os outros vetores do mesmo objeto lidos com o mesmo índice, de cima para baixo: as casas deles formam colunas, e a posição vem embaixo do último. */
+  par?: Guardado[];
 }
 /** Pelo número da coleção. */
 export type Guardados = Map<number, Guardado>;
@@ -49,6 +51,8 @@ export function acharGuardados(passos: Passo[], soltos: (p: Passo) => number[], 
   const doCampo = new Map<number, string>();
   const vistos = new Set<unknown>();
   const vezes = new Map<number, [number, number]>();
+  /** De cada campo que é um vetor, as variáveis que andam nele. */
+  const andam = new Map<string, Set<number>>();
   for (const p of passos) {
     const desenhada = new Map(p.desenhos.map((d) => [d.id, d]));
     for (const dono of soltos(p)) {
@@ -72,6 +76,7 @@ export function acharGuardados(passos: Passo[], soltos: (p: Passo) => number[], 
           const t = vezes.get(id) ?? [0, 0];
           vezes.set(id, [t[0] + (!o!.classe?.includes('.') && d.nomes.some((n) => !n.includes('.')) ? 1 : 0), t[1] + 1]);
           if (d.apontados?.length) g.indices = true;
+          if (c.itens) for (const x of d.indices ?? []) (andam.get(onde) ?? andam.set(onde, new Set()).get(onde)!).add(x);
         }
         if (vistos.has(c)) continue;
         vistos.add(c);
@@ -97,7 +102,33 @@ export function acharGuardados(passos: Passo[], soltos: (p: Passo) => number[], 
   const deEnumeracao = (id: number) => doCampo.get(id)!.split('.').length > 2 && gs.get(id)!.n < 7;
   for (const [id, [comNome, todas]] of vezes) if (comNome > todas * 0.4 && !deEnumeracao(id)) naoServe.add(doCampo.get(id)!);
   for (const [id, onde] of doCampo) if (naoServe.has(onde)) gs.delete(id);
-  return gs;
+  return emPares(gs, passos, (id) => andam.get(doCampo.get(id)!));
+}
+/** Os vetores do mesmo objeto e do mesmo tamanho que o programa lê com o mesmo índice (`isto.voo[i]` e `isto.gas[i]`), um embaixo do outro. */
+function emPares(gs: Guardados, passos: Passo[], andam: (id: number) => Set<number> | undefined): Guardados {
+  const deCada = new Map<number, Guardado[]>();
+  for (const g of new Set(gs.values())) if (!g.chaves && g.n > 1 && [...g.ids].some(andam)) deCada.set(g.dono, [...(deCada.get(g.dono) ?? []), g]);
+  for (const [dono, todos] of deCada) {
+    if (todos.length < 2) continue;
+    // um que ganha a casa dele uma linha depois do outro ainda é par
+    const casam = (a: Guardado, b: Guardado) => a.n === b.n && passos.every((p) => {
+      const [x, y] = [a, b].map((g) => p.montao[String(colecaoDe(g, p))]?.itens?.length);
+      return x === undefined || y === undefined || !p.montao[String(dono)] || Math.abs(x - y) < 2;
+    });
+    for (const g of todos) {
+      const deles = [...g.ids].map(andam).find(Boolean)!;
+      const outro = g.par ? undefined : todos.find((o) => o !== g && todos.indexOf(o) < todos.indexOf(g) && [...o.ids].some((id) => [...(andam(id) ?? [])].some((x) => deles.has(x))) && casam(o, g));
+      if (!outro) continue;
+      const par = [...(outro.par ?? [outro]), g];
+      for (const x of par) x.par = par;
+    }
+    for (const g of todos) if (g.par) g.indices = g === g.par[g.par.length - 1] && g.par.some((x) => x.indices);
+  }
+  if (![...gs.values()].some((g) => g.par)) return gs;
+  // os de um par ficam seguidos no cartão
+  const r: Guardados = new Map();
+  for (const g of gs.values()) for (const x of g.par ?? [g]) for (const id of x.ids) if (gs.get(id) === x) r.set(id, x);
+  return r;
 }
 
 interface Medida {
@@ -114,24 +145,32 @@ interface Medida {
   x: number;
   y: number;
 }
+/** Embaixo do último dos que andam juntos vem o número de cada posição. */
+const comPosicao = (g: Guardado) => !!g.par && g.par[g.par.length - 1] === g;
 /** O espaço da coleção no cartão, com até `maximo` de largura. */
-export function medidaDoGuardado(g: Guardado, maximo: number): Medida {
-  const { w: casa, cabe } = tamanhoDaCasa(Math.min(24, g.letras), ALTO, 18);
+export function medidaDoGuardado(g: Guardado, largo: number): Medida {
+  const { w: casa, cabe } = tamanhoDaCasa(Math.min(24, Math.max(...(g.par ?? [g]).map((x) => x.letras))), ALTO, 18);
   const chave = g.chaves ? Math.max(ALTO, larguraDe(g.chaves, LETRA) + 18) : 0;
   const cada = casa + (chave ? chave + 3 : 0) + (chave ? 14 : VAO);
-  const nome = larguraDe(g.campo.length, LETRA) + 16;
+  const nome = larguraDe(Math.max(...(g.par ?? [g]).map((x) => x.campo.length)), LETRA) + 16;
   const n = Math.max(1, g.n);
+  // quebrados em duas linhas, os de um par já não se leem como colunas: por eles o cartão fica um pouco mais largo
+  const maximo = g.par && nome + n * cada <= 760 ? Math.max(largo, nome + n * cada) : largo;
   // o nome em cima quando do lado dele só caberia uma casa
   const emCima = Math.floor((maximo - nome) / cada) < Math.min(2, n);
   const x = emCima ? 0 : nome;
   const porLinha = Math.min(n, Math.max(1, Math.floor((maximo - x) / cada)));
   const linhas = Math.ceil(n / porLinha);
-  const passo = ALTO + 7 + (g.indices ? 26 : 0);
+  const passo = ALTO + 7 + (comPosicao(g) ? 26 : 0) + (g.indices ? 26 : 0);
   const y = emCima ? 28 : 0;
   return { w: Math.max(nome, x + porLinha * cada), h: y + linhas * passo + 5, casa, chave, cabe, porLinha, linhas, passo, x, y };
 }
 
 const apontadosEm = (g: Guardado, d: Desenho | undefined, p: Passo): Apontado[] => {
+  if (g.par) return [...new Map(g.par.flatMap((x) => soDele(x, p.desenhos.find((q) => q.id === colecaoDe(x, p)), p)).map((a) => [a.nome, a])).values()];
+  return soDele(g, d, p);
+};
+const soDele = (g: Guardado, d: Desenho | undefined, p: Passo): Apontado[] => {
   const js = (d?.apontados ?? []).filter((a) => a.eixo === 0 && a.valor >= 0 && a.valor < g.n);
   if (!g.semCartao?.size) return js;
   const xs = itensDe(p.montao[String(colecaoDe(g, p))]);
@@ -188,8 +227,11 @@ export function porGuardado(m: Atores, g: Guardado, t: Medida, e: Pick<Estado, '
     m.set(chave, novo({ x, y, z: -3, w: t.casa, h: ALTO, esp: 12, texto: cortar(escrita(v), t.cabe), tam: 23, apagado: fora ? FORA : 0, usado: usada(k) && !fora ? 1 : 0, camada: 1, entra: [0, -50], sai: [0, -50] }));
   });
   if (!xs.length) m.set(`vazio:${id}`, novo({ x: x0 + t.x + 26, y: y0 + t.y + ALTO / 2, z: -3, w: 52, h: ALTO - 6, oco: 1, apagado: 0.45, camada: 1 }));
+  if (comPosicao(g)) xs.slice(0, g.n).forEach((_, k) => m.set(`num:${id}:0:${k}`, novo({ forma: 'texto', x: em(k)[0], y: em(k)[1] + ALTO / 2 + 14, z: -3, texto: String(k), tam: 18, apagado: apontados.some((a) => a.valor === k) ? 0 : 0.6, camada: 1 })));
+  // de um par, os nomes ficam embaixo do último
+  if (g.par && !comPosicao(g)) return casas;
   const porCasa = new Map<number, string[]>();
   for (const a of apontados) porCasa.set(a.valor, [...(porCasa.get(a.valor) ?? []), a.nome]);
-  for (const [k, ns] of porCasa) ns.forEach((n, i) => m.set(`indice:${id}:${n}`, novo({ forma: 'texto', x: em(k)[0] + (i - (ns.length - 1) / 2) * larguraDe(n.length + 1, 22), y: em(k)[1] + ALTO / 2 + 16, z: -3, texto: n, tam: 22, peso: 700, apagado: apontados.some((a) => a.nome === n && a.longe) ? 0.55 : 0, camada: 3 })));
+  for (const [k, ns] of porCasa) ns.forEach((n, i) => m.set(`indice:${id}:${n}`, novo({ forma: 'texto', x: em(k)[0] + (i - (ns.length - 1) / 2) * larguraDe(n.length + 1, 22), y: em(k)[1] + ALTO / 2 + (comPosicao(g) ? 36 : 16), z: -3, texto: n, tam: 22, peso: 700, apagado: apontados.some((a) => a.nome === n && a.longe) ? 0.55 : 0, camada: 3 })));
   return casas;
 }
