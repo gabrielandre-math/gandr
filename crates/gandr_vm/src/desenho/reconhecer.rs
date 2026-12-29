@@ -366,6 +366,23 @@ impl Papeis {
                 .is_some_and(|v| DE_NO.contains(&normal(v).as_str()))
     }
 
+    /// Os mesmos papéis sem este campo, que é de outra estrutura.
+    pub(super) fn sem(mut self, campo: &str) -> Papeis {
+        for lugar in [
+            &mut self.proximo,
+            &mut self.anterior,
+            &mut self.esquerda,
+            &mut self.direita,
+            &mut self.pai,
+        ] {
+            if lugar.as_deref() == Some(campo) {
+                *lugar = None;
+            }
+        }
+        self.outras.retain(|c| c != campo);
+        self
+    }
+
     pub fn eh_no(&self) -> bool {
         self.ligacoes().next().is_some() || !self.filhos.is_empty()
     }

@@ -1,0 +1,44 @@
+// numeros que so tem os fatores 2, 3 e 5, em ordem, usando um heap de minimo
+var h: inteiro[] = [];
+
+funcao poe(x: inteiro) {
+    h.adicionar(x);
+    var filho = h.tamanho() - 1;
+    enquanto filho > 0 e h[(filho - 1) / 2] > h[filho] {
+        var pai = (filho - 1) / 2;
+        h[pai], h[filho] = h[filho], h[pai];
+        filho = pai;
+    }
+}
+
+funcao tira(): inteiro {
+    var menor = h[0];
+    var ult = h.removerUltimo();
+    se h.vazio() { retorna menor; }
+    h[0] = ult;
+    var p = 0;
+    enquanto 2 * p + 1 < h.tamanho() {
+        var f = 2 * p + 1;
+        se f + 1 < h.tamanho() e h[f + 1] < h[f] { f++; }
+        se h[p] <= h[f] { sustar; }
+        h[p], h[f] = h[f], h[p];
+        p = f;
+    }
+    retorna menor;
+}
+
+var ja = conjunto([1]);
+poe(1);
+var feios: inteiro[] = [];
+enquanto feios.tamanho() < 9 {
+    var x = tira();
+    feios.adicionar(x);
+    para cada fator em [2, 3, 5] {
+        se nao ja.contem(x * fator) {
+            ja.adicionar(x * fator);
+            poe(x * fator);
+        }
+    }
+}
+escreva(feios);
+escreva("ainda no heap:", h);

@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::cena::chaves_de;
 use super::extrair::{sem_aspas, Ctx};
-use super::indicios::{nome_da_funcao, Papel, Parte, RedeNoCodigo};
+use super::indicios::{nome_da_funcao, Papel, Parte, RedeNoCodigo, Rumo};
 use super::redes::{liga, normal, Rede, NOME_DO_VERTICE, PESO};
 use super::{Arvore, Corpo, Desenho, Elemento, No, Pintura, Usado};
 use crate::{Caixa, QuadroVisto, Retrato, Txt, Visto};
@@ -91,7 +91,7 @@ fn numero(i: usize) -> Visto {
 }
 
 impl<'a> Ctx<'a> {
-    fn parte<'v>(&self, x: &'v Visto, p: &Parte) -> Option<&'v Visto>
+    pub(super) fn parte<'v>(&self, x: &'v Visto, p: &Parte) -> Option<&'v Visto>
     where
         'a: 'v,
     {
@@ -710,6 +710,10 @@ impl<'a> Ctx<'a> {
             RedeNoCodigo::DoisLados | RedeNoCodigo::Passos(_) => return None,
             RedeNoCodigo::Matriz => self.rede_da_matriz(id, xs)?,
             RedeNoCodigo::Vizinhos(p) => self.rede_dos_vizinhos(id, xs, p, papel.zero_e_ninguem)?,
+            RedeNoCodigo::PorObjetos(rumo) => {
+                let casas = xs.iter().enumerate().map(|(i, x)| (numero(i), x)).collect();
+                self.rede_por_objetos(casas, rumo, Some(id))?
+            }
             RedeNoCodigo::Estados => self.rede_dos_estados(id, xs, papel.zero_e_ninguem)?,
             RedeNoCodigo::Arestas { de, para, dirigida } => {
                 let mut rede =
@@ -730,8 +734,24 @@ impl<'a> Ctx<'a> {
             }
         }
         let pelo_numero = rede.por_numero;
+        let ligas = std::mem::take(&mut rede.ligas);
         let mut d = self.desenho_da_rede(id, rede, None);
         d.pintura = self.pintar(r, &d, &com, &familias, pelo_numero);
+        // a variável que guarda uma rua tem o nome escrito na ligação que ela é
+        let vs = r.quadros.last().into_iter().flat_map(|q| &q.variaveis);
+        for (nome, v) in vs.chain(&r.globais) {
+            let Visto::Ref(x) = v else { continue };
+            let chaves = &d.pintura.chaves;
+            let ponta = |k: usize| chaves.get(k).cloned();
+            let par = ligas
+                .get(x)
+                .and_then(|(a, b)| Some((ponta(*a)?, ponta(*b)?)));
+            let novo = !d.pintura.nas_ligacoes.iter().any(|(n, _)| n == nome);
+            if let (Some((a, b)), true) = (par, novo) {
+                let liga = (nome.clone(), format!("{a}>{b}"));
+                d.pintura.nas_ligacoes.push(liga);
+            }
+        }
         if let RedeNoCodigo::Arestas { de, para, .. } = papel.rede.as_ref()? {
             d.pintura.da_lista = true;
             if let Some(itens) = &com.escolhidos {
@@ -740,6 +760,141 @@ impl<'a> Ctx<'a> {
         }
         self.notas_nos_vertices(r, &com, &mut d, pelo_numero);
         Some(d)
+    }
+
+    /// O grafo em que os vizinhos estão em objetos: a corrente de ruas que
+    /// começa na casa, ou a lista que é um campo do objeto dela. Um vizinho que
+    /// ainda não tem casa só ganha a ligação quando chegar.
+    fn rede_por_objetos(
+        &self,
+        casas: Vec<(Visto, &'a Visto)>,
+        rumo: &Rumo,
+        vetor: Option<u64>,
+    ) -> Option<Rede> {
+        if casas.is_empty() || casas.len() > VERTICES {
+            return None;
+        }
+        let mut rede = Rede {
+            porque: "de cada um saem ligações para quem ele guarda".into(),
+            por_numero: vetor.is_some(),
+            ..Default::default()
+        };
+        for (i, (k, casa)) in casas.iter().enumerate() {
+            let v = self.vertice_da_rede(k, &mut rede);
+            if let (Some(lista), Visto::Ref(id)) = (&rumo.lista, casa) {
+                rede.vertices[v] = self.vertice_com_lista(*id, k, lista, vetor.is_some());
+            }
+            if let Some(vetor) = vetor {
+                rede.vertices[v].uso = rede.vertices[v].uso.max(self.uso_da_casa(vetor, i));
+            }
+        }
+        for (de, (_, casa)) in casas.iter().enumerate() {
+            let comeco = match &rumo.lista {
+                None => *casa,
+                Some(l) => self.parte(casa, &Parte::Campo(l.clone()))?,
+            };
+            if let Some(segue) = &rumo.segue {
+                let mut atual = Some(comeco);
+                let mut vistos: Vec<u64> = Vec::new();
+                while let Some(x @ Visto::Ref(id)) = atual {
+                    if vistos.contains(id) || vistos.len() > LIGACOES {
+                        return None;
+                    }
+                    vistos.push(*id);
+                    rede.vizinhancas.insert(*id, de);
+                    let uso = self
+                        .papeis_de(*id)
+                        .map_or(Usado::Nao, |p| self.uso_do_no(*id, &p));
+                    self.ligar_ao_vizinho(de, x, &rumo.ponta, Some(segue), uso, &mut rede)?;
+                    atual = self.parte(x, &Parte::Campo(segue.clone()));
+                }
+                continue;
+            }
+            let Visto::Ref(l) = comeco else { continue };
+            rede.vizinhancas.insert(*l, de);
+            match self.caixa(comeco)? {
+                Caixa::Vetor(ys) | Caixa::Conjunto(ys) => {
+                    for (i, y) in ys.iter().enumerate() {
+                        let uso = self.uso_da_casa(*l, i);
+                        self.ligar_ao_vizinho(de, y, &rumo.ponta, None, uso, &mut rede)?;
+                    }
+                }
+                // `saidas["norte"] = "cozinha"`: a chave vai escrita na ligação
+                Caixa::Dicionario(ys) => {
+                    let usos = self.usos_das_chaves(*l);
+                    for (k, y) in ys {
+                        let uso = usos.get(&self.texto_de_chave(k)).copied();
+                        let quem = self.parte(y, &rumo.ponta)?;
+                        if let Some(&para) = rede.por_texto.get(&self.texto_de_chave(quem)) {
+                            let nome = sem_aspas(&self.resumo(k));
+                            let uso = uso.unwrap_or_default();
+                            rede.arestas.push((de, para, Some(nome), uso));
+                        }
+                    }
+                }
+                _ => return None,
+            }
+        }
+        // o vetor em que cada objeto está na casa com o número dele não liga ninguém
+        let sozinhas = rede.arestas.iter().all(|a| a.0 == a.1);
+        if !rede.arestas.is_empty() && sozinhas {
+            return None;
+        }
+        Some(rede)
+    }
+
+    fn ligar_ao_vizinho(
+        &self,
+        de: usize,
+        item: &Visto,
+        ponta: &Parte,
+        segue: Option<&String>,
+        uso: Usado,
+        rede: &mut Rede,
+    ) -> Option<()> {
+        let quem = self.parte(item, ponta)?;
+        if self.colecao(quem) {
+            return None;
+        }
+        let elo = segue.map(|s| Parte::Campo(s.clone()));
+        let fora: Vec<&Parte> = [Some(ponta), elo.as_ref()].into_iter().flatten().collect();
+        let peso = self.peso_do_item(item, &fora).map(|p| self.resumo(p));
+        if let Some(&para) = rede.por_texto.get(&self.texto_de_chave(quem)) {
+            rede.arestas.push((de, para, peso, uso));
+            if let Visto::Ref(id) = item {
+                rede.ligas.insert(*id, (de, para));
+            }
+        }
+        Some(())
+    }
+
+    /// O objeto de uma casa como vértice: o nome dele (ou a chave) e, embaixo,
+    /// o que mais ele guarda, sem a lista que já são as ligações.
+    fn vertice_com_lista(&self, id: u64, chave: &Visto, lista: &str, numero: bool) -> Elemento {
+        let mut e = self.vertice_objeto(id);
+        let (Some(no), Some(Caixa::Objeto { campos, .. })) =
+            (self.montao.get(&id).copied(), self.montao.get(&id).copied())
+        else {
+            return e;
+        };
+        let nome = NOME_DO_VERTICE.iter().find_map(|n| {
+            let mut quais = campos
+                .iter()
+                .filter(|(c, v)| normal(c) == *n && eh_tipo(v, "texto"));
+            quais.next()
+        });
+        let mut fora: Vec<&str> = vec![lista];
+        // (0 de distancia no vertice 0 nao e o numero dele escrito de novo)
+        let igual = |v: &Visto| !numero && v == chave;
+        fora.extend(campos.iter().filter(|(_, v)| igual(v)).map(|(c, _)| &**c));
+        e.texto = sem_aspas(&self.resumo(chave));
+        if let (true, Some((c, v))) = (numero, nome) {
+            fora.push(c);
+            e.texto = sem_aspas(&self.resumo(v));
+        }
+        (e.rotulo, e.anotado) = (None, false);
+        self.etiquetar(&mut e, no, &fora, true);
+        e
     }
 
     /// O grafo que o código diz que o dicionário guarda: cada chave com a lista
@@ -751,6 +906,14 @@ impl<'a> Ctx<'a> {
         todos: &Papeis<'_>,
     ) -> Option<Desenho> {
         let papeis = todos.get(&id)?;
+        if let Some((papel, rumo)) = papeis.iter().find_map(|p| Some((p, p.rumo()?))) {
+            let casas = xs.iter().map(|(k, x)| (k.clone(), x)).collect();
+            let mut rede = self.rede_por_objetos(casas, rumo, None)?;
+            if papel.duas_vias {
+                rede.dirigida = Some(false);
+            }
+            return Some(self.desenho_da_rede(id, rede, None));
+        }
         let (papel, ponta) = papeis.iter().find_map(|p| match &p.rede {
             Some(RedeNoCodigo::Vizinhos(ponta)) => Some((p, ponta)),
             _ => None,
@@ -1390,7 +1553,18 @@ impl<'a> Ctx<'a> {
             let Some(i) = e.indice else { continue };
             e.texto = self.quem_e(&xs[i]);
             // a árvore se arruma por um campo que não é o nome: ele vai junto
+            if let Some((decide, outros)) = self.so_numeros(&xs[i]) {
+                e.texto = decide;
+                e.rotulo = (!outros.is_empty()).then_some(outros);
+                e.anotado = e.rotulo.is_some();
+                if !troca {
+                    e.id = Some(DAS_CASAS + id * 1024 + i as u64);
+                }
+                e.indice = Some(i - base);
+                continue;
+            }
             let decidem = self.o_que_decide(&xs[i], &e.texto);
+            let decidem: Vec<_> = decidem.into_iter().chain(self.usado(&xs[i])).collect();
             if !decidem.is_empty() {
                 let linhas: Vec<String> = decidem
                     .iter()
@@ -1438,6 +1612,31 @@ impl<'a> Ctx<'a> {
         })
     }
 
+    /// Um objeto só com números, `(linha, coluna, altura)`, não tem nome: quem
+    /// vai no nó é o que o programa compara, e os outros ficam ao lado.
+    fn so_numeros(&self, v: &Visto) -> Option<(String, String)> {
+        let Caixa::Objeto { classe, campos } = self.caixa(v).filter(|_| self.cena)? else {
+            return None;
+        };
+        let conta = |v: &Visto| eh_tipo(v, "inteiro") || eh_tipo(v, "real");
+        let com_nome = |c: &str| NOME_DO_VERTICE.contains(&normal(c).as_str());
+        if campos.len() < 2 || !campos.iter().all(|(c, v)| conta(v) && !com_nome(c)) {
+            return None;
+        }
+        let ind = &self.classes.indicios;
+        let decide = campos.iter().find(|(c, _)| ind.ordena(classe, c))?;
+        let outros = campos.iter().filter(|(c, _)| *c != decide.0).take(3);
+        let outros: Vec<String> = outros
+            .map(|(c, v)| format!("{} {}", c.trim_end_matches('_'), self.resumo(v)))
+            .collect();
+        let sep = if outros.iter().all(|t| t.chars().count() < 5) {
+            ", "
+        } else {
+            "\n"
+        };
+        Some((self.resumo(&decide.1), outros.join(sep)))
+    }
+
     /// Os campos que o programa compara para pôr os objetos em ordem, menos o
     /// que os nomeia (`texto`): o segundo é o que desempata.
     fn o_que_decide(&self, v: &Visto, texto: &str) -> Vec<(String, String)> {
@@ -1463,6 +1662,67 @@ impl<'a> Ctx<'a> {
         }
         r.truncate(if self.cena { 2 } else { 1 });
         r
+    }
+
+    /// O objeto que este usa sem ser dono (o carro de um aluguel), com o nome
+    /// dele: vem de uma lista de outra classe, e o campo não troca de objeto.
+    fn usado(&self, v: &Visto) -> Option<(String, String)> {
+        let Caixa::Objeto { classe, campos } = self.caixa(v).filter(|_| self.cena)? else {
+            return None;
+        };
+        campos.iter().find_map(|(c, v)| {
+            let (Visto::Ref(id), no) = (v, self.caixa(v)?) else {
+                return None;
+            };
+            Some((c.to_string(), self.nome_do_usado(classe, c, *id, no)?))
+        })
+    }
+
+    fn nome_do_usado(&self, classe: &str, campo: &str, id: u64, no: &Caixa) -> Option<String> {
+        let Caixa::Objeto {
+            classe: outra,
+            campos,
+        } = no
+        else {
+            return None;
+        };
+        let p = self.papeis_de(id)?;
+        let de_lista = p.proximo.is_some() && p.esquerda.is_none() && p.filhos.is_empty();
+        if !de_lista
+            || self.classes.indicios.muda(classe, campo)
+            || self.classes.aparentadas(classe, outra)
+        {
+            return None;
+        }
+        let nome = NOME_DO_VERTICE
+            .iter()
+            .find_map(|n| {
+                campos
+                    .iter()
+                    .find(|(c, v)| normal(c) == *n && eh_tipo(v, "texto"))
+            })
+            .or_else(|| campos.iter().find(|(_, v)| eh_tipo(v, "texto")))?;
+        let nome = sem_aspas(&self.resumo(&nome.1));
+        (!nome.is_empty()).then_some(nome)
+    }
+
+    /// Tudo o que `v` guarda é um objeto que ele usa, fora de qualquer lista
+    /// agora: o nome dele escrito no nó já o mostra.
+    pub(super) fn so_usa(&self, v: &Visto) -> bool {
+        let Some(Caixa::Objeto { classe, campos }) = self.caixa(v).filter(|_| self.cena) else {
+            return false;
+        };
+        let nos = campos.iter().filter_map(|(c, v)| {
+            let (Visto::Ref(id), no) = (v, self.caixa(v)?) else {
+                return None;
+            };
+            Some((&**c, *id, no, self.papeis_de(*id)?))
+        });
+        nos.clone().count() == 1
+            && nos.into_iter().all(|(c, id, no, p)| {
+                self.nome_do_usado(classe, c, id, no).is_some()
+                    && self.vizinhos_do_no(id, &p).is_empty()
+            })
     }
 
     /// Um valor em poucas letras; um objeto, pelo texto ou número que o

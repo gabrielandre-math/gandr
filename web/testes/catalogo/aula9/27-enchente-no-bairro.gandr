@@ -1,0 +1,81 @@
+// A agua sobe 1 por hora. Em que hora da para nadar do canto de cima ate o
+// canto de baixo? Heap com as casas da beira e matriz de onde cada uma veio.
+var alto = [
+    [0, 2, 9, 8],
+    [3, 7, 6, 4],
+    [1, 5, 9, 3],
+    [8, 4, 2, 1]
+];
+const T = 4;
+
+classe Casa {
+    l: inteiro;
+    c: inteiro;
+    h: inteiro;
+    construtor(l: inteiro, c: inteiro, h: inteiro) {
+        isto.l = l;
+        isto.c = c;
+        isto.h = h;
+    }
+}
+
+var beira: Casa[] = [];
+
+funcao entra(c: Casa) {
+    beira.adicionar(c);
+    var i = beira.tamanho() - 1;
+    enquanto i > 0 e beira[(i - 1) / 2].h > beira[i].h {
+        beira.trocar(i, (i - 1) / 2);
+        i = (i - 1) / 2;
+    }
+}
+
+funcao maisBaixa(): Casa {
+    beira.trocar(0, beira.tamanho() - 1);
+    var c = beira.removerUltimo();
+    var i = 0;
+    enquanto verdadeiro {
+        var m = i;
+        se 2 * i + 1 < beira.tamanho() e beira[2 * i + 1].h < beira[m].h { m = 2 * i + 1; }
+        se 2 * i + 2 < beira.tamanho() e beira[2 * i + 2].h < beira[m].h { m = 2 * i + 2; }
+        se m == i { retorna c; }
+        beira.trocar(i, m);
+        i = m;
+    }
+    retorna c;
+}
+
+var veio = vetor(T, vetor(T, -1)); // guarda l * T + c de quem descobriu
+veio[0][0] = 0;
+entra(novo Casa(0, 0, alto[0][0]));
+var agua = 0;
+var chegou = falso;
+enquanto nao chegou {
+    var k = maisBaixa();
+    se k.h > agua {
+        agua = k.h;
+        escreva("a agua sobe para", agua);
+    }
+    se k.l == T - 1 e k.c == T - 1 {
+        chegou = verdadeiro;
+    } senao {
+        para cada (dl, dc) em [(0, 1), (1, 0), (0, -1), (-1, 0)] {
+            var l = k.l + dl;
+            var c = k.c + dc;
+            se l < 0 ou c < 0 ou l == T ou c == T { continua; }
+            se veio[l][c] != -1 { continua; }
+            veio[l][c] = k.l * T + k.c;
+            entra(novo Casa(l, c, alto[l][c]));
+        }
+    }
+}
+escreva("da para passar na hora", agua);
+
+var mapa = vetor(T, vetor(T, "."));
+var aqui = T * T - 1;
+enquanto aqui != 0 {
+    mapa[aqui / T][aqui % T] = "~";
+    aqui = veio[aqui / T][aqui % T];
+}
+mapa[0][0] = "~";
+para cada linha em mapa { escreva(linha.juntar(" ")); }

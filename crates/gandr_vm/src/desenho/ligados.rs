@@ -152,19 +152,29 @@ impl<'a> Ctx<'a> {
             }
         }
         let forma = self.formas.get(&**classe).copied();
-        let p = Rc::new(papeis(classe, campos, self.classes, forma, |v| {
-            self.caixa(v)
-        }));
+        let p = papeis(classe, campos, self.classes, forma, |v| self.caixa(v));
+        let p = Rc::new(match self.fio(classe) {
+            Some(c) => p.sem(c),
+            None => p,
+        });
         if igual_para_todos {
             da_classe.papeis = Some(p.clone());
         }
         (folha || p.eh_no() && !self.eh_ficha(classe, &p, campos.len())).then_some(p)
     }
 
+    /// O campo que só serve à corrente de um balde, num objeto que também está
+    /// noutra estrutura (só no modo de assistir).
+    pub(super) fn fio(&self, classe: &str) -> Option<&'a str> {
+        let classes: &'a super::reconhecer::Classes = self.classes;
+        classes.indicios.fio(classe).filter(|_| self.cena)
+    }
+
     /// Um objeto com dados próprios é um cartão, a não ser que o programa ande
     /// de um a outro pelas ligações dele: aí é um nó.
     fn eh_ficha(&self, classe: &str, p: &Papeis, campos: usize) -> bool {
         p.eh_ficha(campos)
+            && self.fio(classe).is_none()
             && !(self.cena
                 && p.outras
                     .iter()
@@ -814,7 +824,8 @@ impl<'a> Ctx<'a> {
                 continue;
             }
             let texto = sem_aspas(texto);
-            if let Some(cor) = cor_escrita(&texto) {
+            // num grafo `Preto` é quem já acabou, e não a cor de uma rubro-negra
+            if let Some(cor) = cor_escrita(&texto).filter(|_| !em_grafo) {
                 el.cor = Some(cor);
                 continue;
             }
@@ -838,7 +849,11 @@ impl<'a> Ctx<'a> {
                 Some(Caixa::Tupla(ys)) => ys.iter().all(|y| matches!(y, Visto::Simples { .. })),
                 _ => false,
             };
-            if fora.contains(&&**c) || xs.is_empty() || !xs.iter().all(de_dados) {
+            // as vagas dos filhos de uma folha não são dados dela
+            let vagas = xs
+                .iter()
+                .all(|x| matches!(x, Visto::Simples { tipo, .. } if *tipo == "nulo"));
+            if fora.contains(&&**c) || vagas || !xs.iter().all(de_dados) {
                 continue;
             }
             let inteiro: Vec<String> = xs.iter().map(|x| self.resumo(x)).collect();
@@ -937,6 +952,7 @@ impl<'a> Ctx<'a> {
         papeis: &HashMap<u64, Rc<Papeis>>,
     ) -> HashMap<u64, String> {
         let mut r = HashMap::new();
+        let vagas = self.filhos_em_vagas(nos, papeis);
         for n in nos {
             let Some(c @ Caixa::Objeto { .. }) = self.montao.get(n).copied() else {
                 continue;
@@ -958,11 +974,46 @@ impl<'a> Ctx<'a> {
                             }
                         }
                     }
+                    Some(Caixa::Vetor(xs)) if vagas => {
+                        for (k, v) in xs.iter().enumerate() {
+                            if let Visto::Ref(i) = v {
+                                r.insert(*i, k.to_string());
+                            }
+                        }
+                    }
                     _ => {}
                 }
             }
         }
         r
+    }
+
+    /// Os filhos têm lugar marcado, `filhos[digito]`, com nulo em quem falta, e
+    /// nenhum campo fixo diz qual nó é qual: quem diz é o número do lugar.
+    fn filhos_em_vagas(&self, nos: &[u64], papeis: &HashMap<u64, Rc<Papeis>>) -> bool {
+        let nulo = |x: &Visto| matches!(x, Visto::Simples { tipo, .. } if *tipo == "nulo");
+        let mut casas = None;
+        let mut falta = false;
+        for n in nos {
+            let (Some(no), [f]) = (self.montao.get(n).copied(), papeis[n].filhos.as_slice()) else {
+                return false;
+            };
+            let Some(Caixa::Vetor(xs)) = self.campo(no, f).and_then(|v| self.caixa(v)) else {
+                return false;
+            };
+            let classe = classe_de(no);
+            let nomeia = self.campo_que_nomeia(no, &papeis[n], false);
+            let fixo = nomeia.is_some_and(|c| !self.classes.indicios.muda(classe, &c));
+            if fixo || papeis[n].ligacoes().next().is_some() {
+                return false;
+            }
+            if xs.len() < 2 || casas.is_some_and(|k| k != xs.len()) {
+                return false;
+            }
+            casas = Some(xs.len());
+            falta |= xs.iter().any(nulo);
+        }
+        falta
     }
 
     /// O que vai ao lado do nó de uma árvore: o campo que a marca da classe
@@ -1618,6 +1669,9 @@ impl<'a> Ctx<'a> {
         if let Some(f) = self.lados_que_voltam(classe, p, ligas) {
             return Some(f);
         }
+        if let Some(f) = self.sobe_e_desce(classe, p, ligas) {
+            return Some(f);
+        }
         // só um dos dois tem um nome conhecido (`seg` e `ant`)
         let sem_lados = p.filhos.is_empty()
             && [&p.esquerda, &p.direita, &p.pai]
@@ -1703,6 +1757,22 @@ impl<'a> Ctx<'a> {
         Some(FormaDosNos::ListaDupla {
             proximo: a.to_string(),
             anterior: b.to_string(),
+        })
+    }
+
+    /// `acima` tem nome de quem leva ao pai, mas quem só desce para um é uma
+    /// fila: os dois campos são a ida e a volta dela.
+    fn sobe_e_desce(&self, classe: &str, p: &Papeis, ligas: &[Liga]) -> Option<FormaDosNos> {
+        let volta = p.pai.as_ref()?;
+        let mut outras = p.ligacoes().filter(|c| *c != volta);
+        let (Some(desce), None, true) = (outras.next(), outras.next(), p.filhos.is_empty()) else {
+            return None;
+        };
+        let ind = &self.classes.indicios;
+        let par = ind.em_par(classe, volta) && ind.em_par(classe, desce);
+        (par || so_voltam(desce, volta, ligas)).then(|| FormaDosNos::ListaDupla {
+            proximo: desce.clone(),
+            anterior: volta.clone(),
         })
     }
 

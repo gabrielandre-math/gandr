@@ -570,7 +570,9 @@ async function olhar(p) {
         const naObra = obra.flatMap((x) => valoresDe(x, n.replace(/^isto\./, '')));
         // num monte, a variável diz a posição, e o nó é o item que está nela
         const peloLugar = valoresDe(s, n).some((v) => v.tipo === 'inteiro' && s.montao[id]?.itens?.[Number(v.texto)]?.ref === Number(alvo));
-        if (!peloLugar && ![...refs, ...campos, ...naObra].some((v) => v.ref === Number(alvo))) falhou('aponta', `${n} no nó ${alvo}, e ${n} é ${refs.map((v) => v.ref ?? 'nulo').join(' ou ') || 'ninguém'}`);
+        // `a.carro`: o carro do aluguel que está em `a`
+        const peloCaminho = n.includes('.') ? (caminho(s, n) ?? []) : [];
+        if (!peloLugar && ![...refs, ...campos, ...naObra, ...peloCaminho].some((v) => v.ref === Number(alvo))) falhou('aponta', `${n} no nó ${alvo}, e ${n} é ${refs.map((v) => v.ref ?? 'nulo').join(' ou ') || 'ninguém'}`);
       }
     }
     for (const [chave, ator] of atores) {
@@ -607,6 +609,10 @@ async function olhar(p) {
         // a ligação pode passar por um vetor e por um objeto que a representa, e a de um monte vem da posição no vetor
         const alcanca = (id, n) => id === y || (n < 4 && !!s.montao[id] && [...Object.values(s.montao[id].campos ?? {}), ...(s.montao[id].itens ?? []), ...(s.montao[id].entradas ?? []).flat()].some((v) => ehRef(v) && alcanca(String(v.ref), n + 1)));
         const liga = (z) => [x, y].every((n) => Object.values(z.campos ?? {}).some((v) => v.ref === Number(n)));
+        // num dicionário de objetos, cada um diz pela chave, ou pela posição num vetor, de quem ele precisa
+        const chaves = (s.montao[id]?.entradas ?? []).flatMap(([k, v]) => (String(v.ref) === y ? [k.texto] : [])).concat((s.montao[id]?.itens ?? []).flatMap((v, k) => (String(v.ref) === y ? [String(k)] : [])));
+        const diz = (id, n) => n < 4 && !!s.montao[id] && [...Object.values(s.montao[id].campos ?? {}), ...(s.montao[id].itens ?? []), ...(s.montao[id].entradas ?? []).map((q) => q[1])].some((v) => (ehRef(v) ? diz(String(v.ref), n + 1) : chaves.includes(v.texto)));
+        if (chaves.length && diz(x, 0)) continue;
         if (o && !(Number(id) >= 1e9 && s.montao[Number(id) - 1e9]?.itens) && !alcanca(x, 0) && !Object.values(s.montao).some(liga)) falhou('seta', `do ${x} para o ${y}`);
       } else if (tipo === 'liga' && s.montao[id]?.campos && resto.length === 1) {
         if (!/^\d+$/.test(resto[0]) && !ehRef(s.montao[id].campos[resto[0]])) falhou('seta', `${resto[0]} do ${id} não leva a ninguém`);

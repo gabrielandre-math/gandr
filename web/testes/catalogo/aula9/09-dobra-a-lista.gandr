@@ -1,0 +1,50 @@
+// Dobrar a lista: primeiro, ultimo, segundo, penultimo...
+// 1) acha o meio  2) vira a segunda metade  3) costura
+classe No {
+    dado: inteiro;
+    seguinte: No?;
+    construtor(dado: inteiro, seguinte: No? = nulo) {
+        isto.dado = dado;
+        isto.seguinte = seguinte;
+    }
+}
+
+funcao str(l: No?): texto {
+    se l == nulo { retorna "."; } senao { retorna "${l.dado} " + str(l.seguinte); }
+}
+
+var cab = novo No(1, novo No(2, novo No(3, novo No(4, novo No(5, novo No(6, novo No(7)))))));
+escreva(str(cab));
+
+// meio
+var lento = cab;
+var rapido: No? = cab;
+enquanto rapido != nulo e rapido.seguinte != nulo {
+    lento = lento.seguinte!;
+    rapido = rapido.seguinte!.seguinte;
+}
+var metade = lento.seguinte;
+lento.seguinte = nulo;
+escreva(str(cab), "|", str(metade));
+
+// vira
+var virada: No? = nulo;
+enquanto metade != nulo {
+    var prox = metade.seguinte;
+    metade.seguinte = virada;
+    virada = metade;
+    metade = prox;
+}
+escreva(str(cab), "|", str(virada));
+
+// costura
+var a: No? = cab;
+enquanto a != nulo e virada != nulo {
+    var depoisA = a.seguinte;
+    var depoisV = virada.seguinte;
+    a.seguinte = virada;
+    virada.seguinte = depoisA;
+    a = depoisA;
+    virada = depoisV;
+}
+escreva(str(cab));

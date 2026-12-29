@@ -177,6 +177,8 @@ if (enxuto)
   const ordem = new Map<string, number>();
   /** As que já se leem inteiras no grafo ou na árvore delas: a mesma informação duas vezes só cabe numa cena folgada, e quem sai é a tabela, não o desenho. */
   const repetem = new Set<number>();
+  /** Dessas, as de correntes de objetos: a variável que anda por uma já está escrita na ligação do grafo. */
+  const correntes = new Set<number>();
   /** Um vetor curto ainda ensina onde cada nó mora: ele só sai quando a cena ganha com isso. */
   let comVetorCurto = false;
   {
@@ -211,6 +213,7 @@ if (enxuto)
     // o de listas ou dicionários de vizinhos só repete as ligações
     comVetorCurto = passos.some((p) => p.desenhos.some((d) => d.forma === 'vetor' && repetem.has(d.id) && (p.montao[String(d.id)]?.itens?.length ?? 0) <= 12 && !p.montao[String(d.id)]?.itens?.some((v) => ehRef(v) && (p.montao[String(v.ref)]?.itens || p.montao[String(v.ref)]?.entradas))));
     for (const p of passos) if (p.regua?.toda.id !== undefined) repetem.add(p.regua.toda.id);
+    for (const p of passos) for (const d of p.desenhos) if (d.forma === 'tabela_hash' && repetem.has(d.id)) correntes.add(d.id);
   }
   /** O que uma tabela dessas guarda: com ela fora da cena, a variável que aponta para lá ganha uma caixa. */
   const daRepetida = new Set([...estados, ...casos, ...passos.flatMap((p) => [...repetem].flatMap((id) => (p.montao[String(id)]?.itens ?? []).flatMap((v) => (ehRef(v) ? [v.ref] : []))))]);
@@ -891,14 +894,16 @@ if (enxuto)
         const vs = unir(xs.map((x) => vagasDe(x, fora)));
         return { ...planejar(vs, pesos(vs), vista, folga, false, lugarDoPapel), fora };
       };
-      let plano = planoCom(new Set());
+      // no telefone a tabela de correntes sai do começo ao fim, e não só nos pedaços apertados: os outros não trocam de lugar
+      const semCorrentes = estreita ? [...correntes].map(papelDe) : [];
+      let plano = planoCom(new Set(semCorrentes));
       // (também a que anda junto com outro vetor da mesma linha: `filho` e `volta`)
       const daTabela = [...repetem].filter((id) => [...plano.vs.values()].some((v) => v.ids.has(id))).map(papelDe);
       // antes de as ligações do grafo encurtarem, sai a tabela que repete o que ele diz
-      const comTudo = daTabela.length ? planoCom(new Set(), { ...folgas, soltas: true }).planta.menor : plano.planta.menor;
+      const comTudo = daTabela.length ? planoCom(new Set(semCorrentes), { ...folgas, soltas: true }).planta.menor : plano.planta.menor;
       if (daTabela.length && comTudo < (comVetorCurto ? (estreita ? 0.42 : 0.5) : 0.6)) {
-        const sem = planoCom(new Set(daTabela));
-        const semEla = planoCom(new Set(daTabela), { ...folgas, soltas: true }).planta.menor;
+        const sem = planoCom(new Set([...semCorrentes, ...daTabela]));
+        const semEla = planoCom(new Set([...semCorrentes, ...daTabela]), { ...folgas, soltas: true }).planta.menor;
         if (semEla > comTudo * (comVetorCurto ? 1.1 : comTudo < (estreita ? 0.42 : 0.5) ? 1 : 1.08)) plano = sem;
       }
       // a lista de um laço que só espera a chamada de dentro é a primeira a ceder o lugar

@@ -1,0 +1,86 @@
+// Forno = fila circular de 4 bandejas (com nulo quando a boca esta vazia)
+// Encomendas = heap pela hora de buscar. Estoque = contador por tipo
+const BOCAS = 4;
+var forno: (texto?)[] = vetor(BOCAS, nulo);
+var entradaF = 0;
+var saidaF = 0;
+var assando = 0;
+
+funcao assa(tipo: texto): logico {
+    se assando == BOCAS { retorna falso; }
+    forno[entradaF] = tipo;
+    entradaF = (entradaF + 1) % BOCAS;
+    assando++;
+    retorna verdadeiro;
+}
+
+funcao retira(): texto {
+    var pronto = forno[saidaF] ?? "nada";
+    forno[saidaF] = nulo;
+    saidaF = (saidaF + 1) % BOCAS;
+    assando--;
+    retorna pronto;
+}
+
+registro Encomenda { hora: inteiro, quem: texto, tipo: texto }
+
+var monte: Encomenda[] = [];
+
+funcao anota(e1: Encomenda) {
+    monte.adicionar(e1);
+    var k = monte.tamanho() - 1;
+    enquanto k > 0 {
+        var acima = (k - 1) / 2;
+        se monte[acima].hora <= monte[k].hora { sustar; }
+        monte.trocar(acima, k);
+        k = acima;
+    }
+}
+
+funcao proxima(): Encomenda {
+    var sai = monte[0];
+    var ult = monte.removerUltimo();
+    se monte.tamanho() > 0 {
+        monte[0] = ult;
+        var k = 0;
+        repita_: enquanto 2 * k + 1 < monte.tamanho() {
+            var f = 2 * k + 1;
+            se f + 1 < monte.tamanho() e monte[f + 1].hora < monte[f].hora { f++; }
+            se monte[k].hora <= monte[f].hora { sustar repita_; }
+            monte.trocar(k, f);
+            k = f;
+        }
+    }
+    retorna sai;
+}
+
+anota(Encomenda(9, "Lia", "bolo"));
+anota(Encomenda(7, "Beto", "pao"));
+anota(Encomenda(8, "Cida", "pao"));
+anota(Encomenda(6, "Duda", "broa"));
+anota(Encomenda(8, "Enzo", "broa"));
+
+var estoque = {"pao": 0, "broa": 0, "bolo": 0};
+var plano = ["broa", "pao", "pao", "bolo", "broa", "pao"];
+var prox = 0;
+
+para hora de 5 ate 9 {
+    // sai a mais antiga, duas por hora
+    para vez de 1 ate 2 {
+        se assando > 0 {
+            var t = retira();
+            estoque[t] += 1;
+        }
+    }
+    enquanto prox < plano.tamanho() e assa(plano[prox]) { prox++; }
+    escreva("${hora}h forno ${assando}/${BOCAS} estoque ${estoque}");
+    enquanto nao monte.vazio() e monte[0].hora == hora {
+        var enc = proxima();
+        se estoque[enc.tipo] > 0 {
+            estoque[enc.tipo] -= 1;
+            escreva("   ${enc.quem} levou ${enc.tipo}");
+        } senao {
+            escreva("   ${enc.quem} ficou sem ${enc.tipo}");
+        }
+    }
+}

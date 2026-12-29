@@ -1,0 +1,18 @@
+// ex 1: achar a posicao em que a soma da esquerda e igual a soma da direita
+var pesos = [2, 7, 1, 5, 3, 4, 6, 5];
+var total = 0;
+para cada p em pesos { total += p; }
+
+var esquerda = 0;
+var achei = -1;
+para i em 0..tamanho(pesos) {
+    var direita = total - esquerda - pesos[i];
+    escreva("apoio em ${i}: ${esquerda} de um lado, ${direita} do outro");
+    se esquerda == direita {
+        achei = i;
+        sustar;
+    }
+    esquerda += pesos[i];
+}
+se achei == -1 { escreva("a gangorra nunca fica reta"); }
+senao { escreva("equilibra na posicao", achei, "que pesa", pesos[achei]); }

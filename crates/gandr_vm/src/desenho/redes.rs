@@ -134,6 +134,8 @@ pub(super) struct Rede {
     pub(super) escritos: HashMap<(usize, usize), Vec<String>>,
     /// De que vértice é cada coleção de vizinhos.
     pub(super) vizinhancas: HashMap<u64, usize>,
+    /// O objeto que é uma ligação (a rua), e de onde ela sai e chega.
+    pub(super) ligas: HashMap<u64, (usize, usize)>,
     /// O lugar do vizinho dentro do par `(vizinho, peso)`.
     pub(super) no_par: usize,
     /// Os vértices são os números de 0 a n - 1.
@@ -360,6 +362,9 @@ impl<'a> Ctx<'a> {
             r.por_texto.contains_key(&self.texto_de_chave(v))
         });
         for (k, vs) in xs {
+            if self.cena && self.de_tres_nomes(k, vs, &r) {
+                return None;
+            }
             let de = r.por_texto[&self.texto_de_chave(k)];
             self.ler_vizinhos(de, vs, &mut r)?;
         }
@@ -375,6 +380,22 @@ impl<'a> Ctx<'a> {
         }
         .into();
         Some(r)
+    }
+
+    /// Uma lista de três valores só é uma ligação quando sai desta chave e tem
+    /// um peso no fim: `["Iris", "Joca", "Kely"]` são três nomes em ordem.
+    fn de_tres_nomes(&self, chave: &Visto, itens: &'a Visto, r: &Rede) -> bool {
+        let Some(Caixa::Vetor(ys)) = self.caixa(itens) else {
+            return false;
+        };
+        ys.iter().any(|y| match self.caixa(y) {
+            Some(Caixa::Vetor(p) | Caixa::Tupla(p)) if p.len() == 3 => {
+                let peso = self.texto_de_chave(&p[2]);
+                self.texto_de_chave(&p[0]) != self.texto_de_chave(chave)
+                    || r.por_texto.contains_key(&peso)
+            }
+            _ => false,
+        })
     }
 
     fn rede_de_vetor(&self, id: u64, xs: &'a [Visto]) -> Option<Rede> {
@@ -933,7 +954,7 @@ impl<'a> Ctx<'a> {
         r
     }
 
-    fn vertice_objeto(&self, id: u64) -> Elemento {
+    pub(super) fn vertice_objeto(&self, id: u64) -> Elemento {
         let mut e = Elemento {
             id: Some(id),
             ..Default::default()

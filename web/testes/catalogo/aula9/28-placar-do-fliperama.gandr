@@ -1,0 +1,91 @@
+// placar: lista dupla em ordem de pontos + dicionario nome -> no da lista
+// quem melhora sobe trocando de lugar na lista, sem procurar do comeco
+classe Jogador {
+    nome: texto;
+    pontos: inteiro;
+    acima: Jogador? = nulo;
+    abaixo: Jogador? = nulo;
+    construtor(nome: texto, pontos: inteiro) {
+        isto.nome = nome;
+        isto.pontos = pontos;
+    }
+}
+
+classe Placar {
+    privado campeao: Jogador? = nulo;
+    privado lanterna: Jogador? = nulo;
+    ficha: dicionario<texto, Jogador> = {:};
+
+    marca(nome: texto, pontos: inteiro) {
+        se nome em isto.ficha {
+            var j = isto.ficha[nome];
+            se pontos <= j.pontos {
+                escreva(nome, "nao bateu o proprio recorde");
+                retorna;
+            }
+            isto.solta(j);
+            j.pontos = pontos;
+            isto.encaixa(j, j.acima);
+        } senao {
+            var j = novo Jogador(nome, pontos);
+            isto.ficha[nome] = j;
+            isto.encaixa(j, isto.lanterna);
+        }
+        escreva(nome, pontos, "=>", isto.paraTexto());
+    }
+
+    privado solta(j: Jogador) {
+        se var a = j.acima { a.abaixo = j.abaixo; } senao { isto.campeao = j.abaixo; }
+        se var b = j.abaixo { b.acima = j.acima; } senao { isto.lanterna = j.acima; }
+    }
+
+    // comeca em "vizinho" e sobe enquanto ele tiver menos pontos
+    privado encaixa(j: Jogador, vizinho: Jogador?) {
+        var v = vizinho;
+        enquanto v != nulo e v.pontos < j.pontos { v = v.acima; }
+        j.acima = v;
+        se v == nulo {
+            j.abaixo = isto.campeao;
+            isto.campeao = j;
+        } senao {
+            j.abaixo = v.abaixo;
+            v.abaixo = j;
+        }
+        se var b = j.abaixo { b.acima = j; } senao { isto.lanterna = j; }
+    }
+
+    expulsa(): texto {
+        var u = isto.lanterna!;
+        isto.solta(u);
+        isto.ficha.remover(u.nome);
+        retorna u.nome;
+    }
+
+    paraTexto(): texto {
+        var partes: texto[] = [];
+        var j = isto.campeao;
+        enquanto j != nulo {
+            partes.adicionar("${j.nome}:${j.pontos}");
+            j = j.abaixo;
+        }
+        retorna partes.juntar(" ");
+    }
+}
+
+const MAXIMO_NA_TELA = 4;
+var fliper = novo Placar();
+var partidas = [
+    ("GUS", 300),
+    ("MEL", 450),
+    ("RAI", 200),
+    ("GUS", 250),
+    ("RAI", 500),
+    ("TOM", 320),
+    ("ZE", 310),
+    ("GUS", 480)
+];
+para cada (quem, pts) em partidas {
+    fliper.marca(quem, pts);
+    se fliper.ficha.tamanho() > MAXIMO_NA_TELA { escreva("   saiu", fliper.expulsa()); }
+}
+escreva("final:", fliper);

@@ -1,0 +1,71 @@
+// Trabalho de grafos: qual ambulancia chega primeiro?
+// cada esquina tem sua lista ligada de ruas; Dijkstra saindo do acidente
+classe Rua {
+    para_: inteiro;
+    min: inteiro;
+    outra: Rua?;
+    construtor(para_: inteiro, min: inteiro, outra: Rua?) {
+        isto.para_ = para_;
+        isto.min = min;
+        isto.outra = outra;
+    }
+}
+
+const LUGAR = ["Praca", "Feira", "Escola", "Ponte", "Igreja", "Base1", "Base2"];
+var ruas: (Rua?)[] = vetor(LUGAR.tamanho(), nulo);
+
+funcao abre(a: inteiro, b: inteiro, min: inteiro) {
+    ruas[a] = novo Rua(b, min, ruas[a]);
+    ruas[b] = novo Rua(a, min, ruas[b]);
+}
+
+abre(0, 1, 4);
+abre(0, 2, 1);
+abre(2, 1, 2);
+abre(1, 3, 5);
+abre(2, 4, 8);
+abre(3, 4, 1);
+abre(3, 5, 3);
+abre(4, 6, 1);
+
+const LONGE = 999;
+var tempo = vetor(LUGAR.tamanho(), LONGE);
+var veioDe = vetor(LUGAR.tamanho(), -1);
+var fechado = vetor(LUGAR.tamanho(), falso);
+
+// pega o aberto mais perto; -1 quando acabou
+funcao maisPerto(): inteiro {
+    var m = -1;
+    para v em 0..LUGAR.tamanho() {
+        se nao fechado[v] e tempo[v] < LONGE e (m == -1 ou tempo[v] < tempo[m]) { m = v; }
+    }
+    retorna m;
+}
+
+var acidente = 0;
+tempo[acidente] = 0;
+var u = maisPerto();
+enquanto u != -1 {
+    fechado[u] = verdadeiro;
+    var r = ruas[u];
+    enquanto r != nulo {
+        var novoTempo = tempo[u] + r.min;
+        se novoTempo < tempo[r.para_] {
+            tempo[r.para_] = novoTempo;
+            veioDe[r.para_] = u;
+        }
+        r = r.outra;
+    }
+    u = maisPerto();
+}
+
+para i em 0..LUGAR.tamanho() { escreva("{:<7}{:>3} min".formatar(LUGAR[i], tempo[i])); }
+
+var escolhida = se tempo[5] <= tempo[6] { 5 } senao { 6 };
+var caminho: texto[] = [];
+var p = escolhida;
+enquanto p != -1 {
+    caminho.empilhar(LUGAR[p]);
+    p = veioDe[p];
+}
+escreva("vai a", LUGAR[escolhida], "por", caminho.juntar(" > "));

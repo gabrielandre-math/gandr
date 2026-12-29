@@ -11,10 +11,13 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use gandr_sintaxe::ast::*;
-use gandr_vm::desenho::indicios::{Faixa, Indicios, Papel, Parte, Ponta, RedeNoCodigo};
+use gandr_vm::desenho::indicios::{Faixa, Indicios, Papel, Parte, Ponta, RedeNoCodigo, Rumo};
 
 use crate::mesa::Biblioteca;
 use crate::Projeto;
+
+mod fios;
+use fios::{eh_casa, Ponto};
 
 /// `2*x + c` e `(x - c) / 2`: as contas que andam numa árvore dentro de um vetor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -316,6 +319,8 @@ struct Leitor<'a> {
     religadas: BTreeSet<usize>,
     /// Parâmetro de estrutura, o que ele recebeu e com que nome.
     recebe: Vec<(usize, usize, usize, String)>,
+    /// De onde veio o objeto que está em cada lugar.
+    vindas: Vec<(Ponto, Ponto)>,
 }
 
 /// O que cada nome e cada campo do projeto guarda.
@@ -895,6 +900,10 @@ impl<'a> Leitor<'a> {
                 let nada = valor.as_ref().filter(|_| *constante);
                 let nada = nada.and_then(|e| self.nada_de(e, &v));
                 self.por_no_alvo(alvo, v);
+                if let (Some(e), Alvo::Nome(d)) = (valor, alvo) {
+                    let k = self.achar_var(&d.nome);
+                    self.anotar_vinda(k, e);
+                }
                 if let (Some(_), Alvo::Nome(d)) = (nada, alvo) {
                     let k = self.achar_var(&d.nome);
                     self.vars[k].nada = nada;
@@ -1230,9 +1239,12 @@ impl<'a> Leitor<'a> {
         self.anotar_ligacao(alvo, valor);
         self.anotar_ponta(alvo, valor);
         self.anotar_costura(alvo, valor);
+        self.anotar_guardada(alvo, valor);
+        self.anotar_ligada(alvo, Some(valor));
         match &alvo.tipo {
             ExprK::Nome(n) => {
                 let k = self.achar_var(n);
+                self.anotar_vinda(k, valor);
                 if soma {
                     self.vars[k].muda = true;
                     let um = matches!(valor.tipo, ExprK::Inteiro(1));
@@ -1602,6 +1614,7 @@ impl<'a> Leitor<'a> {
                 a
             }
             ExprK::Membro { objeto, nome, .. } => {
+                self.anotar_seguida(e, objeto);
                 let o = self.ler(objeto);
                 let no = self.campo(o.no, nome);
                 Val {
@@ -1715,7 +1728,11 @@ impl<'a> Leitor<'a> {
     fn montar(&mut self, no: usize, classe: &str, args: &'a [Arg]) {
         let lidos: Vec<Val> = args.iter().map(|a| self.ler(&a.valor)).collect();
         if let Some(&k) = self.construtores.get(classe) {
-            for (p, a) in self.funcoes[k].params.clone().into_iter().zip(&lidos) {
+            let params = self.funcoes[k].params.clone();
+            for (p, a) in params.iter().zip(args) {
+                self.anotar_vinda(*p, &a.valor);
+            }
+            for (p, a) in params.into_iter().zip(&lidos) {
                 self.unir(self.vars[p].no, a.no);
                 self.levar(a);
             }
@@ -2289,6 +2306,8 @@ impl<'a> Leitor<'a> {
                     if let (Some(a), Some(b)) = (a, b) {
                         self.ligadas.push((m, a, b));
                     }
+                } else if let ExprK::Membro { objeto: casa, .. } = &sem_desembrulhar(objeto).tipo {
+                    self.anotar_ligada(casa, ponta(args));
                 }
                 self.simples()
             }
@@ -2380,6 +2399,7 @@ impl<'a> Leitor<'a> {
         for &k in &servem {
             for (i, a) in lidos.iter().enumerate() {
                 let p = self.funcoes[k].params[i];
+                self.anotar_vinda(p, &args[i].valor);
                 self.usar(a, format!("argumento {i} de {k}"));
                 if self.funcoes[k].de_estrutura[i] {
                     let nome = gasto(&args[i].valor);
@@ -2470,6 +2490,7 @@ impl<'a> Leitor<'a> {
         let achados: BTreeSet<usize> = self.subidas.iter().map(|n| self.achar(*n)).collect();
         let na_raiz =
             |l: &Self, xs: &BTreeSet<usize>, n: usize| xs.iter().any(|x| l.achar(*x) == n);
+        let fios = self.fios();
         let mut papeis: BTreeMap<usize, Papel> = BTreeMap::new();
         for &n in &candidatas {
             let raiz = |x: Option<usize>| x.map(|x| self.achar(x));
@@ -2535,10 +2556,11 @@ impl<'a> Leitor<'a> {
             (p.barras, p.faixas) = self.barras(n, p.posicoes);
             p.correntes = na_raiz(&self, &self.casas_postas, n)
                 && !na_raiz(&self, &self.enfileiram, n)
-                && self.nos[n]
+                && (self.nos[n]
                     .item
                     .and_then(|i| self.nos[self.achar(i)].classe.as_ref())
-                    .is_some_and(|c| self.eh_elo(c));
+                    .is_some_and(|c| self.eh_elo(c))
+                    || fios.iter().any(|(.., casas)| casas.contains(&n)));
             papeis.insert(n, p);
         }
         for &n in &candidatas {
@@ -2703,6 +2725,15 @@ impl<'a> Leitor<'a> {
                 if volta && herda(&(dona.clone(), campo.clone())) {
                     ind.campo_em_par(c, campo);
                 }
+            }
+        }
+        for (classe, campo, casas) in &fios {
+            let postas = |n: &usize| {
+                let em = |xs: &BTreeSet<usize>| xs.iter().any(|x| self.achar(*x) == *n);
+                em(&self.casas_postas) && !em(&self.enfileiram)
+            };
+            if casas.iter().any(postas) {
+                ind.em_fio(classe, campo);
             }
         }
         for (classe, campo) in self.viram() {
@@ -3161,6 +3192,9 @@ impl<'a> Leitor<'a> {
         if let Some(achado) = linhas.and_then(|chave| self.passos_por_chave(n, chave, dentro)) {
             return Some(achado);
         }
+        if let Some(rumo) = linhas.and_then(|i| self.vizinhos_em_objetos(i, dentro)) {
+            return Some((RedeNoCodigo::PorObjetos(rumo), linhas?));
+        }
         let item = self.achar(self.nos[dentro].item?);
         // uma coleção guardada nela mesma
         if n == dentro || dentro == item {
@@ -3223,6 +3257,89 @@ impl<'a> Leitor<'a> {
         let vertices = ligada.or(seguida).or(em_linhas).or(dos_dois_lados)?;
         self.casa_e_ligacao(n, vertices)
             .then_some((RedeNoCodigo::Matriz, vertices))
+    }
+
+    /// `r = ruas[u]` e depois `tempo[r.vai]`, com `u` também posição de `ruas`;
+    /// ou `a = alvos[nome]` e, para cada item de `a.usa`, `alvos[item]`.
+    fn vizinhos_em_objetos(&self, posicoes: usize, dentro: usize) -> Option<Rumo> {
+        let classe = self.nos[dentro].classe.as_ref()?;
+        let campos = |c: &String| -> Vec<&'a Membro> {
+            let membros = self.classes.get(c).into_iter().flat_map(|c| &c.membros);
+            let de_dados = |m: &&Membro| matches!(m.k, MembroK::Campo { .. }) && !m.estatico;
+            membros.filter(de_dados).collect()
+        };
+        let da_familia = |x: usize| self.achar(x) == posicoes;
+        // o campo simples de um objeto que diz uma posição
+        let campo_que_diz = |c: &String, no: usize| -> Option<Parte> {
+            let mut quais = campos(c).into_iter().filter(|m| {
+                let simples = matches!(&m.k, MembroK::Campo { tipo: Some(TipoAst::Nome { nome, argumentos, .. }), .. } if argumentos.is_empty() && !self.classes.contains_key(nome));
+                simples && self.no_do_campo(no, m.nome()).is_some_and(da_familia)
+            });
+            let um = quais.next()?;
+            quais
+                .next()
+                .is_none()
+                .then(|| Parte::Campo(um.nome().to_string()))
+        };
+        let elo = |c: &String| -> Option<String> {
+            let liga = |m: &&'a Membro| self.liga_a(c, m.nome(), c);
+            let segue = campos(c)
+                .into_iter()
+                .find(liga)
+                .filter(|_| self.eh_elo(c))?;
+            Some(segue.nome().to_string())
+        };
+        // `tempo[r.vai]`, `visto[u]`, a fila de quem falta: alguém mais fala
+        // desses números. Só a tabela de correntes falar deles é outra coisa: a
+        // célula de uma planilha rala diz a coluna, e virar a planilha a usa
+        // como linha
+        let simples = |no: usize| {
+            let no = &self.nos[self.achar(no)];
+            no.item.is_none() && no.classe.is_none() && no.partes.is_empty()
+        };
+        let anotam = self.nos.iter().any(|x| {
+            x.item.is_some_and(da_familia)
+                || x.indice.is_some_and(da_familia) && x.item.is_some_and(simples)
+        });
+        if let Some(segue) = elo(classe).filter(|_| anotam) {
+            return Some(Rumo {
+                lista: None,
+                segue: Some(segue),
+                ponta: campo_que_diz(classe, dentro)?,
+            });
+        }
+        let serve = |lista: usize, parte: &Parte| {
+            let daqui = |(c, p): &(usize, Parte)| self.achar(*c) == lista && p == parte;
+            self.usadas.iter().any(daqui)
+        };
+        campos(classe).into_iter().find_map(|m| {
+            let lista = self.achar(self.no_do_campo(dentro, m.nome())?);
+            let nome = Some(m.nome().to_string());
+            if let Some(c) = self.nos[lista].classe.as_ref().filter(|c| *c != classe) {
+                if !anotam {
+                    return None;
+                }
+                return Some(Rumo {
+                    lista: nome,
+                    segue: Some(elo(c)?),
+                    ponta: campo_que_diz(c, lista)?,
+                });
+            }
+            let item = self.achar(self.nos[lista].item?);
+            let ponta = if da_familia(item) {
+                Parte::Inteiro
+            } else if let Some((k, _)) = self.nos[item].partes.iter().find(|(_, x)| da_familia(**x))
+            {
+                Parte::Lugar(*k)
+            } else {
+                campo_que_diz(self.nos[item].classe.as_ref()?, item)?
+            };
+            serve(lista, &ponta).then_some(Rumo {
+                lista: nome,
+                segue: None,
+                ponta,
+            })
+        })
     }
 
     /// `gols[i][j]` também tem os mesmos times nas linhas e nas colunas e não
@@ -3301,6 +3418,28 @@ impl<'a> Leitor<'a> {
             posicoes == Some(vertices) && marca
                 || valores == Some(vertices) && em(&self.consultadas, c) && em(&self.crescem, c)
         })
+    }
+
+    /// `ruas[a] = novo Rua(b, km, ruas[a])` e `alvos[a].usa.adicionar(b)`: a
+    /// casa `a` ficou ligada a `b`.
+    fn anotar_ligada(&mut self, casa: &'a Expr, quem: Option<&'a Expr>) {
+        let (ExprK::Indice(m, a), Some(quem)) = (&sem_desembrulhar(casa).tipo, quem) else {
+            return;
+        };
+        if eh_casa(m) {
+            return;
+        }
+        let (m, a) = (self.ler(m).no, self.ler(a).var);
+        let quais: Vec<&Expr> = match &sem_desembrulhar(quem).tipo {
+            ExprK::Novo { args, .. } => args.iter().map(|x| &x.valor).collect(),
+            ExprK::Nome(_) => vec![quem],
+            _ => return,
+        };
+        for b in quais {
+            if let (Some(a), Some(b)) = (a, self.ler(b).var) {
+                self.ligadas.push((m, a, b));
+            }
+        }
     }
 
     /// O programa liga `a` a `b` e também `b` a `a`?

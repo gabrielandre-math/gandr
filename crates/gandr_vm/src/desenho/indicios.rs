@@ -18,6 +18,19 @@ pub enum Parte {
     Campo(String),
 }
 
+/// Como se chega aos vizinhos a partir do que uma casa guarda, quando eles não
+/// estão num vetor dentro dela.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rumo {
+    /// O campo do objeto da casa que guarda os vizinhos (nenhum: a casa já é o
+    /// primeiro deles).
+    pub lista: Option<String>,
+    /// Os vizinhos formam uma corrente, e este campo leva ao seguinte.
+    pub segue: Option<String>,
+    /// Que parte de cada um diz o vértice.
+    pub ponta: Parte,
+}
+
 /// A rede que uma estrutura guarda.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RedeNoCodigo {
@@ -25,6 +38,9 @@ pub enum RedeNoCodigo {
     Matriz,
     /// `viz[a]` é a lista de quem `a` alcança, e `Parte` diz onde no item.
     Vizinhos(Parte),
+    /// `ruas[a]` é o começo de uma corrente de ruas, ou `alvos[a].usa` é a
+    /// lista: quem a casa `a` alcança está em objetos.
+    PorObjetos(Rumo),
     /// `x = m[x][k]`: quem está em `x` passa para o que a casa diz.
     Estados,
     /// `x = d[(x, k)]`: a chave diz de onde se sai e por onde, e o valor é
@@ -132,6 +148,15 @@ pub struct Papel {
     pub do_zero: bool,
 }
 
+impl Papel {
+    pub fn rumo(&self) -> Option<&Rumo> {
+        match &self.rede {
+            Some(RedeNoCodigo::PorObjetos(r)) => Some(r),
+            _ => None,
+        }
+    }
+}
+
 /// O papel de cada variável e de cada campo do programa.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Indicios {
@@ -167,6 +192,9 @@ pub struct Indicios {
     /// Classes em que o nó aponta para o primeiro filho e cada filho para o
     /// irmão seguinte: os dois campos.
     irmaos: HashMap<String, (String, String)>,
+    /// Classes de objetos que estão em duas estruturas ao mesmo tempo: o campo
+    /// que é a corrente das casas de um vetor. Os outros são da outra.
+    fios: HashMap<String, String>,
     /// Os inteiros em que o programa mexe bit por bit (`m | 1 << k`), pela
     /// função e pelo nome ou pela classe e pelo campo, e as variáveis que
     /// dizem o bit.
@@ -407,6 +435,16 @@ impl Indicios {
     /// O campo do primeiro filho e o do irmão seguinte.
     pub fn irmaos(&self, classe: &str) -> Option<&(String, String)> {
         self.irmaos.get(classe)
+    }
+
+    pub fn em_fio(&mut self, classe: &str, campo: &str) {
+        self.fios.insert(classe.to_string(), campo.to_string());
+    }
+
+    /// O campo que só serve à corrente de uma casa, num objeto que também está
+    /// em outra estrutura.
+    pub fn fio(&self, classe: &str) -> Option<&str> {
+        self.fios.get(classe).map(|c| c.as_str())
     }
 
     pub fn campo_em_andares(&mut self, classe: &str, campo: &str) {

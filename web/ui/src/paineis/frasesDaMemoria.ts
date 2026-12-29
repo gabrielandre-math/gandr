@@ -93,6 +93,12 @@ export function mudancasDaMemoria(quais: Iterable<number>, raiz: { id: number; n
   const comparar = (onde: string, x: Valor | undefined, y: Valor | undefined, no: number, fundo: number): void => {
     if (!x || !y || (mesmoValor(x, y) && !ehRef(y))) return;
     const [ox, oy] = [ehRef(x) ? a.montao[String(x.ref)] : undefined, ehRef(y) ? b.montao[String(y.ref)] : undefined];
+    // a opção de uma enumeração é um valor: `cor era Cinza e agora é Preto`
+    const opcao = (o: any): string | undefined => (o?.classe?.includes('.') && o.campos && !Object.keys(o.campos).length ? o.classe.split('.').pop() : undefined);
+    if (opcao(oy)) {
+      if (opcao(ox) !== opcao(oy)) saida.push({ lugar: onde, frase: opcao(ox) ? `${onde} era ${opcao(ox)} e agora é ${opcao(oy)}` : `${onde} agora é ${opcao(oy)}`, no });
+      return;
+    }
     if (ehRef(y) && oy?.campos) {
       if (!ehRef(x) || x.ref !== y.ref) saida.push({ lugar: onde, frase: `${onde} agora aponta para ${ehRef(y) && y.ref === no ? 'ele mesmo' : para(y, b.montao)}`, no });
       return;

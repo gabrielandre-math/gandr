@@ -1,0 +1,23 @@
+// gaveta em ordem, todas as meias tem par menos uma. busca binaria
+// antes da meia sozinha os pares comecam em posicao par, depois dela em impar
+funcao sozinha(gaveta: inteiro[]): inteiro {
+    var ini, fim_ = 0, gaveta.tamanho() - 1;
+    enquanto ini < fim_ {
+        var meio = (ini + fim_) / 2;
+        se meio % 2 == 1 { meio--; }
+        se gaveta[meio] == gaveta[meio + 1] {
+            escreva("  ${meio} e ${meio + 1} fazem par, vai para a direita");
+            ini = meio + 2;
+        } senao {
+            escreva("  ${meio} nao combina, fica na esquerda");
+            fim_ = meio;
+        }
+    }
+    retorna ini;
+}
+
+para cada g em [[11, 11, 14, 14, 20, 23, 23, 30, 30, 41, 41], [5, 5, 6, 6, 8, 8, 9], [2, 3, 3, 7, 7]] {
+    escreva(g);
+    var p = sozinha(g);
+    escreva("meia", g[p], "na posicao", p);
+}

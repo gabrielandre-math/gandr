@@ -1,0 +1,74 @@
+// Correcao do simulado
+// matriz de respostas -> acertos por aluno e erros por questao -> merge sort
+var gabarito = "CADBE";
+var alunos = ["Nara", "Olavo", "Pilar", "Raul", "Silas", "Tais"];
+var folhas = ["CADBE", "CABBE", "AADCE", "CEDBE", "BACBA", "CADBA"];
+
+var certa = [vetor(gabarito.tamanho(), 0) para cada a em alunos];
+var acertos = vetor(alunos.tamanho(), 0);
+para a em 0..alunos.tamanho() {
+    para q em 0..gabarito.tamanho() {
+        se folhas[a][q] == gabarito[q] {
+            certa[a][q] = 1;
+            acertos[a]++;
+        }
+    }
+}
+
+escreva("       12345");
+para a em 0..alunos.tamanho() {
+    escreva("{:<7}{} = {}".formatar(alunos[a], certa[a].juntar(""), acertos[a]));
+}
+
+// questao mais errada
+var pior = 0;
+var errosPior = 0;
+para q em 0..gabarito.tamanho() {
+    var erros = 0;
+    para a em 0..alunos.tamanho() { erros += 1 - certa[a][q]; }
+    se erros > errosPior {
+        pior = q;
+        errosPior = erros;
+    }
+}
+escreva("questao mais dificil:", pior + 1, "com", errosPior, "erros");
+
+// ordena os indices dos alunos, mais acertos primeiro
+funcao ordena(ids: inteiro[]): inteiro[] {
+    se ids.tamanho() <= 1 { retorna ids; }
+    var m = ids.tamanho() / 2;
+    var esq = ordena(ids.fatiar(0, m));
+    var dir_ = ordena(ids.fatiar(m, ids.tamanho()));
+    var junto: inteiro[] = [];
+    var i, j = 0, 0;
+    enquanto i < esq.tamanho() e j < dir_.tamanho() {
+        se acertos[esq[i]] >= acertos[dir_[j]] {
+            junto.adicionar(esq[i]);
+            i++;
+        } senao {
+            junto.adicionar(dir_[j]);
+            j++;
+        }
+    }
+    enquanto i < esq.tamanho() {
+        junto.adicionar(esq[i]);
+        i++;
+    }
+    enquanto j < dir_.tamanho() {
+        junto.adicionar(dir_[j]);
+        j++;
+    }
+    retorna junto;
+}
+
+var ordem = ordena([0, 1, 2, 3, 4, 5]);
+var lugar = 0;
+var notaAnterior = -1;
+para cada (pos, a) em ordem.enumerar() {
+    // empatado fica com o mesmo lugar
+    se acertos[a] != notaAnterior {
+        lugar = pos + 1;
+        notaAnterior = acertos[a];
+    }
+    escreva("${lugar}o ${alunos[a]} (${acertos[a]})");
+}

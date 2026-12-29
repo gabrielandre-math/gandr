@@ -1,0 +1,92 @@
+// Balcao da autopecas: a MESMA peca fica em duas estruturas:
+// na dispersao (acha pelo codigo) e na arvore (lista por preco)
+classe Peca {
+    codigo: inteiro;
+    nome: texto;
+    preco: inteiro;
+    qtd: inteiro;
+    noBalde: Peca? = nulo;
+    barata: Peca? = nulo;
+    cara: Peca? = nulo;
+
+    construtor(codigo: inteiro, nome: texto, preco: inteiro, qtd: inteiro) {
+        isto.codigo = codigo;
+        isto.nome = nome;
+        isto.preco = preco;
+        isto.qtd = qtd;
+    }
+}
+
+classe Balcao {
+    baldes: (Peca?)[] = vetor(5, nulo);
+    arvore: Peca? = nulo;
+
+    cadastra(p: Peca) {
+        var b = p.codigo % 5;
+        p.noBalde = isto.baldes[b];
+        isto.baldes[b] = p;
+        isto.arvore = isto.penduraEm(isto.arvore, p);
+    }
+
+    privado penduraEm(r: Peca?, p: Peca): Peca {
+        se r == nulo { retorna p; } senao {
+            se p.preco < r.preco { r.barata = isto.penduraEm(r.barata, p); }
+            senao { r.cara = isto.penduraEm(r.cara, p); }
+            retorna r;
+        }
+    }
+
+    acha(codigo: inteiro): Peca? {
+        var p = isto.baldes[codigo % 5];
+        enquanto p != nulo e p.codigo != codigo { p = p.noBalde; }
+        retorna p;
+    }
+
+    vende(codigo: inteiro, quantas: inteiro) {
+        var p = isto.acha(codigo);
+        se p == nulo {
+            escreva("codigo ${codigo} nao existe");
+        } senao se p.qtd < quantas {
+            escreva("so tem ${p.qtd} de ${p.nome}");
+        } senao {
+            p.qtd -= quantas;
+            escreva("vendeu ${quantas} ${p.nome} por ${quantas * p.preco}");
+        }
+    }
+
+    // passeia so nos galhos que podem ter preco dentro da faixa
+    faixa(r: Peca?, de_: inteiro, ate_: inteiro, achadas: texto[]) {
+        se r != nulo {
+            se r.preco > de_ { isto.faixa(r.barata, de_, ate_, achadas); }
+            se r.preco >= de_ e r.preco <= ate_ e r.qtd > 0 { achadas.adicionar(r.nome); }
+            se r.preco <= ate_ { isto.faixa(r.cara, de_, ate_, achadas); }
+        }
+    }
+}
+
+var loja = novo Balcao();
+loja.cadastra(novo Peca(113, "vela", 25, 4));
+loja.cadastra(novo Peca(207, "pastilha", 80, 2));
+loja.cadastra(novo Peca(305, "fusivel", 3, 10));
+loja.cadastra(novo Peca(411, "bateria", 350, 1));
+loja.cadastra(novo Peca(517, "filtro", 40, 3));
+loja.cadastra(novo Peca(622, "correia", 60, 1));
+
+para b em 0..5 {
+    var s = "balde ${b}:";
+    var p = loja.baldes[b];
+    enquanto p != nulo {
+        s += " " + texto(p.codigo);
+        p = p.noBalde;
+    }
+    escreva(s);
+}
+
+loja.vende(207, 1);
+loja.vende(113, 5);
+loja.vende(622, 1);
+loja.vende(999, 1);
+
+var lista: texto[] = [];
+loja.faixa(loja.arvore, 20, 80, lista);
+escreva("de 20 a 80 reais:", lista);

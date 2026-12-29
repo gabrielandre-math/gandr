@@ -1,0 +1,23 @@
+// maior prefixo comum de uma lista de palavras
+funcao prefixoComum(palavras: texto[]): texto {
+    var prefixo = "";
+    var pos = 0;
+    enquanto verdadeiro {
+        se pos >= tamanho(palavras[0]) { retorna prefixo; }
+        var letra = palavras[0][pos];
+        para k em 1..tamanho(palavras) {
+            var outra = palavras[k];
+            se pos >= tamanho(outra) ou outra[pos] != letra {
+                escreva("parou em", outra, "na posicao", pos);
+                retorna prefixo;
+            }
+        }
+        prefixo += texto(letra);
+        pos += 1;
+    }
+    retorna prefixo;
+}
+
+escreva("[" + prefixoComum(["casamento", "casaco", "casarao", "casal"]) + "]");
+escreva("[" + prefixoComum(["sol", "solado", "solteiro"]) + "]");
+escreva("[" + prefixoComum(["bola", "gol", "trave"]) + "]");
