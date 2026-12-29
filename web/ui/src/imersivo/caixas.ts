@@ -82,7 +82,8 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
       if (!linhas.some((l) => l.endsWith('…'))) return { nome: v.nome, texto: '', linhas, tam, nulo: false, espera: esperam.has(v), w: Math.max(92, larguraDe(Math.max(...linhas.map((l) => l.length)), tam) + 30, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
     }
     const dentro = oQueOProgramaUsa(p, v.valor, nasLinhas);
-    if (dentro) {
+    // no telefone, campos de nome comprido tomariam o lugar das estruturas
+    if (dentro && !(estreita && dentro.length > 16)) {
       const linhas = [cortar(emTexto(v.valor, p), estreita ? 24 : 30), dentro];
       return { nome: v.nome, texto: '', linhas, tam: 23, nulo: false, espera: esperam.has(v), w: Math.max(92, larguraDe(Math.max(...linhas.map((l) => l.length)), 23) + 30, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
     }

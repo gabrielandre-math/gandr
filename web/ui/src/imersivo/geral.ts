@@ -521,12 +521,15 @@ if (enxuto)
     for (const p of passos) { const g = membrosDe(p); g?.ids.forEach((id, i) => id >= 0 && (deles.get(g.chave) ?? deles.set(g.chave, new Map()).get(g.chave)!).set(id, i)); }
     for (const [, ids] of deles) for (const m of [t.titulo, t.letras]) { const maior = Math.max(...[...ids.keys()].map((id) => m.get(id) ?? 0)); if (maior) for (const id of ids.keys()) m.set(id, maior); }
     const feitos = new Set<string>();
+    const comArvore = !estreita && !!arvoreDeChamadas(passos);
     for (const p of passos) {
       const g = membrosDe(p);
       for (const [i, id] of g?.ids.entries() ?? []) {
         const d = p.desenhos.find((x) => x.id === id && x.forma === 'vetor' && !x.cena);
-        if (!d || feitos.has(`${g!.chave}/${i}/${id}`)) continue;
-        feitos.add(`${g!.chave}/${i}/${id}`);
+        // o que cresce depois da metade tem dois tamanhos: do lado da árvore de chamadas, o lugar dele é o do maior
+        const qual = `${g!.chave}/${i}/${id}/${comArvore && naMetade(t, id, p) ? 'metade' : ''}`;
+        if (!d || feitos.has(qual)) continue;
+        feitos.add(qual);
         const deCada = lugaresJuntos.get(g!.chave) ?? lugaresJuntos.set(g!.chave, g!.nomes.map(() => new Map())).get(g!.chave)!;
         for (const b of blocosDeCasas([d], { passo: p, pecas: {} }, t, estreita)) { const x = deCada[i].get(b.id!) ?? [0, 0]; deCada[i].set(b.id!, [Math.max(x[0], b.w), Math.max(x[1], b.h)]); }
       }
@@ -975,19 +978,9 @@ if (enxuto)
     };
     const ks = dividir(cortes, (a, b) => melhorDe(a, b).custo, preco);
     // as chamadas de uma recursão que se divide só entram quando a letra do resto continua boa ou quase não muda
-    const pedacos = ks.slice(1).map((b, j) => ({ de: cortes[ks[j]], ate: cortes[b], amostras: amostra.slice(ks[j], b), ...melhorDe(ks[j], b) }));
+    const pedacos = ks.slice(1).map((b, j) => ({ de: cortes[ks[j]], ate: cortes[b], ...melhorDe(ks[j], b) }));
     const finais = new Map<Plano, Plano>();
     if (recursao) {
-      // o vetor que a primeira chamada recebeu está escrito no cartão dela: sem lugar para os dois, e se ninguém muda ele, ele vira uma linha
-      const noCartao = new Set(recursao.daRaiz.filter((id) => passos.every((p) => !p.desenhos.find((d) => d.id === id)?.marcas?.escritas.length)).map(papelDe));
-      const semRepetir = new Map<Plano, Plano>();
-      for (const x of pedacos)
-        for (const [c, y] of x.planos.size ? [...x.planos] : [[undefined, x.junta.plano] as const]) {
-          const saem = [...y.vs.keys()].filter((papel) => noCartao.has(papel));
-          if (!saem.length) continue;
-          const fora = new Set([...y.fora, ...saem]);
-          semRepetir.set(y, { ...y, fora, vs: unir(x.amostras.flatMap((m) => (c === undefined ? [...m.values()] : m.has(c) ? [m.get(c)!] : [])).map((q) => vagasDe(q, fora))) });
-        }
       const com = (x: Plano, { w, h }: { w: number; h: number }) => {
         const vs = unir([x.vs]);
         juntar(vs, [formasDasChamadas({ w, h, letra: 0.8, por() {} })]);
@@ -995,10 +988,9 @@ if (enxuto)
       };
       const usam = pedacos.flatMap((x) => (x.planos.size ? [...x.planos.values()] : [x.junta.plano]));
       // a árvore inteira ou, se ela não couber com letra de ler, só o caminho aberto
-      const jeitos = [false, true].flatMap((sem) => (sem && !semRepetir.size ? [] : (['todas', 'largo', 'caminho'] as const).map((como) => ({ como, sem }))));
-      for (const { como, sem } of jeitos) {
+      for (const como of ['todas', 'largo', 'caminho'] as const) {
         if (chamadasEm || (como === 'todas' && !recursao.inteira)) continue;
-        const novas = usam.map((y) => ({ y, x: (sem && semRepetir.get(y)) || y })).map(({ y, x }) => ({ y, x, ...com(x, como === 'todas' ? recursao : { w: recursao.larguraDoCaminho(recursao.caminho.colunas[como]), h: recursao.caminho.h }) }));
+        const novas = usam.map((x) => ({ x, ...com(x, como === 'todas' ? recursao : { w: recursao.larguraDoCaminho(recursao.caminho.colunas[como]), h: recursao.caminho.h }) }));
         const cabem = novas.every(({ x, vs, pesos }) => {
           const { menor } = planejar(vs, pesos, vista, folgas, false, lugarDoPapel).planta;
           // a coluna a mais só vale quando não tira lugar das estruturas
@@ -1008,11 +1000,11 @@ if (enxuto)
             const cede = [...la.lugares].some(([papel, l]) => papel !== 'chamadas' && (daqui.lugares.get(papel)?.id !== l.id || daqui.lugares.get(papel)!.escala < l.escala * 0.97));
             if (cede) return false;
           }
-          return menor >= (como === 'todas' ? (estreita ? 0.33 : 0.5) : estreita ? 0.3 : 0.43) || menor >= Math.max(x.planta.menor * 0.85, 0.36);
+          return menor >= (como === 'todas' ? (estreita ? 0.33 : 0.5) : estreita ? 0.3 : 0.43) || menor >= Math.max(x.planta.menor * 0.85, 0.36) || (!estreita && menor >= x.planta.menor * 0.91);
         });
         if (!cabem) continue;
         chamadasEm = como;
-        for (const { y, x, vs, pesos } of novas) finais.set(y, { ...planejar(vs, pesos, vista, folgas, true, lugarDoPapel), fora: x.fora });
+        for (const { x, vs, pesos } of novas) finais.set(x, { ...planejar(vs, pesos, vista, folgas, true, lugarDoPapel), fora: x.fora });
       }
       // sem lugar para nenhuma das duas, ela fica para o fim, quando as estruturas de dentro já saíram
       if (!chamadasEm && recursao.inteira) chamadasEm = 'no fim';
@@ -1044,7 +1036,7 @@ if (enxuto)
       if (!novas.every((x) => x.cabe)) continue;
       saidaViva = tenta;
       for (const { y, vs, depois } of novas) {
-        if (finais.has(y) && depois) finais.set(y, { ...depois, fora: finais.get(y)!.fora });
+        if (finais.has(y) && depois) finais.set(y, { ...depois, fora: y.fora });
         else y.vs = vs;
       }
       break;
@@ -1085,7 +1077,7 @@ if (enxuto)
     const emPe = (forma?: string) => /^p/.test(forma ?? '');
     /** O plano com essas formas, se a letra não perde demais com elas. */
     const comFormas = ({ y, antes, pesos }: (typeof usados)[number], quais: Fixas) => {
-      const depois = { ...planejar(antes.vs, pesos, vista, folgas, true, lugarDoPapel, quais), fora: antes.fora };
+      const depois = { ...planejar(antes.vs, pesos, vista, folgas, true, lugarDoPapel, quais), fora: y.fora };
       // deitado ou em pé é o que mais muda a cara de um vetor ou de uma tabela: para isso a letra cede mais
       const virou = [...depois.lugares].some(([papel, l]) => emPe(l.id) !== emPe(antes.lugares.get(papel)?.id));
       const quebrou = [...depois.lugares].some(([papel, l]) => (y.vs.get(papel)?.formas.get(l.id)?.perde ?? 0) > (y.vs.get(papel)?.formas.get(antes.lugares.get(papel)?.id ?? '')?.perde ?? 9) + (virou ? 0.4 : 0.2));

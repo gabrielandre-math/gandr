@@ -30,8 +30,6 @@ interface Chamada {
 }
 export interface ArvoreDeChamadas {
   raizes: Chamada[];
-  /** Os vetores que o programa entregou às primeiras chamadas, escritos no cartão delas. */
-  daRaiz: number[];
   /** As que entram no desenho. */
   dela: Set<Chamada>;
   /** O desenho com todas cabe num quadro. Sem isso, só existe o do caminho aberto. */
@@ -346,7 +344,7 @@ function montar(todas: Chamada[], doLaco: Set<string>): ArvoreDeChamadas | null 
   const simples = funcao.split('.').pop()!;
   const titulo = !volta && mostra.length === (pedaco ? dela[0].vetores.size + nomes.length : nomes.length) ? `chamadas de ${simples}(${mostra.join(', ')})` : `chamadas de ${simples}: ${escreve.join(', ')}`;
   return {
-    raizes, daRaiz: pedaco ? raizes.map((c) => c.vetores.get(pedaco)!.ref) : [], dela: new Set(dela), inteira, juntas, escrito, dentro: (c) => devolveu(c) !== undefined, largura, lugares, w, h: h + 44,
+    raizes, dela: new Set(dela), inteira, juntas, escrito, dentro: (c) => devolveu(c) !== undefined, largura, lugares, w, h: h + 44,
     galho: (c) => (comNome && grupos.length && (c.pai?.funcao === funcao) ? c.guardaEm : undefined),
     caminho: { passo, linhas, beira, colunas: { caminho: lado, largo }, h: (linhas - 1) * NO_CAMINHO.desce + ALTO + 44 },
     larguraDoCaminho: (colunas) => Math.max(beira + colunas * passo - 28, larguraDe(titulo.length + (andares > linhas ? 22 : inteira ? 0 : 10), 20)),
