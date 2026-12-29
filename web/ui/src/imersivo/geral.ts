@@ -1243,6 +1243,8 @@ if (enxuto)
         const onde = new Set(passos.slice(de, ate).flatMap((p) => p.desenhos.flatMap((d) => (d.cena && papelDe(d.id) === x ? (d.apontam ?? []).filter(([n]) => p.daLinha?.includes(n)).map(([n, em]) => `${n} ${em}`) : []))));
         const nomes = [...onde].map((k) => k.split(' ')[0]);
         if (ate - de < 4 || !nomes.some((n) => nomes.filter((o) => o === n).length > 2)) continue;
+        // já se vê como grafo ou árvore: abrir também as listas só faria a cena trocar de lugar
+        if (passos.slice(de, ate).every((p) => p.desenhos.some((d) => d.id > 1e9 && d.id < 2e9 && d.forma !== 'vetor' && papelDe(d.id - 1e9) === x && !plano.fora.has(papelDe(d.id))))) continue;
         // o que vem depois do laço e já é o fim fica como ele
         if (N - ate < Math.max(4, N * 0.03) && passos.slice(ate).every((p) => planosDe.get(p) === plano)) ate = N;
         const emUso = new Set(usadosEm.slice(de, ate).flatMap((s) => [...s]));
