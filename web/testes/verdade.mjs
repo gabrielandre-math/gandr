@@ -115,6 +115,8 @@ function escrito(texto, v) {
   const limpo = (t) => t.replace(/["`]/g, '').replace(/␣/g, ' ').trim();
   const [t, real] = [limpo(texto), limpo(v.texto ?? 'nulo')];
   if (t === real || (v.tipo === 'lógico' && t === (real === 'verdadeiro' ? 'V' : 'F'))) return true;
+  // `inteiro.maximo` e `inteiro.minimo` são ditos pelo nome, e só eles
+  if (v.tipo === 'inteiro' && t === { '9223372036854775807': 'máximo', '-9223372036854775808': 'mínimo' }[real]) return true;
   if (t.includes('…')) {
     const [a, b] = t.split('…');
     return real.startsWith(a) && real.endsWith(b ?? '');
