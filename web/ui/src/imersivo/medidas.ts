@@ -48,8 +48,14 @@ export interface Tamanhos {
   textos: Map<string, [number, number]>;
   /** As letras do nome mais comprido que anda pelas linhas de uma tabela. */
   linha: Map<number, number>;
+  /** As do maior nome sozinho: num mapa, dois na mesma linha ficam um embaixo do outro. */
+  linhaSo: Map<number, number>;
+  /** As tabelas de letras ou de sim e não, como o desenho de um labirinto: nelas o que se vê é a casa. Um número é para ler. */
+  mapas: Set<number>;
   /** As letras dos nomes que param juntos numa casa. */
   maisNome: Map<number, number>;
+  /** De onde o programa tira pelo começo: o primeiro é o próximo a sair, e fica sempre à vista. */
+  filas: Set<number>;
   /** Os vetores em que cada objeto é escrito pela classe dele, do começo ao fim. */
   pelaClasse: Set<number>;
   /** As letras do nome da estrutura. */
@@ -694,7 +700,7 @@ function verQuadro(q: Quadro, xs: Valor[]) {
 const ehQuadro = (q: Quadro, itens: number) => q.serve && !(q.cresce && q.palavras && itens > 2 * Math.max(0, ...q.tamanhos)) && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), porNumero: new Map(passos.map((p) => [p.passo, p])), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), prontas: new Map(), encurta: new Map(), rasas: new Set(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), chaveComposta: new Set(), parDePares: new Set(), soChaves: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), porNumero: new Map(passos.map((p) => [p.passo, p])), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), linhaSo: new Map(), mapas: new Set(), maisNome: new Map(), filas: acharFilas(passos), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), prontas: new Map(), encurta: new Map(), rasas: new Set(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), chaveComposta: new Set(), parDePares: new Set(), soChaves: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   const ultimos = new Map<string, Valor[]>();
@@ -702,6 +708,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
   const quadros = new Map<number, Quadro>();
   /** De cada nome, os vetores que ele já teve na mão. */
   const deCadaNome = new Map<string, Set<number>>();
+  const comNumeros = new Set<number>();
   for (const p of passos) {
     for (const x of emLetras(p)) {
       const [n, c] = t.textos.get(x.nome) ?? [0, 0];
@@ -722,10 +729,14 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       const naLinha = new Map<number, number>();
       for (const a of d.apontados ?? []) if (a.eixo === 0) naLinha.set(a.valor, (naLinha.get(a.valor) ?? -1) + a.nome.length + 1);
       for (const n of naLinha.values()) maior(t.linha, d.id, n);
+      if (d.forma === 'matriz') for (const a of d.apontados ?? []) if (a.eixo === 0) maior(t.linhaSo, d.id, a.nome.length);
       if (d.forma !== 'matriz') {
         const n = p.montao[String(d.id)]?.itens?.length ?? 0;
         for (const a of d.apontados ?? []) if (cabeNoVetor(a, n) && (a.valor < 0 || a.valor >= n)) (a.valor < 0 ? t.antes : t.depois).add(d.id);
       } else {
+        const casas = d.grade!.slice(0, 8).flatMap((l) => p.montao[String(l)]?.itens?.slice(0, 8) ?? []);
+        if (casas.some((v) => v.tipo === 'inteiro' || v.tipo === 'real' || ehRef(v))) comNumeros.add(d.id);
+        else if (casas.length) t.mapas.add(d.id);
         const eixos = t.eixos.get(d.id) ?? [new Set(), new Set()];
         for (const a of d.apontados ?? []) eixos[a.eixo].add(a.nome);
         t.eixos.set(d.id, eixos);
@@ -785,6 +796,7 @@ for (const n of d.nomes) (deCadaNome.get(n) ?? deCadaNome.set(n, new Set()).get(
     // um quadro de letras é um só: uma variável que passa por vários vetores de palavras guarda listas
     if (!q.sinais && !q.quase && (t.itens.get(id)! > 8 || deLista.has(id))) t.dePalavras.add(id);
   }
+  for (const id of comNumeros) t.mapas.delete(id);
   // com o tamanho das casas decidido, quantas fileiras de nomes cabem embaixo delas
   const quantas = (xs: { nome: string; valor: number }[], passoX: number) => 1 + Math.max(-1, ...fileirasEm(xs, 1e6, passoX));
   for (const p of passos) {
@@ -923,7 +935,7 @@ export function igualar(t: Tamanhos, papeis: Map<number, string>) {
   }
   for (const ids of grupos.values()) {
     if (ids.length < 2) continue;
-    for (const m of [t.itens, t.letras, t.chaves, t.nomes, t.linha, t.maisNome, t.titulo]) {
+    for (const m of [t.itens, t.letras, t.chaves, t.nomes, t.linha, t.linhaSo, t.maisNome, t.titulo]) {
       const maior = Math.max(...ids.map((id) => m.get(id) ?? 0));
       if (maior) for (const id of ids) m.set(id, maior);
     }
@@ -937,6 +949,20 @@ export const tamanhoDaCasa = (letras: number, casa = CASA, folga = 30, larga = L
   const w = Math.min(tam < 30 ? larga : LARGA, Math.max(casa, larguraDe(letras, tam) + folga));
   return { w, tam, cabe: Math.floor((w - Math.min(18, folga - 2)) / (tam * 0.6)) };
 };
+
+/** As listas que perdem o primeiro item e continuam com os outros. */
+function acharFilas(passos: Passo[]): Set<number> {
+  const [r, antes] = [new Set<number>(), new Map<number, Valor[]>()];
+  const igual = (a: Valor, b: Valor) => (a.ref ?? a.texto) === (b.ref ?? b.texto);
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      const [xs, u] = [p.montao[String(d.id)]?.itens, antes.get(d.id)];
+      if (!xs || xs === u || d.cena || r.has(d.id)) continue;
+      antes.set(d.id, xs);
+      if (u && xs.length && xs.length === u.length - 1 && !igual(u[0], xs[0]) && xs.every((x, k) => igual(x, u[k + 1]))) r.add(d.id);
+    }
+  return r;
+}
 
 /**
  * O que a parte à vista de uma estrutura enorme não pode deixar de fora: a casa
@@ -1043,7 +1069,8 @@ export const nota = (m: Atores, chave: string, texto: string, x: number, y: numb
 
 /** `a.principal e a.apoio` vira `a.principal e apoio`: o dono é o mesmo. */
 const semRepetir = (t: string) => t.split(' e ').map((n, i, xs) => (i && n.includes('.') && n.split('.')[0] === xs[0].split('.')[0] ? n.slice(n.indexOf('.') + 1) : n)).join(' e ');
-export const textoDoTitulo = (d: Desenho) => (d.rotulo ? cortar(d.rotulo, 30) : d.deFora ? cortar(semRepetir(d.deFora), 30) : d.nomes.length ? cortar(d.nomes.join(' e '), 30) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
+const nomesDoTitulo = (d: Desenho) => { const ns = d.deLonge ? d.nomes.filter((n) => !d.deLonge!.includes(n)) : d.nomes; return ns.length ? ns : d.nomes; };
+export const textoDoTitulo = (d: Desenho) => (d.rotulo ? cortar(d.rotulo, 30) : d.deFora ? cortar(semRepetir(d.deFora), 30) : d.nomes.length ? cortar(nomesDoTitulo(d).join(' e '), 30) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
 /** O nome da estrutura, como está no código. `W` é a largura do que fica embaixo: um nome mais largo do que isso fica no meio. */
 export function titulo(m: Atores, d: Desenho, x: number, y: number, anc: Ator['anc'] = 'e', W = Infinity) {
   const t = textoDoTitulo(d);

@@ -226,6 +226,8 @@ export interface Desenho {
   inteiro?: Desenho;
   /** O nome dele visto de fora do método: `altos.v` no lugar de `isto.v`. */
   deFora?: string;
+  /** Nomes que ele só tem em chamadas mais de fora do que a de quem chamou: o título diz os outros. */
+  deLonge?: string[];
   /** Os campos simples do objeto desenhado que o programa lê de fora dele: `quantos`. O valor vem da memória do momento. */
   notas?: string[];
   /** O iterador que anda por esta lista, enquanto um método dele roda. */

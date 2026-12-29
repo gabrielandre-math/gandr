@@ -462,10 +462,18 @@ const nomeDaRede = (d: Desenho) => {
  * naquele passo: dois campos podem trocar de vetor no meio do programa.
  */
 function nomesDeFora(passos: Passo[]) {
+  // `c` no laço de fora é a cartela, e dentro do método, a coluna: ali o nome de fora diria outra coisa
+  const proprios = new Map<string, Set<string>>();
+  for (const p of passos) {
+    const q = p.quadros[p.quadros.length - 1];
+    if (p.quadros.length < 2) continue;
+    const s = proprios.get(q.funcao) ?? proprios.set(q.funcao, new Set()).get(q.funcao)!;
+    for (const v of q.variaveis) s.add(v.nome);
+  }
   for (const p of passos)
     for (const d of p.desenhos) {
       if (!d.nomes.some((n) => n.startsWith('isto.'))) continue;
-      const vs = [...p.globais, ...p.quadros.slice(0, -1).flatMap((q) => q.variaveis)].filter((v) => v.nome !== 'isto' && ehRef(v.valor));
+      const vs = [...p.globais, ...p.quadros.slice(0, -1).flatMap((q) => q.variaveis)].filter((v) => v.nome !== 'isto' && ehRef(v.valor) && !proprios.get(p.quadros[p.quadros.length - 1]?.funcao)?.has(v.nome));
       const deQuem = (campo: string) => vs.find((v) => p.montao[String(v.valor.ref)]?.campos?.[campo]?.ref === d.id)?.nome;
       const nomes = d.nomes.map((n) => {
         const campo = /^isto\.([^.]+)$/.exec(n)?.[1];
@@ -474,6 +482,26 @@ function nomesDeFora(passos: Passo[]) {
       });
       if (nomes.join() !== d.nomes.join()) d.deFora = [...new Set(nomes)].join(' e ');
     }
+}
+
+/**
+ * O vetor que espera, com o nome que ele tem para quem chamou a função de agora. `a` de uma chamada
+ * mais de fora é outro nome para o mesmo vetor, e aqui ele se confundiria com o `a` de quem chamou.
+ */
+function nomesDeQuemChamou(passos: Passo[]) {
+  for (const p of passos) {
+    if (p.quadros.length < 4) continue;
+    for (const d of p.desenhos) {
+      if (!d.espera || d.nomes.length < 2) continue;
+      const tem = (vs: Passo['globais']) => d.nomes.filter((n) => vs.some((v) => v.nome === n && v.valor.ref === d.id));
+      const deFora = new Set([...p.quadros.slice(1, -2).flatMap((q) => tem(q.variaveis))]);
+      const valem = new Set([...tem(p.globais), ...tem(p.quadros[0].variaveis), ...tem(p.quadros[p.quadros.length - 2].variaveis)]);
+      // só com nomes de mais longe, sai o que na função de agora é o de outro vetor
+      const daqui = new Set(p.quadros.slice(-2).flatMap((q) => q.variaveis.map((v) => v.nome)));
+      const nomes = d.nomes.filter((n) => valem.has(n) || !deFora.has(n) || (!valem.size && !daqui.has(n)));
+      if (nomes.length && nomes.length < d.nomes.length) d.deLonge = d.nomes.filter((n) => !nomes.includes(n));
+    }
+  }
 }
 
 /** Os objetos de um vetor que já é uma árvore estão nos nós dela, com o nome e o campo que decide a ordem: o cartão de cada um seria a mesma coisa de novo. */
@@ -858,6 +886,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       const restos = new Set<string>();
       umaLeituraSo(todos);
       prepararCasas(todos);
+      nomesDeQuemChamou(todos);
       nomesDeFora(todos);
       camposDeFora(todos, [codigo, ...Object.values(arquivos || {})]);
       comIterador(todos, linhas);

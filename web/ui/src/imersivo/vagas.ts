@@ -13,6 +13,7 @@ interface Forma {
   h: number;
   k: number;
   letra: number;
+  casa?: number;
   perde: number;
 }
 interface Vaga {
@@ -49,7 +50,7 @@ export function juntar(vs: Vagas, ms: Montavel[]) {
     if (m.ids && essa.area > (v.deCada.get(m.ids.join())?.area ?? 0)) v.deCada.set(m.ids.join(), essa);
     m.formas.forEach((b, i) => {
       const f = v.formas.get(idDaForma(b, i));
-      if (!f) v.formas.set(idDaForma(b, i), { id: idDaForma(b, i), w: b.w, h: b.h, k: b.k ?? 1, letra: b.letra ?? 1, perde: b.perde ?? 0 });
+      if (!f) v.formas.set(idDaForma(b, i), { id: idDaForma(b, i), w: b.w, h: b.h, k: b.k ?? 1, letra: b.letra ?? 1, ...(b.casa ? { casa: b.casa } : {}), perde: b.perde ?? 0 });
       else [f.w, f.h, f.letra] = [Math.max(f.w, b.w), Math.max(f.h, b.h), Math.min(f.letra, b.letra ?? 1)];
     });
   }

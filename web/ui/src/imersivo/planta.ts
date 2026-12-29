@@ -13,13 +13,15 @@ export interface Bloco {
   k?: number;
   /** O tamanho da letra dos valores, na medida de uma casa comum (1): um texto comprido vem em letra menor. */
   letra?: number;
+  /** O mesmo, quando o que se lê é o tamanho da casa e não o da letra (um mapa pequeno). Só vale para arrumar o que já se escolheu mostrar. */
+  casa?: number;
   /** O que a leitura perde nesta forma: um vetor curto quebrado em duas linhas. */
   perde?: number;
   /** As variáveis cujo nome o bloco escreve. */
   nomes?: Set<string>;
   por(m: Atores, x: number, y: number): void;
 }
-type Medida = Pick<Bloco, 'w' | 'h' | 'k' | 'letra' | 'perde'>;
+type Medida = Pick<Bloco, 'w' | 'h' | 'k' | 'letra' | 'casa' | 'perde'>;
 /** Uma estrutura e as formas dela, da preferida para as outras. */
 export interface Peca<B extends Medida = Bloco> {
   formas: B[];
@@ -59,6 +61,7 @@ export function emEscala(b: Bloco, k: number): Bloco {
     w: b.w * k,
     h: b.h * k,
     letra: b.letra,
+    casa: b.casa,
     nomes: b.nomes,
     por(m, x, y) {
       const n: Atores = new Map();
@@ -240,8 +243,33 @@ const LEGIVEL = { pc: 0.36, telefone: 0.335 };
 /** O mais que uma estrutura cresce no espaço que sobra. */
 const MAIOR = 1.75;
 
+/** Num mapa pequeno, a casa que ainda se vê bem, na medida de `casa` (uns 17 pontos na tela). */
+const CASA_VISTA = 0.22;
+/** Os mapas pequenos do telefone só crescem quando as casas deles ficariam difíceis de ver, e as outras quase não perdem com isso. */
+function comMapas(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, crescer: boolean, planta: (ps: Peca<Medida>[]) => Planta): Planta {
+  const mapa = (p: Peca<Medida>) => p.formas.some((b) => b.casa);
+  if (!crescer || !pecas.some(mapa)) return planta(pecas);
+  // sem as casas grandes, a não ser que a forma já venha escolhida
+  const quais = pecas.map((p) => { const menores = p.formas.flatMap((b, f) => (b.casa && b.casa > 1 ? [] : [f])); return menores.length ? menores : p.formas.map((_, f) => f); });
+  const r = planta(pecas.map((p, i) => ({ ...p, formas: quais[i].map((f) => p.formas[f]) })));
+  const antes: Planta = { ...r, lugares: r.lugares.map((l) => ({ ...l, forma: quais[l.i][l.forma] })) };
+  /** A menor casa dos mapas e a menor letra dos outros. */
+  const medir = (x: Planta) => {
+    const zoom = Math.min(folga.maximo, vista.w / (x.w + folga.lados), vista.h / (x.h + folga.alto));
+    const de = (quem: boolean) => Math.min(...x.lugares.filter((l) => mapa(pecas[l.i]) === quem).map((l) => { const b = pecas[l.i].formas[l.forma]; return zoom * l.escala * (b.k ?? 1) * (quem ? b.casa! : (b.letra ?? 1)); }));
+    return { casa: de(true), letra: de(false) };
+  };
+  const era = medir(antes);
+  if (era.casa >= CASA_VISTA) return antes;
+  const depois = planta(pecas.map((p) => (mapa(p) ? { ...p, formas: p.formas.map((b) => ({ ...b, letra: b.casa })) } : p)));
+  const fica = medir(depois);
+  return fica.casa > era.casa * 1.15 && (fica.letra >= era.letra * 0.92 || fica.letra >= 0.31) ? depois : antes;
+}
 /** A planta em que as letras ficam maiores, com peso para o que o programa mais usa. `crescer`: o espaço que sobra vai para elas. `onde`: em que ponto da tela a peça já estava, de -0,5 a 0,5. */
 export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: Ordem | 'melhor' | 'depressa' = 'melhor', crescer = false, onde?: (i: number) => [number, number] | undefined): Planta {
+  return comMapas(pecas, vista, folga, crescer, (ps) => comVaosCertos(ps, vista, folga, qual, crescer, onde));
+}
+function comVaosCertos(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: Ordem | 'melhor' | 'depressa', crescer: boolean, onde?: (i: number) => [number, number] | undefined): Planta {
   const larga = comVaos(pecas, vista, folga, qual, crescer, onde, VAOS[vista.estreita ? 'telefone' : 'pc']);
   // no telefone, antes de a letra ficar difícil, os vãos entre as estruturas cedem (o que fica na cena foi escolhido com os de sempre)
   if (!vista.estreita || vista.emPe || !crescer || folga.soltas || pecas.length < 2 || larga.menor >= LEGIVEL.telefone * 1.06) return larga;

@@ -114,6 +114,8 @@ function emColunas(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos):
   };
 }
 
+/** O lado da casa de um mapa pequeno, no telefone. */
+const CASA_DO_MAPA = 80;
 /** Uma tabela dentro de uma cena com outras estruturas. */
 export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean, [daLinha, daColuna]: Lados = [null, null]): Bloco[] {
   const p = e.passo;
@@ -125,10 +127,13 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
   // uma lista de listas mais alta do que a tela segue ao lado, como as colunas de um jornal
   const emPe = estreita && t.desiguais.has(d.id) && !daLinha && !daColuna ? emColunas(d, e, t) : null;
   const quebras = t.desiguais.has(d.id) && !daLinha && !daColuna ? [2, 3, 4].filter((k) => maisLinhas / k >= 3 && maisLinhas > 6) : [];
-  return [...[1, ...quebras].flatMap((partes) => [false, true].map((junta): Bloco => {
+  // no telefone, uma grade pequena de uma letra por casa é um mapa: o que se procura nela é a casa, e o que conta é o tamanho dela, não só o da letra
+  const mapa = estreita && t.mapas.has(d.id) && !quebras.length && (t.letras.get(d.id) ?? 9) < 2 && maisLinhas > 2 && maisColunas > 2 && maisLinhas <= 8 && maisColunas <= 8;
+  return [...[1, ...quebras].flatMap((partes) => (mapa ? ['larga', '', 'junta'] : ['', 'junta']).map((casas): Bloco => {
+    const [junta, larga] = [casas === 'junta', casas === 'larga'];
     // muitas colunas ou linhas: casas menores, com a mesma letra
-    const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(d.id) || 1, junta ? 46 : 64, junta ? 14 : 30, d.fichas ? 384 : undefined);
-    const alto = junta ? 48 : 64;
+    const { w, cabe, tam } = larga ? { w: CASA_DO_MAPA, cabe: 1, tam: 44 } : tamanhoDaCasa(t.letras.get(d.id) || 1, junta ? 46 : 64, junta ? 14 : 30, d.fichas ? 384 : undefined);
+    const alto = larga ? CASA_DO_MAPA : junta ? 48 : 64;
     // por poucas linhas ou colunas a mais, a tabela inteira um pouco menor vale mais do que uma parte dela
     const comFolga = (tudo: number, cabem: number, folga: number) => (tudo <= Math.ceil(cabem * folga) ? Math.max(tudo, cabem) : cabem);
     const cabemL = comFolga(maisLinhas, (estreita ? 16 : 14) * partes, 1.18);
@@ -145,7 +150,7 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
     const nomeDaColuna = (c: number) => (deColuna ? cortar(deColuna[c] ?? '', naColuna) : String(c));
     const daChave = chaves ? Math.max(0, larguraDe(Math.max(2, Math.min(16, t.chaves.get(d.id) ?? 2)), 25) - 8) : 0;
     // o nome do índice da linha fica à esquerda do número dela
-    const margem = daChave + 54 + larguraDe(Math.max(2, t.linha.get(d.id) ?? 0), 26) + (daLinha ? LADO : 0);
+    const margem = daChave + 54 + larguraDe(Math.max(2, (larga ? t.linhaSo : t.linha).get(d.id) ?? 0), 26) + (daLinha ? LADO : 0);
     // dois nomes na mesma coluna ficam um em cima do outro
     const cabeca = 44 + 76 + Math.max(0, (t.nomes.get(d.id) ?? 1) - 1) * 30 + (daColuna ? LADO : 0);
     const porParte = Math.ceil(Math.min(cabemL, maisLinhas) / partes);
@@ -160,10 +165,11 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
     const [W, H] = [Math.max(largura, margem + larguraDe(emDois ? letras / 2 + 3 : letras, 25) - 60), cabeca + porParte * passoY + (cabemL < maisLinhas || cabemC < maisColunas ? 34 : 0) + (daLinha ? 30 : 0)];
     const [is, js] = [0, 1].map((eixo) => (d.apontados ?? []).filter((a) => a.eixo === eixo && a.valor >= (eixo ? c0 : l0) && a.valor < (eixo ? c1 : l1)));
     return {
-      id: `${partes}${junta ? 'j' : ''}`,
+      id: `${partes}${larga ? 'g' : junta ? 'j' : ''}`,
       w: W,
       h: H,
-      letra: (tam - 2) / 30,
+      letra: larga ? 0.93 : (tam - 2) / 30,
+      ...(mapa ? { casa: (0.93 * w) / 72 } : {}),
       // com as casas juntas, os nomes das colunas não cabem
       perde: (junta ? 0.06 : 0) + (partes - 1) * 0.02 + (junta && !deColuna && d.nomesDasColunas?.every((n) => n.length < 6) ? 0.3 : 0),
       nomes: new Set([...[...is, ...js].filter((a) => !a.campo).map((a) => a.nome), ...[daLinha, daColuna].flatMap((x) => (x ? [x.nome] : []))]),
@@ -192,9 +198,9 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
           let ox = doLado - 20 - daChave;
           // com um espaço só entre eles, `l + desce` e `desce` se leriam como uma conta
           deles.forEach((a, i) => {
-            const texto = i ? `${a.nome},` : a.nome;
-            m.set(`indice:${d.id}:0:${a.nome}`, novo({ forma: 'texto', x: ox, y: cy, anc: 'd', texto, tam: 26, peso: 700, camada: 3 }));
-            ox -= larguraDe(texto.length + 1, 26);
+            const texto = i && !larga ? `${a.nome},` : a.nome;
+            m.set(`indice:${d.id}:0:${a.nome}`, novo({ forma: 'texto', x: ox, y: larga ? cy + (i - (deles.length - 1) / 2) * 27 : cy, anc: 'd', texto, tam: 26, peso: 700, camada: 3 }));
+            if (!larga) ox -= larguraDe(texto.length + 1, 26);
           });
           for (let c = c0; c < Math.min(c1, linhasDela[l].length); c++) {
             const fora = foraDoTrecho(d.trecho, l, is) || foraDoTrecho(d.trechoColunas, c, js);
