@@ -579,7 +579,7 @@ function nomesBatem(c: Cena): boolean {
   return xs.some((a, i) => xs.slice(0, i).some((b) => Math.abs(a.y - b.y) < 11 && a.x < b.x + b.w && b.x < a.x + a.w));
 }
 /** O tamanho dos desenhos do núcleo nos passos de uma fase. */
-function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>, encurta: Map<number, Encurta>): Cenas {
+function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>, encurta: Map<number, Encurta>, rasas: Set<number>): Cenas {
   const t: Cenas = { cena: new Map(), dobradas: new Map(), soArvore: new Map(), achatada: new Map(), perto: new Map(), recuada: new Map(), virados: new Map(), comNotas: new Map() };
   const emFila = new Map<number, number>();
   const maisCheio = new Map<number, number>();
@@ -632,7 +632,8 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>, enc
       const soltos = fs.reduce((n, f, i) => n + (i === m ? 0 : f.nos.length), 0);
       emFila.set(d.id, soltos > 2 || fs.length > 2 || emFila.get(d.id) === 0 ? 0 : Math.max(emFila.get(d.id) ?? 1, fs[m]?.nos.length ?? 1));
     }
-  for (const id of semAchatar) t.achatada.delete(id);
+  // (com muitos andares ela já é a forma de sempre)
+  for (const id of semAchatar) if (rasas.has(id)) t.achatada.delete(id);
   // só quando em todos os passos dá, e a árvore fica bem mais estreita
   for (const [id, [w]] of t.comNotas) if (semDescer.has(id) || w > (t.cena.get(id)?.[0] ?? 0) * 0.88) t.comNotas.delete(id);
   // o grafo que em algum passo não vira (as notas que chegam mudam a proporção dele) fica sempre deitado: ele não caberia no lugar do virado
@@ -823,7 +824,7 @@ for (const n of d.nomes) (deCadaNome.get(n) ?? deCadaNome.set(n, new Set()).get(
   t.rasas = new Set([...andares].flatMap(([id, n]) => (n < 5 ? [id] : [])));
   t.fases = emFases(passos, estreita).map((ps, i) => {
     for (const p of ps) t.faseDe.set(p, i);
-    return medirCenas(ps, estreita, fundas, t.encurta);
+    return medirCenas(ps, estreita, fundas, t.encurta, t.rasas);
   });
   acharProntas(t, passos, estreita);
   // se a árvore pode vir recuada, isso vale do começo ao fim

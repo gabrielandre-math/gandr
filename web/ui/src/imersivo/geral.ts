@@ -875,14 +875,15 @@ if (enxuto)
       for (const x of xs) for (const [k, n] of x.usos) usos.set(k, (usos.get(k) ?? 0) + n);
       const mais = Math.max(1, ...usos.values());
       const pesos = (vs: Vagas) => new Map([...vs].map(([papel, v]) => [papel, pesoDoPapel(papel, v.ids, usos, mais)]));
-      const planoCom = (fora: Set<string>) => {
+      const planoCom = (fora: Set<string>, folga = folgas) => {
         const vs = unir(xs.map((x) => vagasDe(x, fora)));
-        return { ...planejar(vs, pesos(vs), vista, folgas, false, lugarDoPapel), fora };
+        return { ...planejar(vs, pesos(vs), vista, folga, false, lugarDoPapel), fora };
       };
       let plano = planoCom(new Set());
-      const { menor: comTudo } = plano.planta;
       // (também a que anda junto com outro vetor da mesma linha: `filho` e `volta`)
       const daTabela = [...repetem].filter((id) => [...plano.vs.values()].some((v) => v.ids.has(id))).map(papelDe);
+      // antes de as ligações do grafo encurtarem, sai a tabela que repete o que ele diz
+      const comTudo = daTabela.length ? planoCom(new Set(), { ...folgas, soltas: true }).planta.menor : plano.planta.menor;
       if (daTabela.length && comTudo < (comVetorCurto ? (estreita ? 0.42 : 0.5) : 0.6)) {
         const sem = planoCom(new Set(daTabela));
         if (sem.planta.menor > comTudo * (comVetorCurto ? 1.1 : comTudo < (estreita ? 0.42 : 0.5) ? 1 : 1.08)) plano = sem;
@@ -954,8 +955,11 @@ if (enxuto)
       // quem saiu primeiro volta se, com as outras recolhidas, a letra já não perde com ele: antes de todos, o que a linha usa e o que perde a forma
       for (const x of [...plano.fora].filter((x) => podem.includes(x)).sort((x, y) => Number(perdeForma(y)) - Number(perdeForma(x)) || emUso(y) - emUso(x))) {
         const { menor } = plano.planta;
-        const com = planoCom(new Set([...plano.fora].filter((y) => y !== x)));
-        if (com.planta.menor < Math.min(BOM, menor * (figuras.has(x) ? 0.84 : emUso(x) > 0.15 ? 0.9 : 0.97)) || (!figuras.has(x) && com.planta.menor < Math.min(menor, MINIMO))) continue;
+        const volta = new Set([...plano.fora].filter((y) => y !== x));
+        const com = planoCom(volta);
+        // a tabela que repete o desenho não volta à custa das ligações dele
+        const cabe = daTabela.includes(x) ? planoCom(volta, { ...folgas, soltas: true }).planta.menor : com.planta.menor;
+        if (cabe < Math.min(BOM, menor * (figuras.has(x) ? 0.84 : emUso(x) > 0.15 ? 0.9 : 0.97)) || (!figuras.has(x) && cabe < Math.min(menor, MINIMO))) continue;
         plano = com;
         perdido = Math.max(0, perdido - (perdeForma(x) ? 0.12 : 0.06) - emUso(x) * 2);
       }

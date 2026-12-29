@@ -179,9 +179,11 @@ function semSetaDeQuemNaoLiga(passos: Passo[]) {
 function vetorSempre(passos: Passo[]) {
   const formas = new Map<number, Set<string>>();
   for (const p of passos) for (const d of p.desenhos) if (d.forma === 'tabela_hash' || d.forma === 'vetor') (formas.get(d.id) ?? formas.set(d.id, new Set()).get(d.id)!).add(d.forma);
-  const vetores = new Set([...formas].flatMap(([id, s]) => (s.size > 1 ? [id] : [])));
+  // baldes que são listas continuam baldes, mesmo quando todos estão vazios ou iguais
+  const soFichas = (p: Passo, id: number) => p.montao[String(id)]?.itens?.every((v) => ehRef(v) && !!p.montao[String(v.ref)]?.campos) ?? false;
+  const vetores = new Set([...formas].flatMap(([id, s]) => (s.size > 1 && passos.every((p) => !p.montao[String(id)] || soFichas(p, id)) ? [id] : [])));
   if (!vetores.size) return;
-  for (const p of passos) p.desenhos = p.desenhos.map((d) => (d.forma === 'tabela_hash' && vetores.has(d.id) && p.montao[String(d.id)]?.itens ? { id: d.id, forma: 'vetor', nomes: d.nomes, espera: d.espera } as Desenho : d));
+  for (const p of passos) p.desenhos = p.desenhos.map((d) => (d.forma === 'tabela_hash' && vetores.has(d.id) && soFichas(p, d.id) ? { id: d.id, forma: 'vetor', nomes: d.nomes, espera: d.espera } as Desenho : d));
 }
 /** Uma função sem nome aparece pelo que faz: `x => x + n (n = 3)`. */
 function mostrarFuncoes(p: Passo & { funcoes?: Record<string, { codigo?: string; guarda: [string, Valor][] }> }, antes?: Passo) {

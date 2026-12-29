@@ -226,7 +226,7 @@ export interface Folgas {
   alto: number;
   /** O mais perto que a cena chega: uma casa sozinha não enche a tela. */
   maximo: number;
-  /** Os vãos entre as estruturas não cedem: é como se mede se ainda cabe mais uma. */
+  /** Os vãos entre as estruturas e as ligações delas não cedem: é como se mede se ainda cabe mais uma. */
   soltas?: boolean;
 }
 /** Uma estrutura menos usada do que isso pode ficar menor do que as outras. */

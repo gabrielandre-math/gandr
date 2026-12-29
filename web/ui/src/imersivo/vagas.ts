@@ -105,7 +105,7 @@ function formasDaVaga(v: Vaga): Forma[] {
 /** As formas que só entram quando a letra ficaria difícil sem elas: o grafo e a árvore com as ligações curtas e o plano com os pontos mais perto. */
 const APERTADAS = new Set(['perto', 'baixa', 'curto']);
 /** Com a letra deste tamanho, elas não são precisas. */
-const FOLGADA = { pc: 0.42, telefone: 0.37 };
+const FOLGADA = { pc: 0.38, telefone: 0.37 };
 export function planejar(vs: Vagas, pesos: Map<string, number>, vista: Vista, folgas: Folgas, crescer: boolean, lugarDe: (papel: string) => number = () => 0, fixas?: Fixas): Plano {
   const comTodas = () => planejarCom(vs, pesos, vista, folgas, crescer, lugarDe, fixas);
   if (![...vs.values()].some((v) => [...v.formas.keys()].some((id) => APERTADAS.has(id)))) return comTodas();
@@ -114,7 +114,7 @@ export function planejar(vs: Vagas, pesos: Map<string, number>, vista: Vista, fo
     return [papel, formas.size === v.formas.size ? v : { ...v, formas }];
   }));
   const solta = planejarCom(sem, pesos, vista, folgas, crescer, lugarDe, fixas);
-  const plano = solta.planta.menor >= FOLGADA[vista.estreita ? 'telefone' : 'pc'] ? solta : comTodas();
+  const plano = folgas.soltas || solta.planta.menor >= FOLGADA[vista.estreita ? 'telefone' : 'pc'] ? solta : comTodas();
   return { ...plano, vs };
 }
 function planejarCom(vs: Vagas, pesos: Map<string, number>, vista: Vista, folgas: Folgas, crescer: boolean, lugarDe: (papel: string) => number = () => 0, fixas?: Fixas): Plano {
