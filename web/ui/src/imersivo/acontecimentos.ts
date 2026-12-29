@@ -1684,7 +1684,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           // o dado escrito embaixo do vértice vem de outra variável, e é ela que tem a frase
           const semNotas = (z: Desenho) => z.cena!.pecas.filter((q) => !/^nome:|\.r\d+$/.test(q.chave ?? '')).map((q) => `${q.chave} ${q.texto ?? ''}`).join('\n');
           if (!frase && semNotas(d) === semNotas(velho)) continue;
-          const nome = d.rotulo ?? d.nomes[0] ?? d.titulo ?? d.forma;
+          const nome = d.rotulo ?? (d.nomes[0]?.startsWith('isto.') ? d.deFora : undefined) ?? d.nomes[0] ?? d.titulo ?? d.forma;
           por(k, 'muda', agora(), 1200, [!frase ? `${nome} mudou.` : nome === 'isto' || frase.startsWith(nome) ? frase : `Em ${nome}, ${d.cena.pecas.some((q) => q.texto && semAspas(frase).startsWith(semAspas(q.texto))) ? frase : minuscula(frase)}`, ''], { alvo: { onde: nome, pecas: mexidas.map((c) => `cena:${d.id}:${c}`) }, marco: 'mudança' });
         }
       }
@@ -1709,7 +1709,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           if (mesmo(antes, x) || (!ehRef(x) && !ehRef(antes) && antes?.texto === x.texto)) continue;
           if (calado && !new RegExp(`(?:^|[.,\\s])${literalmente(campo)}[!?]?\\s*(?:[-+*/%&|^]*=(?!=)|<-|\\+\\+|--)`, 'u').test(trecho)) continue;
           const alvo = { objeto: Number(id), pecas: [`valor:${id}:${campo}`, `no:${id}`], onde: dele(campo) };
-          if (ehRef(x) || (ehRef(antes) && x.tipo === 'nulo')) por(k, 'muda', agora(), 1200, [`${dele(campo)} agora ${!ehRef(x) ? 'é nulo' : b.montao[String(x.ref)]?.tipo === 'função' || /^função/.test(literal(x, b)) ? 'guarda uma função' : `aponta para ${paraOnde(x as Valor & { ref: number }, agora().passo, dele(campo))}`}.`, ''], { alvo, marco: 'mudança' });
+          if (ehRef(x) && ehOpcao(b, x.ref)) por(k, 'muda', agora(), 1200, [antes && ehRef(antes) && ehOpcao(a, antes.ref) ? `${dele(campo)} era ${emTexto(antes, a)} e agora é ${emTexto(x, b)}.` : `${dele(campo)} ${antes && !primeiro ? 'agora é' : 'começa como'} ${emTexto(x, b)}.`, ''], { alvo, marco: 'mudança' });
+          else if (ehRef(x) || (ehRef(antes) && x.tipo === 'nulo')) por(k, 'muda', agora(), 1200, [`${dele(campo)} agora ${!ehRef(x) ? 'é nulo' : b.montao[String(x.ref)]?.tipo === 'função' || /^função/.test(literal(x, b)) ? 'guarda uma função' : `aponta para ${paraOnde(x as Valor & { ref: number }, agora().passo, dele(campo))}`}.`, ''], { alvo, marco: 'mudança' });
           else guardar(dele(campo), antes, x, alvo, {});
           camposDitos.push({ em: saida.length - 1, id: Number(id), campo, valor: x });
         }
