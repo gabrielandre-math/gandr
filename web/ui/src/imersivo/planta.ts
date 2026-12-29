@@ -104,6 +104,8 @@ interface Vaos {
   p: number;
 }
 const VAOS: Record<'pc' | 'telefone', Vaos> = { pc: { x: 64, y: 40, p: 34 }, telefone: { x: 46, y: 38, p: 34 } };
+/** Os menores vãos do telefone, em que ainda se vê onde uma estrutura acaba e a outra começa. */
+const JUSTOS: Vaos = { x: 34, y: 26, p: 24 };
 
 /** Quantas vezes mais largo do que o de cima um bloco pode ser, do lado de um bem mais alto. */
 const MAIS_LARGO = 2.4;
@@ -238,10 +240,16 @@ const MAIOR = 1.75;
 
 /** A planta em que as letras ficam maiores, com peso para o que o programa mais usa. `crescer`: o espaço que sobra vai para elas. `onde`: em que ponto da tela a peça já estava, de -0,5 a 0,5. */
 export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: Ordem | 'melhor' | 'depressa' = 'melhor', crescer = false, onde?: (i: number) => [number, number] | undefined): Planta {
+  const larga = comVaos(pecas, vista, folga, qual, crescer, onde, VAOS[vista.estreita ? 'telefone' : 'pc']);
+  // no telefone, antes de a letra ficar difícil, os vãos entre as estruturas cedem (o que fica na cena foi escolhido com os de sempre)
+  if (!vista.estreita || vista.emPe || !crescer || pecas.length < 2 || larga.menor >= LEGIVEL.telefone * 1.06) return larga;
+  const justa = comVaos(pecas, vista, folga, qual, crescer, onde, JUSTOS);
+  return justa.nota > larga.nota ? justa : larga;
+}
+function comVaos(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: Ordem | 'melhor' | 'depressa', crescer: boolean, onde: ((i: number) => [number, number] | undefined) | undefined, vaos: Vaos): Planta {
   if (!pecas.length) return { lugares: [], w: 0, h: 0, menor: folga.maximo, nota: 0, ordem: 'dada' };
   // para só comparar divisões do trecho, uma conta mais curta basta
   const depressa = qual === 'depressa';
-  const vaos = VAOS[vista.estreita ? 'telefone' : 'pc'];
   const porFileira = vista.emPe ? 1 : 9;
   const legivel = LEGIVEL[vista.estreita ? 'telefone' : 'pc'];
   /** `perto`: o zoom que já serviu para uma planta quase igual. */
