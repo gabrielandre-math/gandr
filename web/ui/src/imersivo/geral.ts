@@ -696,8 +696,9 @@ if (enxuto)
         const doPai = [...m].find(([k]) => k.startsWith(`cena:${d.id + 1e9}:`) && k.endsWith(`>${no.split(':').pop()}`))?.[1].pontos?.[0][0];
         casas.push([casa, no]);
         const letra = Math.min(1, a.w / 73);
-        // numa folha, embaixo dela: do lado, o número bateria no da vizinha
-        const folha = ![...m.keys()].some((k) => k.startsWith(`cena:${d.id + 1e9}:${no.split(':').pop()}>`));
+        // numa folha, embaixo dela: do lado, o número bateria no da vizinha. Na árvore recuada, ali já é o lugar do nó seguinte
+        const seguinte = [...m].some(([k, b]) => b !== a && k.startsWith(`cena:${d.id + 1e9}:`) && (b.forma === 'disco' || b.forma === 'bloco') && Math.abs(b.x - a.x) < rx + b.w / 2 && b.y > a.y && b.y - b.h / 2 - a.y - ry < 28 * letra);
+        const folha = !seguinte && ![...m.keys()].some((k) => k.startsWith(`cena:${d.id + 1e9}:${no.split(':').pop()}>`));
         const doLado = (rx + (4 + 6 * `${onde}`.length) * letra) * (doPai !== undefined && doPai < a.x ? 1 : -1);
         // com o que o nó guarda escrito em volta dele, o número fica do lado livre, na metade de baixo
         const notas = [...m].filter(([k]) => k.startsWith(`${no}.r`)).map(([, x]) => x);
