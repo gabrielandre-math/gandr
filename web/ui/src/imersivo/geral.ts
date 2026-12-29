@@ -983,9 +983,9 @@ if (enxuto)
       const vezes = trocas.slice(a, b).reduce((x, y) => x + y, 0) * Math.max(2, N * 0.03);
       if (classes.length < 2 || classes.length > 6 || vezes > junta.custo) return { custo: junta.custo, planos: new Map<string, Plano>(), junta };
       const cada = classes.map((c) => [c, planoDe(a, b, c)] as const);
-      // a mesma estrutura em outra forma a cada chamada confunde mais do que a letra um pouco menor, e a que vira uma linha de texto e volta também
+      // a mesma estrutura em outra forma a cada chamada confunde mais do que a letra um pouco menor, e no telefone a que vira uma linha de texto e volta também
       const formas = new Map<string, Set<string>>();
-      for (const [, x] of cada) for (const [papel, forma] of [...[...x.plano.lugares].map(([papel, l]) => [papel, l.id]), ...[...x.plano.fora].map((papel) => [papel, 'recolhida'])]) if (doPrograma(papel)) (formas.get(papel) ?? formas.set(papel, new Set()).get(papel)!).add(forma);
+      for (const [, x] of cada) for (const [papel, forma] of [...[...x.plano.lugares].map(([papel, l]) => [papel, l.id]), ...(estreita ? [...x.plano.fora] : []).map((papel) => [papel, 'recolhida'])]) if (doPrograma(papel)) (formas.get(papel) ?? formas.set(papel, new Set()).get(papel)!).add(forma);
       const trocam = [...formas.values()].filter((s) => s.size > 1).length;
       const custo = cada.reduce((n, [, x]) => n + x.custo, vezes + trocam * N * 0.1);
       return custo < junta.custo ? { custo, planos: new Map(cada.map(([c, x]) => [c, x.plano])), junta } : { custo: junta.custo, planos: new Map<string, Plano>(), junta };
