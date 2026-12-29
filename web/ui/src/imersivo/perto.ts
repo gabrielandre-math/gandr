@@ -11,6 +11,8 @@ export type Encurta = [number, number, number, number];
 const MINIMO = 0.5;
 /** A seta entre dois vértices, com a ponta e uma folga, sem o peso no meio e com ele. */
 const [SETA, COM_PESO] = [24, 18];
+/** Numa ligação em pé, o peso não sai do meio: a ponta precisa do lugar dela embaixo dele. */
+const PONTA = 14;
 /** Encolher menos do que isto não muda a letra. */
 const VALE = 0.8;
 /** A margem em volta dos vértices, que fica como era. */
@@ -18,6 +20,24 @@ const BEIRA = 48;
 /** Mais vértices do que isto não são comparados dois a dois. */
 const MUITOS = 60;
 const curvas = (c: Cena) => c.pecas.filter((q) => q.tipo === 'linha' && (q.pontos?.length ?? 0) > 2).length;
+/** Quantas setas acabam embaixo de uma nota ou do peso de outra ligação. */
+function pontasTapadas(c: Cena): number {
+  const escritos = c.pecas.flatMap((q) => {
+    if (q.papel === 'etiqueta') return [{ x: q.x! + q.largura! / 2, y: q.y! + q.altura! / 2, w: q.largura!, h: q.altura! }];
+    if (q.tipo !== 'texto') return [];
+    const w = (q.texto ?? '').length * 7.2;
+    return [{ x: q.x! + (q.ancora === 'middle' ? 0 : q.ancora === 'end' ? -w / 2 : w / 2), y: q.y! - 4, w, h: 12 }];
+  });
+  return c.pecas.filter((q) => {
+    if (q.tipo !== 'linha' || !(q.seta || q.setaInicio) || (q.pontos?.length ?? 0) < 2) return false;
+    const [ps, n] = [q.pontos!, q.pontos!.length];
+    const [[x, y], [px, py]] = q.seta ? [ps[n - 1], ps[n - 2]] : [ps[0], ps[1]];
+    const l = Math.hypot(px - x, py - y) || 1;
+    // o meio da ponta, um pouco antes do fim da linha
+    const [mx, my] = [x + ((px - x) * 4) / l, y + ((py - y) * 4) / l];
+    return escritos.some((o) => Math.abs(o.x - mx) < o.w / 2 + 4 && Math.abs(o.y - my) < o.h / 2 + 6);
+  }).length;
+}
 /** Com duas ou mais notas por vértice, alguma que ficava embaixo dele teria de ir para o lado: apertadas, não se sabe de quem elas são. */
 const mudaramDeLado = (a: Cena, b: Cena) => a.pecas.some((q) => /\.r1$/.test(q.chave ?? '')) && a.pecas.some((q, i) => q.tipo === 'texto' && q.ancora !== b.pecas[i].ancora);
 
@@ -58,7 +78,7 @@ export function quantoEncurta(d: Desenho): Encurta | null {
     if (!a || !b || a === b) continue;
     const [dx, dy] = [Math.abs(a.x - b.x), Math.abs(a.y - b.y)];
     const deitada = dx / Math.hypot(dx, dy);
-    const falta = ((a.w + b.w) / 2) * deitada + ((a.h + b.h) / 2) * (1 - deitada) + (q.papel === 'etiqueta' ? (q.largura ?? 0) * deitada + (q.altura ?? 0) * (1 - deitada) + COM_PESO : SETA);
+    const falta = ((a.w + b.w) / 2) * deitada + ((a.h + b.h) / 2) * (1 - deitada) + (q.papel === 'etiqueta' ? (q.largura ?? 0) * deitada + (q.altura ?? 0) * (1 - deitada) + COM_PESO + (m![0].includes('>') ? PONTA * (1 - deitada) : 0) : SETA);
     const tem = Math.hypot(dx * kx, dy * ky);
     if (tem < falta) [kx, ky] = [kx * (dx ? falta / tem : 1), ky * (dy ? falta / tem : 1)];
   }
@@ -67,7 +87,7 @@ export function quantoEncurta(d: Desenho): Encurta | null {
   if (kx * ky > VALE) return [kx, ky, 0, 0];
   const r = desviar(encolher(d, [kx, ky, 0, 0]));
   const era = desviar(c);
-  if (curvas(r) > curvas(era) || mudaramDeLado(era, r)) return null;
+  if (curvas(r) > curvas(era) || pontasTapadas(r) > pontasTapadas(era) || mudaramDeLado(era, r)) return null;
   const pontas = r.pecas.flatMap((q) => {
     if (q.tipo !== 'texto') return [];
     const w = (q.texto ?? '').length * 7.2;

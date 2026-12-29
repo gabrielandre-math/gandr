@@ -571,12 +571,18 @@ function emFases(passos: Passo[], estreita: boolean): Passo[][] {
 
 /** A partir de quantos andares uma árvore fica melhor deitada numa tela deitada. */
 const FUNDA = 7;
+/** Dois nomes de variável, um em cima do outro. */
+function nomesBatem(c: Cena): boolean {
+  const xs = c.pecas.filter((q) => q.tipo === 'texto' && q.chave?.startsWith('nome:') && q.texto).map((q) => { const w = q.texto!.length * 7.4; return { y: q.y!, x: q.x! - (q.ancora === 'middle' ? w / 2 : q.ancora === 'end' ? w : 0), w }; });
+  return xs.some((a, i) => xs.slice(0, i).some((b) => Math.abs(a.y - b.y) < 11 && a.x < b.x + b.w && b.x < a.x + a.w));
+}
 /** O tamanho dos desenhos do núcleo nos passos de uma fase. */
 function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>, encurta: Map<number, Encurta>): Cenas {
   const t: Cenas = { cena: new Map(), dobradas: new Map(), soArvore: new Map(), achatada: new Map(), perto: new Map(), recuada: new Map(), virados: new Map(), comNotas: new Map() };
   const emFila = new Map<number, number>();
   const maisCheio = new Map<number, number>();
   const semDescer = new Set<number>();
+  const semAchatar = new Set<number>();
   const vistos = new Set<unknown>();
   for (const p of passos)
     for (const desenho of p.desenhos) {
@@ -612,6 +618,7 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>, enc
       const colunas = estreita ? deOutroJeito(d) : fundas.has(d.id) ? arvoreDeitada(d) : emDuasColunas(d);
       if (colunas) t.virados.set(d.id, [Math.max(t.virados.get(d.id)?.[0] ?? 0, colunas.largura), Math.max(t.virados.get(d.id)?.[1] ?? 0, colunas.altura)]);
       const baixa = d.forma === 'árvore' ? achatar(agora, estreita) : null;
+      if (baixa && nomesBatem(baixa)) semAchatar.add(d.id);
       if (baixa) t.achatada.set(d.id, [Math.max(t.achatada.get(d.id)?.[0] ?? 0, baixa.largura), Math.max(t.achatada.get(d.id)?.[1] ?? 0, baixa.altura)]);
       const [estreitada, nela] = [estreita ? notasEmbaixo(d) : null, t.comNotas.get(d.id) ?? [0, 0]];
       if (estreitada) t.comNotas.set(d.id, [Math.max(nela[0], estreitada.largura), Math.max(nela[1], estreitada.altura)]);
@@ -623,6 +630,7 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>, enc
       const soltos = fs.reduce((n, f, i) => n + (i === m ? 0 : f.nos.length), 0);
       emFila.set(d.id, soltos > 2 || fs.length > 2 || emFila.get(d.id) === 0 ? 0 : Math.max(emFila.get(d.id) ?? 1, fs[m]?.nos.length ?? 1));
     }
+  for (const id of semAchatar) t.achatada.delete(id);
   // só quando em todos os passos dá, e a árvore fica bem mais estreita
   for (const [id, [w]] of t.comNotas) if (semDescer.has(id) || w > (t.cena.get(id)?.[0] ?? 0) * 0.88) t.comNotas.delete(id);
   // o grafo que em algum passo não vira (as notas que chegam mudam a proporção dele) fica sempre deitado: ele não caberia no lugar do virado

@@ -11,7 +11,7 @@ import { acharPlanos, acharSoNoPlano, blocoDoPlano, blocosDoPlano } from './plan
 import { ehRef, recebidas, variaveisDe, type Desenho, type Passo } from './rastro';
 import { nomeDaChamada, nomeDeObjeto } from './nome';
 import { grafoEmPe } from './emPe';
-import { doLado, emCimaDe, emEscala, type Bloco, type Ordem } from './planta';
+import { doLado, emCimaDe, emEscala, type Bloco, type Folgas, type Ordem } from './planta';
 import { cercoDe, comPapeis, dividir, type Enquadre, enquadrar, type Fixas, juntar, type Montavel, naVaga, planejar, type Plano, quantasMexem, unir, type Vagas } from './vagas';
 import { blocoDaAnonima, blocoDeRecolhidas, blocoDeVariaveis, type CaixaDeVariavel, type VagasDasCaixas, caixasDe, emLinhas, LARGURAS, MAXIMO_DE_CAIXAS, nomesDaAnonima, osQueCabem, recolher, type Recolhida } from './caixas';
 import { atras, cruzam, pelosVaos } from './desvio';
@@ -660,7 +660,7 @@ if (enxuto)
   const formasDasRecolhidas = (rs: Recolhida[]) => (estreita ? [780, 520] : [1300, 800, 500]).map((m) => blocoDeRecolhidas(rs, m, estreita ? 30 : 25));
   /** A faixa da conta, em cima de tudo. */
   const MESA = estreita ? 132 : 146;
-  const folgas = { lados: estreita ? 36 : 110, alto: MESA + 16, maximo: estreita ? 0.95 : 1 };
+  const folgas: Folgas = { lados: estreita ? 36 : 110, alto: MESA + 16, maximo: estreita ? 0.95 : 1 };
   /** Quem já tem um desenho por onde a recursão anda não precisa de outro. */
   // um objeto só, que é o `isto` de todas as chamadas, não diz nada de quem espera: no telefone, onde a trilha não cabe, elas vêm num quadro
   const oMesmo = new Set(passos.flatMap((p) => (p.quadros.length > 1 ? soltos(p) : [])));
@@ -822,10 +822,14 @@ if (enxuto)
       /** Em quantos passos a função de agora segura cada desenho. */
       maos: Map<string, number>;
     }
+    // no telefone, a tabela ou o desenho que só existe num instante do programa não guarda lugar o resto do tempo: a cena se abre para ele e volta
+    const passageiros = new Set(estreita ? [...nasce].flatMap(([x, i]) => (comForma.has(x) && some.get(x)! < N && some.get(x)! - i <= N * 0.04 ? [x] : [])) : []);
+    const temPassageiro = papeisEm.map((s) => passageiros.size > 0 && [...s].some((x) => passageiros.has(x)));
     /** De cada pedaço sem corte e de cada função, os passos que mostram coisas diferentes. */
     const amostra = cortes.slice(1).map((ate, j) => {
       const m = new Map<string, Amostra>();
       const vistos = new Set<string>();
+      const deFora = new Map<string, Passo[]>();
       for (let i = cortes[j]; i < ate; i++) {
         const p = passos[i];
         const c = classeDe(p);
@@ -837,8 +841,11 @@ if (enxuto)
         const chave = oQueMostra(p);
         if (vistos.has(chave)) continue;
         vistos.add(chave);
-        x.passos.push(p);
+        if (temPassageiro[i]) (deFora.get(c) ?? deFora.set(c, []).get(c)!).push(p);
+        else x.passos.push(p);
       }
+      // a função que só aparece com ele é medida com ele
+      for (const [c, ps] of deFora) if (!m.get(c)!.passos.length) m.get(c)!.passos.push(...ps);
       for (const x of m.values())
         if (x.passos.length > 24) {
           // um índice que saiu do vetor volta a ser uma caixa
@@ -1028,12 +1035,13 @@ if (enxuto)
         const base = finais.get(y)?.vs ?? y.vs;
         const vs = unir([base]);
         juntar(vs, [lugar]);
-        const com = (q: Vagas) => planejar(q, pesosDe(x.de, x.ate, q), vista, folgas, true, lugarDoPapel);
+        const com = (q: Vagas, folga = folgas) => planejar(q, pesosDe(x.de, x.ate, q), vista, folga, true, lugarDoPapel);
         if (!base.size) return { y, vs, cabe: true, depois: null };
-        const [antes, depois] = [com(base), com(vs)];
+        const [antes, depois] = [base, vs].map((q) => com(q, { ...folgas, soltas: true }));
         const perde = (z: Plano, papel: string) => z.vs.get(papel)?.formas.get(z.lugares.get(papel)?.id ?? '')?.perde ?? 0;
         const quebra = [...base.keys()].some((papel) => perde(depois, papel) > perde(antes, papel) + 0.08);
-        return { y, vs, depois, cabe: !quebra && (depois.planta.menor >= BOM * 0.88 || depois.planta.menor >= antes.planta.menor * 0.97) };
+        const cabe = !quebra && (depois.planta.menor >= BOM * 0.88 || depois.planta.menor >= antes.planta.menor * 0.97);
+        return { y, vs, cabe, depois: cabe ? com(vs) : null };
       }));
       if (!novas.every((x) => x.cabe)) continue;
       saidaViva = tenta;

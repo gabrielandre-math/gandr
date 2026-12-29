@@ -226,6 +226,8 @@ export interface Folgas {
   alto: number;
   /** O mais perto que a cena chega: uma casa sozinha não enche a tela. */
   maximo: number;
+  /** Os vãos entre as estruturas não cedem: é como se mede se ainda cabe mais uma. */
+  soltas?: boolean;
 }
 /** Uma estrutura menos usada do que isso pode ficar menor do que as outras. */
 const POUCO_USO = 0.34;
@@ -242,7 +244,7 @@ const MAIOR = 1.75;
 export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: Ordem | 'melhor' | 'depressa' = 'melhor', crescer = false, onde?: (i: number) => [number, number] | undefined): Planta {
   const larga = comVaos(pecas, vista, folga, qual, crescer, onde, VAOS[vista.estreita ? 'telefone' : 'pc']);
   // no telefone, antes de a letra ficar difícil, os vãos entre as estruturas cedem (o que fica na cena foi escolhido com os de sempre)
-  if (!vista.estreita || vista.emPe || !crescer || pecas.length < 2 || larga.menor >= LEGIVEL.telefone * 1.06) return larga;
+  if (!vista.estreita || vista.emPe || !crescer || folga.soltas || pecas.length < 2 || larga.menor >= LEGIVEL.telefone * 1.06) return larga;
   const justa = comVaos(pecas, vista, folga, qual, crescer, onde, JUSTOS);
   return justa.nota > larga.nota ? justa : larga;
 }
