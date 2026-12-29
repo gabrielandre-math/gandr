@@ -151,7 +151,10 @@ function comDesvios(c: Cena): Cena {
     if (!m || !nos.has(m[1]) || !nos.has(m[3]) || m[1] === m[3]) return q;
     const so = noCaminho(c.pecas, m[1], m[3]);
     const nosDoMeio = so.filter((o) => !o.vale);
-    if (atras(q.pontos!, nosDoMeio, -2) < 8) {
+    // a curva que já existe para contornar um nó passa a uma folga dele e do que está escrito nele: colada, ela parece sair dele ou chegar nele
+    const raspa = (ps: Ponto[]) => atras(ps, nosDoMeio, 5) + atras(ps, so.filter((o) => o.vale), 0);
+    const colada = q.pontos!.length > 2 && !!q.seta && raspa(q.pontos!) > 8;
+    if (atras(q.pontos!, nosDoMeio, -2) < 8 && !colada) {
       tracos.push(q.pontos!);
       return q;
     }
@@ -159,7 +162,10 @@ function comDesvios(c: Cena): Cena {
     // numa lista, a ligação sai da casa do ponteiro
     const [a, b] = [pesoDe(nos.get(`${de}.p`) ?? nos.get(de)!), pesoDe(nos.get(ate)!)];
     const pontos = arco(a, b, so, tracos, ([x, y]) => x < 2 || y < 2);
-    if (atras(pontos, nosDoMeio, -2) >= atras(q.pontos!, nosDoMeio, -2)) return q;
+    if (colada ? raspa(pontos) > raspa(q.pontos!) * 0.5 : atras(pontos, nosDoMeio, -2) >= atras(q.pontos!, nosDoMeio, -2)) {
+      if (colada) tracos.push(q.pontos!);
+      return q;
+    }
     tracos.push(pontos);
     mudou = true;
     [largura, altura] = [Math.max(largura, ...pontos.map((p) => p[0] + 6)), Math.max(altura, ...pontos.map((p) => p[1] + 6))];
