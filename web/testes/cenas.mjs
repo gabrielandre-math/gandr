@@ -4546,6 +4546,88 @@ escreva(nomes[a]);
   }
 }
 
+// a opção de uma enumeração é um valor na frase, e não um objeto com nome
+{
+  const [{ cenas }] = await cenasDe(`enumeracao Luz { Verde, Amarela, Vermelha }
+classe Sinal { rua: texto; luz: Luz = Luz.Verde; construtor(rua: texto) { isto.rua = rua; } }
+var s = novo Sinal("Norte");
+s.luz = Luz.Amarela;
+se s.luz == Luz.Vermelha { escreva("para"); } senao { escreva("anda"); }
+`);
+  const frases = cenas.map(({ ev }) => ev.frase.join('').trim());
+  confere(frases.some((f) => /luz.* era Verde e agora é Amarela\.$/.test(f)) && !frases.some((f) => /objeto (Verde|Amarela)|aponta para (Verde|Amarela)/.test(f)), 'enumeração: a frase diz a opção de antes e a de agora', frases);
+}
+
+// num dicionário de listas de listas, cada lista de dentro aparece com o que ela guarda
+for (const { onde, cenas } of await cenasDe(`var guias = {"Lia": [["porto", "museu", "praca"], ["farol", "praia", "duna"]], "Ravi": [["feira", "teatro", "parque"]]};
+para cada (g, passeios) em guias { para cada p em passeios { escreva(g, "sai de", p[0]); } }
+`)) {
+  const escritos = new Set(cenas.flatMap((c) => [...c.atores.values()].filter((a) => a.alfa > 0.5).map((a) => a.texto)));
+  confere([...escritos].some((t) => t === 'porto museu praca') && ![...escritos].some((t) => /^\[3\]$|3 itens/.test(t ?? '')), `listas de listas (${onde}): os itens escritos`, [...escritos].slice(0, 40));
+}
+
+// o nome escrito no meio de uma ligação cabe entre os dois vértices
+for (const { onde, cenas } of await cenasDe(`classe Comodo { visto: logico = falso; portas: dicionario<texto, texto> = {:}; }
+var casa: dicionario<texto, Comodo> = {:};
+para cada n em ["sala", "cozinha", "porao", "quarto"] { casa[n] = novo Comodo(); }
+casa["sala"].portas["norte"] = "cozinha";
+casa["sala"].portas["leste"] = "quarto";
+casa["cozinha"].portas["desce"] = "porao";
+var aqui = "sala";
+para cada passo em ["norte", "desce"] { casa[aqui].visto = verdadeiro; aqui = casa[aqui].portas[passo]; }
+escreva(aqui);
+`)) {
+  const { atores } = cenas.at(-2);
+  const pesos = [...atores.values()].filter((a) => ['norte', 'leste', 'desce'].includes(a.texto) && a.alfa > 0.5);
+  const nos = chavesDe({ atores }, /^cena:\d+:o\d+$/).map(([, a]) => a).filter((a) => a.forma !== 'texto' && a.w > 20);
+  const tapados = pesos.filter((p) => nos.some((n) => Math.abs(n.x - p.x) < n.w / 2 + p.texto.length * 2 && Math.abs(n.y - p.y) < n.h / 2));
+  confere(pesos.length >= 3 && nos.length === 4 && !tapados.length, `grafo de objetos (${onde}): o nome da porta fora dos cômodos`, [pesos.length, nos.length, tapados.map((a) => a.texto)]);
+}
+
+// a rua é um objeto numa corrente: a variável que anda por ela tem o nome escrito na ligação que ela é
+for (const { onde, cenas } of await cenasDe(`classe Trilho { vai: inteiro; km: inteiro; mais: Trilho?; construtor(vai: inteiro, km: inteiro, mais: Trilho?) { isto.vai = vai; isto.km = km; isto.mais = mais; } }
+var saem: (Trilho?)[] = vetor(4, nulo);
+funcao liga(a: inteiro, b: inteiro, km: inteiro) { saem[a] = novo Trilho(b, km, saem[a]); }
+liga(0, 1, 7); liga(0, 2, 3); liga(2, 3, 5); liga(1, 3, 1);
+var longe = [0, 99, 99, 99];
+var fila = [0];
+enquanto fila.tamanho() > 0 {
+    var u = fila.removerPrimeiro();
+    var t = saem[u];
+    enquanto t != nulo {
+        se longe[u] + t.km < longe[t.vai] { longe[t.vai] = longe[u] + t.km; fila.adicionar(t.vai); }
+        t = t.mais;
+    }
+}
+escreva(longe);
+`)) {
+  const andam = cenas.filter(({ ev }) => ev.para.passo.desenhos.some((d) => d.pintura?.nasLigacoes?.some(([n]) => n === 't')));
+  const semNome = andam.filter((c) => ![...c.atores.values()].some((a) => a.alfa > 0.5 && /^t(\.|$| )/.test(a.texto)));
+  confere(andam.length > 5 && semNome.length <= 1, `corrente de objetos (${onde}): o nome na ligação`, [andam.length, semNome.length]);
+}
+
+// o objeto que está na tabela e na lista acende nas duas
+{
+  const [{ cenas }] = await cenasDe(`classe Aluno { mat: inteiro; media: real; colide: Aluno? = nulo; atras: Aluno? = nulo; construtor(mat: inteiro, media: real) { isto.mat = mat; isto.media = media; } }
+var tab: (Aluno?)[] = vetor(3, nulo);
+var primeiro: Aluno? = nulo;
+funcao poe(a: Aluno) {
+    var i = a.mat % 3;
+    a.colide = tab[i];
+    tab[i] = a;
+    a.atras = primeiro;
+    primeiro = a;
+}
+poe(novo Aluno(10, 7.5));
+poe(novo Aluno(4, 9.0));
+poe(novo Aluno(3, 6.0));
+var x = primeiro;
+enquanto x != nulo { escreva(x.mat); x = x.atras; }
+`);
+  const duas = cenas.filter(({ ev }) => ev.para.passo.desenhos.filter((d) => d.cena?.pecas.some((q) => q.chave === 'o2')).length === 2);
+  confere(duas.length > 5, 'objeto em duas estruturas: desenhado nas duas', duas.length);
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');
