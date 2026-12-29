@@ -907,10 +907,10 @@ if (enxuto)
       let tentados: string[] = [];
       // a última cena nunca fica só com linhas de texto: o que sobra nela é o resultado
       const doFim = b === cortes.length - 1 && (de === undefined || de === classeDe(ultimo)) ? papeisEm[N - 1] : new Set<string>();
-      // no telefone, o que a linha usa não fica miúdo ao lado do que já foi largado ou ainda nem começou: esses saem juntos, antes de tudo
+      // no telefone, o que a linha usa não fica miúdo ao lado do que já foi largado ou ainda nem começou: esses saem juntos, antes de tudo. O desenho que nasce agora fica: é dele que a linha fala
       if (estreita && plano.planta.menor < 0.36) {
         const parados = podem.filter((x) => !emUso(x) && !plano.fora.has(x));
-        for (const [saem, vale] of [[parados.filter((x) => largados.includes(x)), 1.05], [parados.filter((x) => (comeca.get(x) ?? N) >= cortes[b]), 1.1]] as [string[], number][]) {
+        for (const [saem, vale] of [[parados.filter((x) => largados.includes(x)), 1.05], [parados.filter((x) => (comeca.get(x) ?? N) >= cortes[b] && !(perdeForma(x) && (nasce.get(x) ?? 0) >= cortes[a])), 1.1]] as [string[], number][]) {
           if (!saem.length || (doFim.size && [...doFim].every((y) => plano.fora.has(y) || saem.includes(y)))) continue;
           const sem = planoCom(new Set([...plano.fora, ...saem]));
           if (sem.planta.menor < plano.planta.menor * vale) continue;

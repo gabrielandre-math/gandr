@@ -163,7 +163,8 @@ export const LARGURAS = { pc: [1300, 900, 620, 340, 150], telefone: [1000, 700, 
 /** As caixas com o nome em cima, no espaço que as variáveis ocupam no trecho. */
 export function blocoDeVariaveis(vs: CaixaDeVariavel[], maximo: number, lugar: { w: number; h: number }, escondidas = 0, fixas?: VagasDasCaixas): Bloco {
   const vaga = (c: CaixaDeVariavel) => fixas?.vagas.findIndex((v) => v.nomes.includes(c.nome) && v.w >= c.w - 1) ?? -1;
-  const emVagas = !!fixas && vs.every((c) => vaga(c) >= 0);
+  // a que só ganhou caixa porque a estrutura dela saiu da cena pode ter a vaga de outra: aí elas ficam em fila
+  const emVagas = !!fixas && vs.every((c) => vaga(c) >= 0) && new Set(vs.map(vaga)).size === vs.length;
   // com vagas, uma variável que nasce ou some não empurra as outras
   const { linhas, h } = emLinhas(emVagas ? fixas.vagas.map((v, i): CaixaDeVariavel => {
     const c = vs.find((x) => vaga(x) === i);
