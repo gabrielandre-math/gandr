@@ -886,7 +886,8 @@ if (enxuto)
       const comTudo = daTabela.length ? planoCom(new Set(), { ...folgas, soltas: true }).planta.menor : plano.planta.menor;
       if (daTabela.length && comTudo < (comVetorCurto ? (estreita ? 0.42 : 0.5) : 0.6)) {
         const sem = planoCom(new Set(daTabela));
-        if (sem.planta.menor > comTudo * (comVetorCurto ? 1.1 : comTudo < (estreita ? 0.42 : 0.5) ? 1 : 1.08)) plano = sem;
+        const semEla = planoCom(new Set(daTabela), { ...folgas, soltas: true }).planta.menor;
+        if (semEla > comTudo * (comVetorCurto ? 1.1 : comTudo < (estreita ? 0.42 : 0.5) ? 1 : 1.08)) plano = sem;
       }
       // a lista de um laço que só espera a chamada de dentro é a primeira a ceder o lugar
       const deLaco = [...plano.vs].flatMap(([papel, v]) => ([...v.ids].some((id) => listas.has(id)) && !v.ids.has(OBJETOS) ? [papel] : []));

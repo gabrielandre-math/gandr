@@ -263,7 +263,10 @@ export function recolher(desenho: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
     const escrita = escritaDe(p, t.pelaClasse.has(d.id));
     // poucos itens compridos, como os caminhos de uma fila, usam a largura que sobra
     const maisLetras = (quantos: number) => Math.max(16, Math.min(44, Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / Math.max(1, quantos) / 13.2) - 3));
-    const { w, cabe } = so ? tamanhoDaCasa(t.chaves.get(d.id) || 1, TIRA, 18, 640) : tamanhoDaCasa(Math.min(o.entradas ? 16 : maisLetras(Math.min(3, t.itens.get(d.id) ?? 9)), Math.max(t.letras.get(d.id) || 1, ...(xs.length < 13 ? xs.map((v) => escrita(v).length) : []))), TIRA, 18, 640);
+    const maior = Math.max(t.letras.get(d.id) || 1, ...(xs.length < 13 ? xs.map((v) => escrita(v).length) : []));
+    // no telefone, dois itens inteiros dizem mais do que três cortados
+    const emDois = estreita && !o.entradas && maior > maisLetras(3) && maior <= Math.max(22, maisLetras(2));
+    const { w, cabe } = so ? tamanhoDaCasa(t.chaves.get(d.id) || 1, TIRA, 18, 640) : tamanhoDaCasa(emDois ? maior : Math.min(o.entradas ? 16 : maisLetras(Math.min(3, t.itens.get(d.id) ?? 9)), maior), TIRA, 18, 640);
     const par = o.entradas && !so ? Math.min(150, Math.max(TIRA, larguraDe(t.chaves.get(d.id) || 1, 22) + 16)) : 0;
     const maximo = Math.max(1, t.itens.get(d.id) ?? xs.length);
     const n = Math.min(maximo, Math.max(2, Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / (w + par + VAO_DA_TIRA))));
