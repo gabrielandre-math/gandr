@@ -7,7 +7,7 @@ import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
 import { nosDasPosicoes } from './acesos';
 import { aMaisNaFaixa, acomodarNomes, apelidos, cantoLivre, espacoDe, novo, saidaNoEspaco, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import { andarNosGrafos } from './grafo';
-import { acharPlanos, acharSoNoPlano, blocoDoPlano } from './plano';
+import { acharPlanos, acharSoNoPlano, blocoDoPlano, blocosDoPlano } from './plano';
 import { ehRef, recebidas, variaveisDe, type Desenho, type Passo } from './rastro';
 import { nomeDaChamada, nomeDeObjeto } from './nome';
 import { grafoEmPe } from './emPe';
@@ -585,8 +585,8 @@ if (enxuto)
       ms.push({ papel: paralelos.has(d.id) ? `v:${paralelos.get(d.id)!.map(papelDe).join()}` : papelEm(d, p), formas, peso, ids: juntos.map((x) => x.id) });
     }
     for (const x of planos) {
-      const b = blocoDoPlano(x, p);
-      if (b) ms.push({ papel: 'plano', formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.75 });
+      const formas = blocosDoPlano(x, p, estreita);
+      if (formas.length) ms.push({ papel: 'plano', formas, peso: 0.75 });
     }
     const reta = p.reta && retas.get(p.reta);
     if (reta) {

@@ -18,6 +18,8 @@ const BEIRA = 48;
 /** Mais vértices do que isto não são comparados dois a dois. */
 const MUITOS = 60;
 const curvas = (c: Cena) => c.pecas.filter((q) => q.tipo === 'linha' && (q.pontos?.length ?? 0) > 2).length;
+/** Com duas ou mais notas por vértice, alguma que ficava embaixo dele teria de ir para o lado: apertadas, não se sabe de quem elas são. */
+const mudaramDeLado = (a: Cena, b: Cena) => a.pecas.some((q) => /\.r1$/.test(q.chave ?? '')) && a.pecas.some((q, i) => q.tipo === 'texto' && q.ancora !== b.pecas[i].ancora);
 
 /** Quanto as ligações podem chegarPerto sem que um vértice, a nota dele ou o peso de uma ligação encoste no do lado. Nada quando ele não pode mudar. */
 export function quantoEncurta(d: Desenho): Encurta | null {
@@ -64,7 +66,8 @@ export function quantoEncurta(d: Desenho): Encurta | null {
   // uma ligação reta que teria de dar a volta diz menos do que a letra maior
   if (kx * ky > VALE) return [kx, ky, 0, 0];
   const r = desviar(encolher(d, [kx, ky, 0, 0]));
-  if (curvas(r) > curvas(desviar(c))) return null;
+  const era = desviar(c);
+  if (curvas(r) > curvas(era) || mudaramDeLado(era, r)) return null;
   const pontas = r.pecas.flatMap((q) => {
     if (q.tipo !== 'texto') return [];
     const w = (q.texto ?? '').length * 7.2;

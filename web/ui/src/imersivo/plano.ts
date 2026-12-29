@@ -6,7 +6,7 @@
 // dois vértices, não vão para o plano.
 import { novo, type Ator, type Atores } from './arranjo';
 import { numeroCurto } from './nome';
-import type { Bloco } from './planta';
+import { emEscala, type Bloco } from './planta';
 import { ehRef, variaveisDe, ordemDe, type Desenho, type Passo, type Valor } from './rastro';
 
 interface Ponto {
@@ -539,13 +539,20 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
   });
 }
 
-const LADO = 420;
+/** O lado do plano, e o dele no telefone quando falta lugar: os pontos chegam perto, e os nomes continuam do mesmo tamanho. */
+const [LADO, LADO_CURTO] = [420, 330];
 const CASA_DO_TABULEIRO = 76;
-export function blocoDoPlano(plano: Plano, p: Passo): Bloco | null {
+export function blocosDoPlano(plano: Plano, p: Passo, estreita: boolean): Bloco[] {
+  const b = blocoDoPlano(plano, p);
+  if (!b) return [];
+  const curto = estreita && !plano.casas ? blocoDoPlano(plano, p, LADO_CURTO) : null;
+  return [b, ...(curto ? [{ ...curto, id: 'curto', perde: 0.05 }] : []), ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))];
+}
+export function blocoDoPlano(plano: Plano, p: Passo, lado = LADO): Bloco | null {
   const ps = plano.pontos(p).filter(finito);
   // o lugar é dele do começo ao fim, enquanto o que ele mostra existe
   if (!ps.length && !plano.tracos?.(p).length) return null;
-  return plano.casas ? tabuleiro(plano, ps) : noPlano(plano, ps, p);
+  return plano.casas ? tabuleiro(plano, ps) : noPlano(plano, ps, p, lado);
 }
 
 /** Cada par numa casa de um quadriculado, a linha de cima para baixo. */
@@ -575,12 +582,12 @@ function tabuleiro(plano: Plano, ps: Ponto[]): Bloco {
   };
 }
 
-function noPlano(plano: Plano, ps: Ponto[], p: Passo): Bloco {
+function noPlano(plano: Plano, ps: Ponto[], p: Passo, lado: number): Bloco {
   const [x0, x1, y0, y1] = plano.limites;
   // com medidas muito diferentes nos dois eixos, cada um tem a escala dele
   const [dx, dy] = [x1 - x0 || 1, y1 - y0 || 1];
   const iguais = Math.max(dx, dy) < Math.min(dx, dy) * 4 || x1 === x0 || y1 === y0;
-  const [kx, ky] = iguais ? [LADO / Math.max(x1 - x0, y1 - y0), LADO / Math.max(x1 - x0, y1 - y0)] : [LADO / dx, (LADO * 0.75) / dy];
+  const [kx, ky] = iguais ? [lado / Math.max(x1 - x0, y1 - y0), lado / Math.max(x1 - x0, y1 - y0)] : [lado / dx, (lado * 0.75) / dy];
   const [w, h] = [Math.max(170, (x1 - x0) * kx), Math.max(170, (y1 - y0) * ky)];
   const [W, H] = [w + 190, h + 170];
   const muitos = ps.length > 14;
@@ -627,8 +634,8 @@ function noPlano(plano: Plano, ps: Ponto[], p: Passo): Bloco {
       for (const q of ps) {
         const [px, py] = em(q);
         const usa = q.nomes.length > 0;
-        const lado = q.quadrado && q.numero ? 40 : muitos ? 18 : 28;
-        m.set(`${c}:${q.k}`, novo({ forma: q.quadrado ? 'bloco' : 'disco', x: px, y: py, w: lado, h: lado, esp: 10, r: 5, usado: usa ? 1 : q.usado ? 0.7 : 0, camada: q.quadrado ? 1 : 0, ...(q.numero && lado > 18 ? { texto: q.numero, tam: q.quadrado ? 26 : 24 } : {}) }));
+        const largo = q.quadrado && q.numero ? 40 : muitos ? 18 : 28;
+        m.set(`${c}:${q.k}`, novo({ forma: q.quadrado ? 'bloco' : 'disco', x: px, y: py, w: largo, h: largo, esp: 10, r: 5, usado: usa ? 1 : q.usado ? 0.7 : 0, camada: q.quadrado ? 1 : 0, ...(q.numero && largo > 18 ? { texto: q.numero, tam: q.quadrado ? 26 : 24 } : {}) }));
         if (muitos && !usa) continue;
         // o nome fica do lado de fora do desenho primeiro, longe das ligações
         const s = px >= meio ? 1 : -1;
