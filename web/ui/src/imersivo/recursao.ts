@@ -17,7 +17,7 @@ interface Chamada {
   /** Os parâmetros que são um valor simples, com o que cada um recebeu. */
   recebeu: Map<string, string>;
   /** Os que são um vetor pequeno de valores simples: qual vetor e o que havia nele. */
-  vetores: Map<string, { ref: number; texto: string }>;
+  vetores: Map<string, { ref: number; texto: string; nomes: string[] }>;
   comObjeto: boolean;
   /** Em que momento ela começou, quando terminou e o que devolveu. */
   nasce: number;
@@ -30,6 +30,8 @@ interface Chamada {
 }
 export interface ArvoreDeChamadas {
   raizes: Chamada[];
+  /** Os vetores que o programa entregou às primeiras chamadas, escritos no cartão delas. */
+  daRaiz: number[];
   /** As que entram no desenho. */
   dela: Set<Chamada>;
   /** O desenho com todas cabe num quadro. Sem isso, só existe o do caminho aberto. */
@@ -66,11 +68,60 @@ const MUITAS = { total: 34, folhas: 12, andares: 7 };
 /** No desenho do caminho aberto: as irmãs lado a lado e os andares, os últimos quando há mais. */
 const NO_CAMINHO = { irmas: 5, linhas: 6, desce: 80 };
 
+/** Mais letras do que isso não cabem no cartão de uma chamada. */
+const NO_CARTAO = 31;
+/** `Rita`: por que nome cada item se reconhece, quando ele é uma tupla, um registro ou um texto. */
+function nomeDoItem(v: Valor, montao: Montao): string | null {
+  const o = ehRef(v) ? montao[String(v.ref)] : undefined;
+  const dentro = !o ? [v] : o.tipo === 'tupla' ? o.itens : o.campos ? Object.values(o.campos) : undefined;
+  if (!dentro || (o && dentro.some(ehRef))) return null;
+  return (dentro.find((x) => x.tipo === 'texto') ?? dentro[0])?.texto?.replace(/^["`]|["`]$/gu, '') || null;
+}
+/** Os nomes numa linha só; sem lugar, cada um fica com as primeiras letras. */
+function emLinha(nomes: string[]): string | null {
+  if (nomes.some((n) => !n || /\s/.test(n))) return null;
+  const cabem = Math.floor((NO_CARTAO + 1) / nomes.length) - 1;
+  const inteiro = nomes.join(' ');
+  if (inteiro.length <= NO_CARTAO) return inteiro;
+  return cabem < 3 ? null : nomes.map((n) => (n.length > cabem ? `${n.slice(0, cabem - 1)}.` : n)).join(' ');
+}
 /** `8 3 5`: o que há num vetor pequeno, sem os colchetes. */
 function emCasas(v: Valor, montao: Montao): string | null {
   const c = ehRef(v) ? montao[String(v.ref)] : undefined;
-  if (!c?.itens || c.tipo !== 'vetor' || c.itens.length > 8 || c.itens.some((x) => ehRef(x) || (x.texto ?? '').length > 4)) return null;
+  if (!c?.itens || c.tipo !== 'vetor' || c.itens.length > 8) return null;
+  if (c.itens.some((x) => ehRef(x) || (x.texto ?? '').length > 4)) return emLinha(c.itens.map((x) => nomeDoItem(x, montao) ?? ''));
   return c.itens.map((x) => x.texto ?? '').join(' ') || '[]';
+}
+/** `[("Beto", 9), Jogo(nome: "Pong", ano: 1972)]` são Beto e Pong. O texto da conta pode vir cortado; aí a memória tem o vetor inteiro. */
+function devolvidoEmNomes(todo: string, ps: Passo[], recebido: { ref: number; nomes: string[] }): string | undefined {
+  const itens: string[] = [''];
+  let [fundura, aspas] = [0, false];
+  for (const c of todo.slice(1)) {
+    if (c === '"') aspas = !aspas;
+    if (!aspas && /[([{]/.test(c)) fundura++;
+    if (!aspas && /[)\]}]/.test(c) && --fundura < 0) break;
+    if (!aspas && !fundura && c === ',') itens.push('');
+    else itens[itens.length - 1] += c;
+  }
+  const cortado = /(?:…|\.{3})\]?$/.test(todo);
+  if (cortado && !/"[^"]*"/.test(itens[itens.length - 1])) itens.pop();
+  // um objeto se escreve pelo nome da classe e o que há nele
+  if (!itens.length || !itens.every((t) => /^\s*(?:"|\(|\p{Lu}[\p{L}\d_]*[ (])/u.test(t))) return undefined;
+  const nomes = itens.map((t) => /"([^"]*)"/.exec(t)?.[1] ?? /(?:[(:]\s*)([^\s,)]+)/.exec(t)?.[1] ?? '');
+  const fecha = (xs: string[]) => { const r = emLinha(xs); return r && `[${r}]`; };
+  if (!cortado || nomes.length === recebido.nomes.length) return fecha(nomes) ?? undefined;
+  // falta um só: é o que o pedaço tinha e ainda não apareceu
+  const faltam = recebido.nomes.slice();
+  for (const n of nomes) if (faltam.includes(n)) faltam.splice(faltam.indexOf(n), 1);
+  if (faltam.length === 1) return fecha([...nomes, faltam[0]]) ?? undefined;
+  for (const p of ps)
+    // o último que nasceu do tamanho do pedaço
+    for (const [id, o] of Object.entries(p.montao).sort((a, b) => Number(b[0]) - Number(a[0]))) {
+      if (o.tipo !== 'vetor' || o.itens?.length !== recebido.nomes.length || Number(id) === recebido.ref) continue;
+      const xs = o.itens.map((x) => nomeDoItem(x, p.montao) ?? '');
+      if (nomes.every((n, i) => n === xs[i])) return fecha(xs) ?? undefined;
+    }
+  return fecha([...nomes, '…']) ?? undefined;
 }
 const semColchetes = (t: string) => /^\[(.*)\]$/.exec(t)?.[1].replaceAll(', ', ' ') || t;
 
@@ -151,7 +202,7 @@ export function anotarRecursao(passos: Passo[], evs: Acontecimento[], linhaDo: (
         recebeu: new Map(vs.filter((v) => !ehRef(v.valor) && v.valor.tipo !== 'nulo').map((v) => [v.nome, v.valor.texto ?? ''])),
         vetores: new Map(vs.flatMap((v) => {
           const texto = emCasas(v.valor, montao);
-          return texto === null ? [] : [[v.nome, { ref: v.valor.ref!, texto }]];
+          return texto === null ? [] : [[v.nome, { ref: v.valor.ref!, texto, nomes: montao[String(v.valor.ref)].itens!.map((x) => nomeDoItem(x, montao) ?? '') }]];
         })),
         deQuem: new Map([...(ev.para.passo.quadros[n - 1]?.variaveis ?? []), ...(n === 1 ? ev.para.passo.globais : [])].filter((v) => !ehRef(v.valor) && v.valor.tipo !== 'nulo').map((v) => [v.nome, v.valor.texto ?? ''])),
         guardaEm: quemGuarda(linhaDo(ev.de.passo), ev.para.andares[n]?.funcao ?? ''),
@@ -163,7 +214,8 @@ export function anotarRecursao(passos: Passo[], evs: Acontecimento[], linhaDo: (
     } else if (ev.marco === 'retorno') {
       agora++;
       const c = pilha[pilha.length - 1];
-      const v = c?.vetores.size && /^\[/.test(ev.todo ?? '') ? ev.todo : ev.valor;
+      const lista = !!c?.vetores.size && /^\[/.test(ev.todo ?? '');
+      const v = lista ? (devolvidoEmNomes(ev.todo!, [ev.de.passo, ev.para.passo], [...c.vetores.values()][0]) ?? ev.todo) : ev.valor;
       if (c && v !== undefined) c.valor ??= v === 'verdadeiro' ? 'V' : v === 'falso' ? 'F' : v;
       if (c) c.acaba ||= agora;
       while (pilha.length > Math.max(0, n)) pilha.pop()!.acaba ||= agora;
@@ -239,7 +291,7 @@ function montar(todas: Chamada[], doLaco: Set<string>): ArvoreDeChamadas | null 
   const letras = Math.max(...dela.map(letrasDe));
   const largura = (c: Chamada) => Math.max(50, (pedaco ? letrasDe(c) : letras) * 24 * 0.6 + 24);
   const valor = Math.max(0, ...dela.map((c) => (devolveu(c) === undefined ? (c.valor ?? '').length : 0)));
-  if (valor > 11 || letras > 31) return null;
+  if (valor > 11 || letras > NO_CARTAO) return null;
   const aoLado = (valor ? valor * 22 * 0.6 + 14 : 0) + 20;
   const lugares: ArvoreDeChamadas['lugares'] = new Map();
   let [w, h, folhas, total, andares, inteira] = [0, 0, 0, 0, 0, valor <= 8];
@@ -294,7 +346,7 @@ function montar(todas: Chamada[], doLaco: Set<string>): ArvoreDeChamadas | null 
   const simples = funcao.split('.').pop()!;
   const titulo = !volta && mostra.length === (pedaco ? dela[0].vetores.size + nomes.length : nomes.length) ? `chamadas de ${simples}(${mostra.join(', ')})` : `chamadas de ${simples}: ${escreve.join(', ')}`;
   return {
-    raizes, dela: new Set(dela), inteira, juntas, escrito, dentro: (c) => devolveu(c) !== undefined, largura, lugares, w, h: h + 44,
+    raizes, daRaiz: pedaco ? raizes.map((c) => c.vetores.get(pedaco)!.ref) : [], dela: new Set(dela), inteira, juntas, escrito, dentro: (c) => devolveu(c) !== undefined, largura, lugares, w, h: h + 44,
     galho: (c) => (comNome && grupos.length && (c.pai?.funcao === funcao) ? c.guardaEm : undefined),
     caminho: { passo, linhas, beira, colunas: { caminho: lado, largo }, h: (linhas - 1) * NO_CAMINHO.desce + ALTO + 44 },
     larguraDoCaminho: (colunas) => Math.max(beira + colunas * passo - 28, larguraDe(titulo.length + (andares > linhas ? 22 : inteira ? 0 : 10), 20)),

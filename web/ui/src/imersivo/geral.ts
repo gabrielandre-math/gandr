@@ -241,7 +241,7 @@ if (enxuto)
       const noVertice = nosVertices(p);
       const daAnonima = nomesDaAnonima(p);
       const naFicha = nasFichas(p, fichas);
-      const cs = caixasDe(p, (id) => !daRepetida.has(id) && (naFicha.has(id) || soNoPlano.has(id) || guardados.has(id) || !!comLugar?.has(id)), estreita, ordem).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
+      const cs = caixasDe(p, (id) => !daRepetida.has(id) && (naFicha.has(id) || soNoPlano.has(id) || guardados.has(id) || !!comLugar?.has(id)), estreita, ordem, undefined, nasLinhas(p)).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
       nomesDasCaixas.set(p, cs.map((c) => c.nome));
       const classe = classeDe(p);
       const v = vazios.get(classe) ?? { passos: [], vezes: 0, vazio: null, total: 0 };
@@ -333,7 +333,8 @@ if (enxuto)
     // quem volta a falar pode ter acabado de receber a primeira estrutura dele
     if (!ds?.length) return desenhosDe.get(p) ?? p.desenhos.filter((d) => !d.espera && !noCartao(p, d.id));
     // entre dois passos: as mesmas estruturas de quem está falando, com o conteúdo de agora
-    return ds.map((d) => tabelaInteira(p.desenhos.find((x) => x.id === d.id && x.forma === d.forma) ?? d, p)).filter((d) => p.montao[String(d.id % 1e9)] || d.cena);
+    const daVolta = p.desenhos.filter((d) => d.devolvido && !ds.some((x) => x.id === d.id));
+    return [...ds.map((d) => tabelaInteira(p.desenhos.find((x) => x.id === d.id && x.forma === d.forma) ?? d, p)).filter((d) => p.montao[String(d.id % 1e9)] || d.cena), ...daVolta];
   };
   const temObjetos = (p: Passo) => !!comLugar && soltos(p).some((id) => comLugar.has(id));
 
@@ -741,7 +742,7 @@ if (enxuto)
       const comNo = new Set(nosDasPosicoes(p).filter((x) => x.vetor.id === d.id).map((x) => x.k));
       return (d.apontados ?? []).filter((a) => a.eixo === 0 && comNo.has(a.valor)).map((a) => a.nome);
     }));
-    const caixas = caixasDe(p, (id) => seguros.has(id) || soNoPlano.has(id) || (tem && guardados.has(id)) || (tem && !!comLugar?.has(id)), estreita, ordem, comNome).filter((c) => !noVertice.has(c.nome) && !nosNos.has(c.nome) && !vista.semCaixa?.includes(c.nome));
+    const caixas = caixasDe(p, (id) => seguros.has(id) || soNoPlano.has(id) || (tem && guardados.has(id)) || (tem && !!comLugar?.has(id)), estreita, ordem, comNome, nasLinhas(p)).filter((c) => !noVertice.has(c.nome) && !nosNos.has(c.nome) && !vista.semCaixa?.includes(c.nome));
     const soltas = caixas.filter((c) => !daAnonima.has(c.nome));
     const cs = asQueCabem(soltas, p);
     if (soltas.length < caixas.length) ms.push({ papel: 'anonima', formas: (estreita ? [maximo, 620, 460] : [maximo]).map((m, i) => ({ ...blocoDaAnonima([...daAnonima].flatMap((n) => caixas.filter((c) => c.nome === n)), m, cortar(p.pronta?.nome ?? nomeDaChamada(p, p.quadros.length - 1), 24)), ...(i && { id: `a${m}` }) })) });
@@ -974,9 +975,19 @@ if (enxuto)
     };
     const ks = dividir(cortes, (a, b) => melhorDe(a, b).custo, preco);
     // as chamadas de uma recursão que se divide só entram quando a letra do resto continua boa ou quase não muda
-    const pedacos = ks.slice(1).map((b, j) => ({ de: cortes[ks[j]], ate: cortes[b], ...melhorDe(ks[j], b) }));
+    const pedacos = ks.slice(1).map((b, j) => ({ de: cortes[ks[j]], ate: cortes[b], amostras: amostra.slice(ks[j], b), ...melhorDe(ks[j], b) }));
     const finais = new Map<Plano, Plano>();
     if (recursao) {
+      // o vetor que a primeira chamada recebeu está escrito no cartão dela: sem lugar para os dois, e se ninguém muda ele, ele vira uma linha
+      const noCartao = new Set(recursao.daRaiz.filter((id) => passos.every((p) => !p.desenhos.find((d) => d.id === id)?.marcas?.escritas.length)).map(papelDe));
+      const semRepetir = new Map<Plano, Plano>();
+      for (const x of pedacos)
+        for (const [c, y] of x.planos.size ? [...x.planos] : [[undefined, x.junta.plano] as const]) {
+          const saem = [...y.vs.keys()].filter((papel) => noCartao.has(papel));
+          if (!saem.length) continue;
+          const fora = new Set([...y.fora, ...saem]);
+          semRepetir.set(y, { ...y, fora, vs: unir(x.amostras.flatMap((m) => (c === undefined ? [...m.values()] : m.has(c) ? [m.get(c)!] : [])).map((q) => vagasDe(q, fora))) });
+        }
       const com = (x: Plano, { w, h }: { w: number; h: number }) => {
         const vs = unir([x.vs]);
         juntar(vs, [formasDasChamadas({ w, h, letra: 0.8, por() {} })]);
@@ -984,9 +995,10 @@ if (enxuto)
       };
       const usam = pedacos.flatMap((x) => (x.planos.size ? [...x.planos.values()] : [x.junta.plano]));
       // a árvore inteira ou, se ela não couber com letra de ler, só o caminho aberto
-      for (const como of ['todas', 'largo', 'caminho'] as const) {
+      const jeitos = [false, true].flatMap((sem) => (sem && !semRepetir.size ? [] : (['todas', 'largo', 'caminho'] as const).map((como) => ({ como, sem }))));
+      for (const { como, sem } of jeitos) {
         if (chamadasEm || (como === 'todas' && !recursao.inteira)) continue;
-        const novas = usam.map((x) => ({ x, ...com(x, como === 'todas' ? recursao : { w: recursao.larguraDoCaminho(recursao.caminho.colunas[como]), h: recursao.caminho.h }) }));
+        const novas = usam.map((y) => ({ y, x: (sem && semRepetir.get(y)) || y })).map(({ y, x }) => ({ y, x, ...com(x, como === 'todas' ? recursao : { w: recursao.larguraDoCaminho(recursao.caminho.colunas[como]), h: recursao.caminho.h }) }));
         const cabem = novas.every(({ x, vs, pesos }) => {
           const { menor } = planejar(vs, pesos, vista, folgas, false, lugarDoPapel).planta;
           // a coluna a mais só vale quando não tira lugar das estruturas
@@ -1000,7 +1012,7 @@ if (enxuto)
         });
         if (!cabem) continue;
         chamadasEm = como;
-        for (const { x, vs, pesos } of novas) finais.set(x, { ...planejar(vs, pesos, vista, folgas, true, lugarDoPapel), fora: x.fora });
+        for (const { y, x, vs, pesos } of novas) finais.set(y, { ...planejar(vs, pesos, vista, folgas, true, lugarDoPapel), fora: x.fora });
       }
       // sem lugar para nenhuma das duas, ela fica para o fim, quando as estruturas de dentro já saíram
       if (!chamadasEm && recursao.inteira) chamadasEm = 'no fim';
@@ -1032,7 +1044,7 @@ if (enxuto)
       if (!novas.every((x) => x.cabe)) continue;
       saidaViva = tenta;
       for (const { y, vs, depois } of novas) {
-        if (finais.has(y) && depois) finais.set(y, { ...depois, fora: y.fora });
+        if (finais.has(y) && depois) finais.set(y, { ...depois, fora: finais.get(y)!.fora });
         else y.vs = vs;
       }
       break;
@@ -1073,7 +1085,7 @@ if (enxuto)
     const emPe = (forma?: string) => /^p/.test(forma ?? '');
     /** O plano com essas formas, se a letra não perde demais com elas. */
     const comFormas = ({ y, antes, pesos }: (typeof usados)[number], quais: Fixas) => {
-      const depois = { ...planejar(antes.vs, pesos, vista, folgas, true, lugarDoPapel, quais), fora: y.fora };
+      const depois = { ...planejar(antes.vs, pesos, vista, folgas, true, lugarDoPapel, quais), fora: antes.fora };
       // deitado ou em pé é o que mais muda a cara de um vetor ou de uma tabela: para isso a letra cede mais
       const virou = [...depois.lugares].some(([papel, l]) => emPe(l.id) !== emPe(antes.lugares.get(papel)?.id));
       const quebrou = [...depois.lugares].some(([papel, l]) => (y.vs.get(papel)?.formas.get(l.id)?.perde ?? 0) > (y.vs.get(papel)?.formas.get(antes.lugares.get(papel)?.id ?? '')?.perde ?? 9) + (virou ? 0.4 : 0.2));
