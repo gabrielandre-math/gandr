@@ -500,7 +500,7 @@ fn dicionario_aberto(r: &Retrato, g: &Grade) -> Option<Json> {
     };
     let linhas = xs.iter().map(|(_, v)| match v {
         Visto::Ref(id) => match r.caixa(*id) {
-            Some(Caixa::Vetor(ys)) if ys.iter().all(|y| simples(y) || tupla(y) || ficha(y)) => {
+            Some(Caixa::Vetor(ys)) if ys.iter().all(|y| lista_curta(y) || tupla(y) || ficha(y)) => {
                 Some(*id)
             }
             _ => None,

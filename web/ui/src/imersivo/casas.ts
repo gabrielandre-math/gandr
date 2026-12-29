@@ -149,7 +149,7 @@ function abrirDicionarios(passos: Passo[]) {
       const dentro = xs.map(([, x]) => (ehRef(x) ? p.montao[String(x.ref)] : undefined));
       v.pares &&= dentro.every((o) => !!o?.entradas && o.entradas.every(([k, x]) => !ehRef(k) && !ehRef(x)));
       v.linhas = Math.max(v.linhas, xs.length);
-      v.fichas ||= dentro.some((o) => o?.itens?.some((x) => ehRef(x) && p.montao[String(x.ref)]?.campos));
+      v.fichas ||= dentro.some((o) => o?.itens?.some((x) => ehRef(x) && (p.montao[String(x.ref)]?.campos || p.montao[String(x.ref)]?.tipo === 'vetor')));
       if (v.listas) v.colunas = Math.max(v.colunas, ...dentro.map((o) => o?.itens?.length ?? 0));
       if (!v.pares) continue;
       const assim = `${d.id}/${dentro.map((o) => o!.entradas!.map(([k]) => k.texto).join()).join('/')}`;
@@ -227,7 +227,10 @@ function abrirDicionarios(passos: Passo[]) {
 /** A linha de uma tabela que guarda objetos: cada casa tem o que ele guarda, `Ana 5550-2000`. O objeto já está ali, e não ganha outro cartão. */
 function linhaDeFichas(p: Passo, linha: number, id: number): number {
   const itens = (p.montao[String(linha)]?.itens ?? []).map((v): Valor => {
-    const campos = ehRef(v) ? p.montao[String(v.ref)]?.campos : undefined;
+    const dentro = ehRef(v) ? p.montao[String(v.ref)] : undefined;
+    // uma lista dentro da lista é um item só: `Iris Joca Kely`
+    if (dentro?.tipo === 'vetor') return { tipo: 'ficha', texto: dentro.itens!.map((x) => semAspas(x.texto ?? '')).join(' ') || '[]' };
+    const campos = dentro?.campos;
     if (!campos) return v;
     p.cobertas = [...(p.cobertas ?? []), v.ref!];
     const texto = Object.values(campos).flatMap((x) => (ehRef(x) ? (p.montao[String(x.ref)]?.itens ?? []) : [x])).filter((x) => x.tipo !== 'nulo').map((x) => semAspas(x.texto ?? '')).join(' ');
