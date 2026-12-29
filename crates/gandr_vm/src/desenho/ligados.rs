@@ -1078,12 +1078,29 @@ impl<'a> Ctx<'a> {
         let desta = |d: &&&Dona| d.nomes.iter().any(|n| n == "isto");
         let raizes: BTreeSet<u64> = ligas.keys().map(|&n| grupos.achar(n)).collect();
         let mut sem_dona: Vec<u64> = Vec::new();
+        let aqui_em = |r: u64, grupos: &mut Grupos| {
+            soltos.iter().any(|s| !s.espera && grupos.achar(s.no) == r)
+        };
+        // As peças que só as chamadas em espera seguram: a estrutura nova que
+        // elas montam. O nó que a de agora acabou de criar é mais uma delas, e
+        // não um pedaço da velha.
+        let em_obra: Vec<u64> = match self.cena {
+            true => raizes
+                .iter()
+                .copied()
+                .filter(|r| !do_grupo.contains_key(r) && !aqui_em(*r, &mut grupos))
+                .collect(),
+            false => Vec::new(),
+        };
         for r in raizes {
             if do_grupo.contains_key(&r) {
                 continue;
             }
             let Some(classe) = familia(r) else { continue };
-            let aqui = soltos.iter().any(|s| !s.espera && grupos.achar(s.no) == r);
+            let aqui = aqui_em(r, &mut grupos)
+                && !em_obra
+                    .iter()
+                    .any(|&o| familia(o).is_some_and(|c| parentes(classe, c)));
             let das_donas: Vec<u64> = do_grupo
                 .iter()
                 .filter(|(&g, _)| familia(g).is_some_and(|c| parentes(classe, c)))
