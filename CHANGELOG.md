@@ -37,7 +37,9 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 - **O editor no celular.** Uma parte por vez na tela inteira, com uma barra embaixo para trocar entre código, enunciado, saída e passos. Com o teclado aberto, uma fileira de teclas traz chaves, parênteses, ponto e vírgula, Tab, setas e desfazer. No passo a passo o código fica em cima e a memória embaixo. Antes a barra do alto se atropelava e sobravam 2 linhas de código com o teclado aberto.
 - **Menos espera na internet lenta.** Numa conexão de 1,6 Mbps, o primeiro programa roda 16 segundos depois de abrir o link; eram 34. A cópia para usar sem internet só começa depois disso e não baixa de novo o que já chegou: a primeira visita inteira caiu de 7,1 MB para 4,5 MB. O rodapé mostra quanto falta.
 - **Navegador antigo ou internet que cai têm aviso**, com o que fazer e um botão de tentar de novo. Antes a tela ficava em "carregando o editor".
-- **Relatar um problema.** Um botão no rodapé e no menu mostra tudo o que vai no relato e abre o GitHub já preenchido, ou copia o texto. O código só vai se a pessoa quiser, e nunca o de uma prova.
+- **O alto da tela.** Executar, Passo a passo e Assistir ficam num grupo só, com o fundo que acompanha o mouse. Rodando, o Executar vira Parar no mesmo lugar. O que aparecia duas vezes saiu, e em janelas estreitas os botões encolhem antes de cobrir o nome do projeto.
+- **A Entrada só abre quando precisa.** Sem `leia` no programa ela fica recolhida, e abre sozinha quando aparece um.
+- **Relatar um problema.** Um item no menu Mais mostra tudo o que vai no relato e abre o GitHub já preenchido, ou copia o texto. O código só vai se a pessoa quiser, e nunca o de uma prova.
 - **Link para um exercício.** "Copiar link" no exercício dá um endereço que abre direto nele, para o professor mandar à turma.
 - **Letras mais legíveis.** Todas as famílias de cores passam em 4,5 para 1 de contraste, no claro e no escuro, e a menor letra subiu de 9 para 11 px.
 

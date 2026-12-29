@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../ui/src/estilo.css'), 'utf8');
+const aqui = dirname(fileURLToPath(import.meta.url));
+const css = ['estilo.css', 'componentes/botoes.css'].map((f) => readFileSync(join(aqui, '../ui/src', f), 'utf8')).join('\n');
 const temas = css.slice(css.indexOf(':root,'), css.indexOf('html,\nbody')).replace(/\/\*[\s\S]*?\*\//g, '');
 const blocos = [...temas.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({ nome: m[1].trim().split('\n').at(-1), cores: Object.fromEntries([...m[2].matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((c) => [c[1], c[2]])) }));
 const claro = blocos[0].cores;
@@ -33,7 +34,7 @@ for (const { nome, cores } of blocos) {
   }
 }
 // o Executar tem letra branca no claro e no escuro: parado, com o mouse em cima e apertado
-for (const nome of ['rodar-fundo', 'rodar-fundo-2', 'rodar-fundo-3']) {
+for (const nome of ['rodar', 'rodar-2', 'rodar-3']) {
   const valores = [...css.matchAll(new RegExp(`--${nome}: (#[0-9a-f]{6});`, 'g'))].map((m) => m[1]);
   total++;
   if (valores.length && valores.every((v) => contraste(v, '#ffffff') >= 4.5)) continue;

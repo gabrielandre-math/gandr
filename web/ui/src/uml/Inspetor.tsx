@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, type ReactNode, type KeyboardEvent } from 'react';
 import type React from 'react';
 import { Plus, Trash2, Underline, Italic, ArrowLeftRight, Spline, LogOut } from 'lucide-react';
-import { BotaoIcone, Botao } from '../componentes/ui';
+import { BotaoIcone, Botao, Marcar, Selecao } from '../componentes/ui';
 import {
   type Diagrama,
   type No,
@@ -165,9 +165,7 @@ function InspetorNo({ d, n, mudar, refNome }: { d: Diagrama; n: No; mudar: Mudar
       <p className="insp-titulo">{nomeDaForma(n.forma)}</p>
       {n.forma === 'fragmento' ? (
         <Campo rotulo="Operador">
-          <select className="insp-entrada" value={n.nome} onChange={(e) => { const v = e.target.value; mudarNo((m) => { m.nome = v; }); }}>
-            {OPERADORES.map((o) => <option key={o} value={o}>{o}</option>)}
-          </select>
+          <Selecao rotulo="Operador" larga tamanho="p" valor={n.nome} opcoes={OPERADORES.map((o) => ({ valor: o, rotulo: o }))} aoMudar={(v) => mudarNo((m) => { m.nome = v; })} />
         </Campo>
       ) : !SEM_NOME.has(n.forma) || n.nome ? (
         <Campo rotulo={n.forma === 'nota' ? 'Texto' : 'Nome'}>
@@ -206,16 +204,10 @@ function InspetorNo({ d, n, mudar, refNome }: { d: Diagrama; n: No; mudar: Mudar
       {(n.forma === 'classe' || n.forma === 'objeto') && (
         <div className="insp-marcas">
           {n.forma === 'classe' && (
-            <label className="insp-marca">
-              <input type="checkbox" checked={!!n.italico} onChange={(e) => { const v = e.target.checked; mudarNo((m) => { if (v) m.italico = true; else delete m.italico; }); }} />
-              Abstrata
-            </label>
+            <Marcar marcado={!!n.italico} aoMudar={(v) => mudarNo((m) => { if (v) m.italico = true; else delete m.italico; })}>Abstrata</Marcar>
           )}
           {n.forma === 'objeto' && (
-            <label className="insp-marca">
-              <input type="checkbox" checked={!!n.sublinhado} onChange={(e) => { const v = e.target.checked; mudarNo((m) => { if (v) m.sublinhado = true; else delete m.sublinhado; }); }} />
-              Nome sublinhado (instância)
-            </label>
+            <Marcar marcado={!!n.sublinhado} aoMudar={(v) => mudarNo((m) => { if (v) m.sublinhado = true; else delete m.sublinhado; })}>Nome sublinhado (instância)</Marcar>
           )}
         </div>
       )}
@@ -359,9 +351,7 @@ function LinhaDoTempo({ n, mudarNo }: { n: No; mudarNo: (fn: (n: No) => void, ch
         {serie.map(([x, s], k) => (
           <div className="insp-linha insp-linha-tempo" key={k}>
             <input type="number" className="insp-entrada insp-curta" aria-label="Instante" value={x} onChange={(ev) => { const v = Number(ev.target.value); if (Number.isFinite(v)) mudarNo((m) => { m.serie![k]![0] = v; }, `serie:${n.id}:${k}`); }} />
-            <select className="insp-entrada" aria-label="Estado" value={s} onChange={(ev) => { const v = Number(ev.target.value); mudarNo((m) => { m.serie![k]![1] = v; }); }}>
-              {estados.map((e, i) => <option key={i} value={i}>{e.texto || `estado ${i + 1}`}</option>)}
-            </select>
+            <Selecao rotulo="Estado" larga tamanho="p" valor={String(s)} opcoes={estados.map((e, i) => ({ valor: String(i), rotulo: e.texto || `estado ${i + 1}` }))} aoMudar={(v) => mudarNo((m) => { m.serie![k]![1] = Number(v); })} />
             <input className="insp-entrada" aria-label="Evento" placeholder={k === 0 ? 'início' : 'evento'} disabled={k === 0} value={eventos[k]?.texto ?? ''} onChange={(ev) => { const v = ev.target.value; mudarNo((m) => { const l = linhasDe(m, 1); while (l.length <= k) l.push({ texto: '' }); l[k]!.texto = v; }, `evento:${n.id}:${k}`); }} />
             <BotaoIcone rotulo="Apagar a mudança" tamanho="p" disabled={serie.length <= 1} icone={<Trash2 size={13} />} onClick={() => mudarNo((m) => { m.serie!.splice(k, 1); linhasDe(m, 1).splice(k, 1); })} />
           </div>
@@ -391,11 +381,14 @@ function InspetorLigacao({ d, g, mudar, refNome }: { d: Diagrama; g: Ligacao; mu
       <p className="nota insp-trajeto">{nomeDe(de)} para {nomeDe(para)}</p>
       {tipos.length > 1 && (
         <Campo rotulo="Tipo">
-          <select
-            className="insp-entrada"
-            value={atual}
-            onChange={(e) => {
-              const t = tipos[Number(e.target.value)];
+          <Selecao
+            rotulo="Tipo"
+            larga
+            tamanho="p"
+            valor={String(atual)}
+            opcoes={tipos.map((t, i) => ({ valor: String(i), rotulo: t.rotulo }))}
+            aoMudar={(v) => {
+              const t = tipos[Number(v)];
               if (!t) return;
               mudarLig((m) => {
                 const antigo = tipos.find((x) => x.id === m.tipo && x.padrao && x.padrao === m.rotulo);
@@ -404,9 +397,7 @@ function InspetorLigacao({ d, g, mudar, refNome }: { d: Diagrama; g: Ligacao; mu
                 else if (!t.padrao && antigo) m.rotulo = null;
               });
             }}
-          >
-            {tipos.map((t, i) => <option key={`${t.id}${i}`} value={i}>{t.rotulo}</option>)}
-          </select>
+          />
         </Campo>
       )}
       {d.tipo !== 'comunicacao' && (

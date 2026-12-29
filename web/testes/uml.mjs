@@ -384,7 +384,7 @@ const banco = readFileSync(join(web, 'dist', 'exemplos', 'poo', 'banco.gandr'), 
     confere(elemento(c2.id)?.textContent.includes('- nome: texto'), 'o atributo aparece na caixa', elemento(c2.id)?.textContent);
   }
   void linhas;
-  const abstrata = [...doc.querySelectorAll('.uml-inspetor label')].find((l) => /Abstrata/.test(l.textContent))?.querySelector('input,button');
+  const abstrata = [...doc.querySelectorAll('.uml-inspetor .pc-marcar')].find((l) => /Abstrata/.test(l.textContent))?.querySelector('button');
   confere(!!abstrata, 'classe tem a opção Abstrata');
   if (abstrata) {
     abstrata.click();
@@ -440,14 +440,19 @@ const banco = readFileSync(join(web, 'dist', 'exemplos', 'poo', 'banco.gandr'), 
   confere(d.ligacoes.length === 1 && d.ligacoes[0].de === c1.id && d.ligacoes[0].para === c2.id, 'arrastar da porta até outra classe cria a ligação', d.ligacoes);
   const lig = d.ligacoes[0];
   confere(!!elemento(lig.id)?.querySelector('path'), 'a ligação aparece no desenho');
-  confere(doc.querySelector('.uml-inspetor select'), 'a ligação nova fica selecionada no inspetor');
+  confere(doc.querySelector('.uml-inspetor .pc-selecao'), 'a ligação nova fica selecionada no inspetor');
   // trocar o tipo para herança pelo inspetor
-  const tipoSel = doc.querySelector('.uml-inspetor select');
+  const tipoSel = doc.querySelector('.uml-inspetor .pc-selecao');
   if (tipoSel) {
-    const opcao = [...tipoSel.options].find((o) => /Herança|Generaliza/i.test(o.textContent));
-    confere(!!opcao, 'o tipo de ligação tem Generalização', [...tipoSel.options].map((o) => o.textContent));
+    const enter = (el) => el.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    enter(tipoSel);
+    await espera(80);
+    const opcoes = [...doc.querySelectorAll('[role=option]')];
+    const opcao = opcoes.find((o) => /Herança|Generaliza/i.test(o.textContent));
+    confere(!!opcao, 'o tipo de ligação tem Generalização', opcoes.map((o) => o.textContent));
     if (opcao) {
-      await escrever(tipoSel, opcao.value);
+      enter(opcao);
+      await espera(80);
       d = await guardado();
       confere(d.ligacoes[0].tipo === 'heranca', 'trocar o tipo da ligação no inspetor', d.ligacoes[0].tipo);
       confere(elemento(lig.id)?.querySelector('path')?.getAttribute('marker-end')?.includes('triangulo'), 'generalização com o triângulo vazado');

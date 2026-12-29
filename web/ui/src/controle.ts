@@ -142,9 +142,12 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   guardarPreferencias();
 }
 
+/** Volta as escolhas ao começo, menos o que a pessoa escreveu (os trechos e o mascote). Devolve como desfazer. */
 export function preferenciasPadrao() {
-  const { ultimoProjeto, painel, guiaVisto } = ler().preferencias;
-  mudarPreferencias({ ...PREFERENCIAS_PADRAO, ultimoProjeto, painel, guiaVisto });
+  const antes = ler().preferencias;
+  const { ultimoProjeto, painel, guiaVisto, trechos, mascote, mascoteNomes } = antes;
+  mudarPreferencias({ ...PREFERENCIAS_PADRAO, ultimoProjeto, painel, guiaVisto, trechos, mascote, mascoteNomes });
+  return () => mudarPreferencias(antes);
 }
 
 /** Abre o guia de primeiros passos no passo 1 (também pela paleta de comandos). */
@@ -252,8 +255,15 @@ export const ehArquivoDeTeste = (nome: string | undefined) => /\.teste\.gandr$/.
 export const textoDe = (nome: string) => GP().acharArquivo(atual(), nome)?.texto ?? '';
 
 /** Copia o estado do projeto para a loja (o que os componentes desenham). */
+/** O programa tem um `leia` fora de comentário? A Entrada abre só quando ele tem. */
+function conferirLeia(p: Projeto) {
+  const usa = programasDe(p).some((a) => /\bleia\b/.test(a.texto.replace(/\/\/[^\n]*/g, '')));
+  if (usa !== ler().usaLeia) definir({ usaLeia: usa });
+}
+
 function publicarProjeto() {
   const p = atual();
+  conferirLeia(p);
   definir({
     projetoNome: projetoExercicio ? 'exercício' : projeto.nome,
     arquivos: p.arquivos.map((a) => a.nome),
@@ -1036,6 +1046,8 @@ function conferirSaida() {
 function aoMudarCodigo(o: { troca?: boolean; mudou?: boolean }) {
   versaoCodigo++;
   conferirSaida();
+  const p = atual();
+  if (p) conferirLeia(p);
   agendarVerificacao(o.troca ? 0 : undefined);
   salvarDepois();
   if (o.mudou && ler().bigO.medidaDe && !ler().bigO.desatualizado) definir((st) => ({ bigO: { ...st.bigO, desatualizado: true } }));
@@ -2526,8 +2538,8 @@ export async function traduzirPara(alvo: string) {
   const r = await auxiliar.chamar('traduzirProjeto', GP().paraVm(p, p.ativo), alvo);
   if (r.erro) {
     const ds = (r.diagnosticos || []).filter((d: Diagnostico) => d.severidade === 'erro');
-    const linhas = ds.map((d: Diagnostico) => `linha ${d.linha}: ${d.mensagem}${d.codigo ? ` [${d.codigo}]` : ''}`);
-    return { codigo: '', nota: [r.erro + '.', ...linhas].join(' ') };
+    const n = ds.length;
+    return { codigo: '', nota: n ? `Para traduzir, o programa não pode ter erros. ${n === 1 ? 'Corrija este:' : `Corrija estes ${n}:`}` : `${String(r.erro)[0].toUpperCase()}${String(r.erro).slice(1)}.`, erros: ds as Diagnostico[] };
   }
   const [principal, ...outros] = r.arquivos;
   const apoio = outros.map((a: { caminho: string }) => a.caminho).join(', ');
@@ -2781,7 +2793,7 @@ export async function testarExercicio() {
     const ok = r.filter((x: { passou: boolean }) => x.passou).length;
     definir({ exResultados: r });
     // no telefone o resultado fica embaixo do enunciado
-    if (ehTelefone()) requestAnimationFrame(() => document.getElementById('exResumo')?.scrollIntoView({ block: 'start' }));
+    if (ehTelefone()) requestAnimationFrame(() => (document.getElementById('exResolvido') ?? document.getElementById('exResumo'))?.scrollIntoView({ block: 'start' }));
     if (exercicioAtual.dados.id && r.length && ok === r.length) banco.marcar(exercicioAtual.dados, 'feito');
     turma.registrar('teste');
     definirRodando(false, `Testes: ${ok} de ${r.length} passaram.`, ok === r.length ? 'bom' : 'ruim');

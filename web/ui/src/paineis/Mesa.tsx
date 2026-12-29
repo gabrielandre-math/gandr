@@ -3,11 +3,10 @@
 // mudou. No modo conferir, o aluno preenche a tabela antes e o editor aponta a
 // primeira célula diferente e a linha de código que a mudou.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import * as Switch from '@radix-ui/react-switch';
 import { Table2, Download, CheckCheck, TriangleAlert, ChevronUp, ChevronDown, ArrowRight } from 'lucide-react';
 import { useEstado, type CelulaMesa, type LinhaMesa } from '../estado';
 import * as c from '../controle';
-import { Botao, BotaoIcone } from '../componentes/ui';
+import { Botao, BotaoIcone, Interruptor } from '../componentes/ui';
 import { Vazio } from './comum';
 import { Estruturas } from './Estruturas';
 
@@ -357,18 +356,15 @@ export function Mesa() {
             : `${fmt(linhas.length)}${mesa?.proximo !== null ? '+' : ''} ${linhas.length === 1 ? 'linha' : 'linhas'} em ${fmt(rastro.gravados)} passos`}
         </span>
         <label className="mesa-modo">
-          <Switch.Root
-            className="chave"
+          <Interruptor
             id="mesaConferir"
-            checked={conferindo}
-            onCheckedChange={(v) => {
+            ligado={conferindo}
+            aoMudar={(v) => {
               setConferindo(v);
               setErro(null);
               setCerto(false);
             }}
-          >
-            <Switch.Thumb className="chave-bola" />
-          </Switch.Root>
+          />
           Conferir
         </label>
         {conferindo ? (

@@ -434,9 +434,10 @@ fragmento sai da barra de endereço logo depois de aberto.
 
 ## Preferências
 
-O botão **Preferências** abre uma janela larga (até 960 px) com as seções
+**Preferências**, no menu Mais (ou Ctrl+,), abre uma janela larga (até 960 px) com as seções
 Aparência, Editor, Trechos de código, Digitação e Ajuda da IA numa coluna à esquerda: clicar numa
-seção rola até ela, e a seção visível fica marcada enquanto você rola. "Voltar
+seção rola até ela e a deixa marcada; rolando com a mão, a marca segue a seção
+visível. "Voltar
 ao padrão" e "Pronto" ficam num rodapé fixo. Abaixo de 720 px as seções viram
 uma linha em cima do conteúdo. A janela traz o tamanho da letra (do código, da
 saída e do terminal, de 11 a 24 px), o nível dos arquivos e projetos novos (a
@@ -445,7 +446,8 @@ campo de entrada acaba, se o campo de entrada aparece embaixo do editor e se o
 editor abre no último painel usado. As mudanças valem na hora e ficam em
 `localStorage` na chave `gandr.preferencias`, junto com o último painel usado e
 o id do último projeto aberto, que é o que o editor reabre ao começar.
-"Voltar ao padrão" desfaz tudo menos o último projeto.
+"Voltar ao padrão" desfaz tudo menos o último projeto, os trechos e o mascote, e
+o próprio botão vira "Desfazer".
 
 Em **Digitação** ficam duas chaves. "Animar as letras e o cursor enquanto você digita" (ligada por
 padrão): cada letra nova surge com um fade de 240 ms e sobe 1,5 px, os símbolos

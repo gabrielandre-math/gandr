@@ -120,20 +120,20 @@ export const Campo = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   );
 });
 
-export const AreaDeTexto = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & Moldura & { linhas?: number }>(function AreaDeTexto(
-  { rotulo, ajuda, erro, contador, larga, id, className = '', maxLength, value, linhas = 3, ...resto },
+export const AreaDeTexto = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & Moldura & { linhas?: number; /** Até quantas linhas ela cresce com o texto. */ maximo?: number }>(function AreaDeTexto(
+  { rotulo, ajuda, erro, contador, larga, id, className = '', maxLength, value, linhas = 3, maximo = 14, ...resto },
   ref,
 ) {
   const automatico = useId();
   const i = id ?? automatico;
   const interno = useRef<HTMLTextAreaElement | null>(null);
-  // cresce com o texto, até 14 linhas
+  // cresce com o texto
   useLayoutEffect(() => {
     const el = interno.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight + 2, 14 * 21)}px`;
-  }, [value]);
+    el.style.height = `${Math.min(el.scrollHeight + 2, maximo * 21)}px`;
+  }, [value, maximo]);
   return (
     <MolduraDoCampo id={i} rotulo={rotulo} ajuda={ajuda} erro={erro} larga={larga} contagem={contador ? String(value ?? '').length : undefined} maximo={contador ? maxLength : undefined}>
       <div className={`pc-entrada pc-entrada-area ${erro ? 'com-erro' : ''} ${resto.disabled ? 'desligada' : ''} ${className}`}>
@@ -255,16 +255,23 @@ export function Marcar({ marcado, aoMudar, children, desligado, indeterminado, n
   );
 }
 
+/** Só o interruptor; quem usa põe o texto ao lado e liga pelo `id`. */
+export function Interruptor({ id, ligado, aoMudar, desligado }: { id?: string; ligado: boolean; aoMudar: (v: boolean) => void; desligado?: boolean }) {
+  return (
+    <Switch.Root id={id} className="pc-chave" checked={ligado} onCheckedChange={aoMudar} disabled={desligado}>
+      <Switch.Thumb asChild>
+        <motion.span className="pc-chave-bola" layout transition={{ type: 'spring', stiffness: 700, damping: 34 }} />
+      </Switch.Thumb>
+    </Switch.Root>
+  );
+}
+
 export function Chave({ ligada, aoMudar, children, desligada, nota, id }: { ligada: boolean; aoMudar: (v: boolean) => void; children?: ReactNode; desligada?: boolean; nota?: ReactNode; id?: string }) {
   const automatico = useId();
   const i = id ?? automatico;
   return (
     <span className={`pc-chave-linha ${desligada ? 'desligado' : ''}`}>
-      <Switch.Root id={i} className="pc-chave" checked={ligada} onCheckedChange={aoMudar} disabled={desligada}>
-        <Switch.Thumb asChild>
-          <motion.span className="pc-chave-bola" layout transition={{ type: 'spring', stiffness: 700, damping: 34 }} />
-        </Switch.Thumb>
-      </Switch.Root>
+      <Interruptor id={i} ligado={ligada} aoMudar={aoMudar} desligado={desligada} />
       {children !== undefined && (
         <label htmlFor={i} className="pc-marcar-texto">
           {children}

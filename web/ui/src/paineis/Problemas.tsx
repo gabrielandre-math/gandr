@@ -4,6 +4,7 @@ import { useEstado, definir, type Diagnostico } from '../estado';
 import * as c from '../controle';
 import { ComCodigo, Vazio } from './comum';
 import { BotaoIa, RespostaIa } from './RespostaIa';
+import { Botao, BotaoIcone } from '../componentes/ui';
 
 const ICONE = { erro: CircleAlert, aviso: TriangleAlert, dica: Info };
 
@@ -22,11 +23,13 @@ export function Problemas() {
 
   return (
     <div className="painel-problemas">
-      <div className="barra-painel">
-        <span className="barra-titulo">
-          {todos.length ? `${erros} ${erros === 1 ? 'erro' : 'erros'}, ${avisos} ${avisos === 1 ? 'aviso' : 'avisos'}` : 'Problemas'}
-        </span>
-      </div>
+      {todos.length > 0 && (
+        <div className="barra-painel">
+          <span className="barra-titulo">
+            {[erros && `${erros} ${erros === 1 ? 'erro' : 'erros'}`, avisos && `${avisos} ${avisos === 1 ? 'aviso' : 'avisos'}`].filter(Boolean).join(' e ') || `${todos.length} ${todos.length === 1 ? 'dica' : 'dicas'}`}
+          </span>
+        </div>
+      )}
       <div className="rolagem">
         <AnimatePresence>
           {explicacao && (
@@ -41,9 +44,7 @@ export function Problemas() {
             >
               <div className="explicacao-cabeca">
                 <h4><code>{explicacao.codigo}</code> {explicacao.titulo}</h4>
-                <button type="button" className="fechar-explicacao" aria-label="Fechar explicação" onClick={() => definir({ explicacao: null })}>
-                  <X size={14} />
-                </button>
+                <BotaoIcone rotulo="Fechar explicação" tamanho="p" icone={<X size={14} />} onClick={() => definir({ explicacao: null })} />
               </div>
               <p>{explicacao.texto}</p>
               <BotaoIa id="btIaExplicacao" aoClicar={() => {
@@ -94,9 +95,7 @@ export function Problemas() {
                       </span>
                     </button>
                     {/^[EWD]\d{4}$/.test(d.codigo) && (
-                      <button type="button" className="bt bt-fantasma bt-p explicar" onClick={() => c.explicarCodigo(d.codigo)}>
-                        <span className="bt-texto">Explicar {d.codigo}</span>
-                      </button>
+                      <Botao variante="fantasma" tamanho="p" className="explicar" onClick={() => c.explicarCodigo(d.codigo)}>O que é este erro?</Botao>
                     )}
                   </motion.li>
                 );

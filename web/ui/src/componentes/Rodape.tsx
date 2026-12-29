@@ -1,7 +1,7 @@
 // Rodapé: verificação, problema da linha do cursor, posição e versão.
 import { motion, AnimatePresence } from 'motion/react';
 import { CircleCheck, CircleAlert, TriangleAlert, Info, LoaderCircle } from 'lucide-react';
-import { definir, useEstado } from '../estado';
+import { useEstado } from '../estado';
 import * as c from '../controle';
 import { BotaoIa } from '../paineis/RespostaIa';
 import { ComCodigo } from '../paineis/comum';
@@ -59,7 +59,6 @@ export function Rodape() {
       </span>
       {cursor.selecionados > 0 && <BotaoIa id="btIaTrecho" aoClicar={() => void c.explicarTrechoComIa()}>Explicar trecho</BotaoIa>}
       {semInternet && <span id="semInternet" className="versao" title="Você está sem internet. O editor continua funcionando, menos a ajuda da IA e as turmas.">sem internet</span>}
-      <button type="button" className="relatar" id="btRelatar" onClick={() => definir({ dialogo: { tipo: 'problema' } })}>Relatar um problema</button>
       {versao && <span className="versao">gandr {versao}</span>}
     </footer>
   );

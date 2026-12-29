@@ -4,7 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
 import { Footprints, TriangleAlert } from 'lucide-react';
-import * as Switch from '@radix-ui/react-switch';
+import { Interruptor } from '../componentes/ui';
 import { useEstado } from '../estado';
 import * as c from '../controle';
 import { Botao } from '../componentes/ui';
@@ -436,7 +436,7 @@ export function Memoria() {
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.p key={p.passo ?? i} className={`explicacao-passo ${carregando ? 'carregando' : ''}`} id="mExplicacao" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.14 }}>
-          <ComCodigo texto={p.explicacao || '\u00a0'} />
+          <ComCodigo texto={(p.explicacao || '\u00a0').replace(/^o programa/, 'O programa')} />
         </motion.p>
       </AnimatePresence>
       {aviso && (
@@ -455,9 +455,7 @@ export function Memoria() {
               Variáveis e chamadas
               {todos.length > ids.length || verReferencias ? (
                 <label className="ver-referencias">
-                  <Switch.Root className="chave" id="mReferencias" checked={verReferencias} onCheckedChange={(v) => c.mudarPreferencias({ verReferencias: v })}>
-                    <Switch.Thumb className="chave-bola" />
-                  </Switch.Root>
+                  <Interruptor id="mReferencias" ligado={verReferencias} aoMudar={(v) => c.mudarPreferencias({ verReferencias: v })} />
                   Mostrar referências
                 </label>
               ) : null}

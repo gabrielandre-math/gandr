@@ -3,6 +3,8 @@
  * Raios misturados de propósito: controles 7px, superfícies 12 a 16px,
  * marcas pequenas 3px, abas com só os cantos de cima arredondados. */
 
+@import './componentes/botoes.css';
+
 @font-face {
   font-family: 'Onest';
   src: url('../../fontes/Onest-wght.ttf') format('truetype');
@@ -353,6 +355,12 @@ code {
   outline: 2px solid var(--verde);
   outline-offset: 2px;
 }
+/* a janela recebe o foco ao abrir: quem mostra o anel são os controles dela */
+[role='dialog']:focus-visible,
+[role='alertdialog']:focus-visible,
+[role='tabpanel']:focus-visible {
+  outline: none;
+}
 .so-leitor {
   position: absolute;
   width: 1px;
@@ -644,10 +652,6 @@ code {
 [data-state='open'] > .seletor-seta {
   transform: rotate(180deg);
 }
-.parar-caixa {
-  display: inline-flex;
-  overflow: hidden;
-}
 .gatilho-paleta {
   display: flex;
   align-items: center;
@@ -693,9 +697,6 @@ code {
     transform: translateX(340%);
   }
 }
-.so-estreito {
-  display: none;
-}
 @media (max-width: 1100px) {
   .gatilho-paleta span,
   .gatilho-paleta kbd {
@@ -705,31 +706,37 @@ code {
     padding: 0 9px;
   }
 }
+/* antes de apertar o nome do projeto, os atalhos ficam só com o ícone */
+@media (max-width: 1080px) {
+  #btAprender .bt-texto,
+  #btExemplos .bt-texto,
+  #btExercicios .bt-texto {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .topo-meio .bt:not(.bt-rodar):not(#btTestar) .bt-texto {
+    display: none;
+  }
+}
+/* no exercício há mais um botão (Testar), e o aperto chega antes */
+@media (max-width: 1300px) {
+  .topo:has(#btTestar) :is(#btAprender, #btExemplos, #btExercicios) .bt-texto {
+    display: none;
+  }
+}
+@media (max-width: 1080px) {
+  .topo:has(#btTestar) .topo-meio .bt:not(.bt-rodar):not(#btTestar) .bt-texto {
+    display: none;
+  }
+}
 /* com o Assistir na barra, a palavra projeto sai para o nome caber */
 @media (max-width: 1240px) {
   .seletor-rotulo {
     display: none;
   }
 }
-/* o que também está no menu Mais dá lugar ao nome do projeto */
-@media (max-width: 1100px) {
-  .so-largo,
-  #btFormatar,
-  #btCompartilhar,
-  #btPreferencias,
-  #btVerTraducao {
-    display: none;
-  }
-}
 @media (max-width: 860px) {
-  .so-estreito {
-    display: inline-flex;
-  }
-  #btAprender .bt-texto,
-  #btExemplos .bt-texto,
-  .topo-meio .bt:not(.bt-primario) .bt-texto {
-    display: none;
-  }
   .topo-meio .bt {
     padding: 0 10px;
   }
@@ -741,145 +748,6 @@ code {
     display: none;
   }
 }
-/* ===== botões ============================================================================== */
-
-.bt {
-  --bt-fundo: var(--superficie);
-  --bt-texto: var(--texto);
-  --bt-borda: var(--borda-forte);
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 13px;
-  border: 1px solid var(--bt-borda);
-  border-radius: var(--r-controle);
-  background: var(--bt-fundo);
-  color: var(--bt-texto);
-  font-weight: 550;
-  font-size: 13.5px;
-  white-space: nowrap;
-  user-select: none;
-  transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.2s, transform 0.12s var(--mola);
-}
-.bt svg {
-  flex: none;
-}
-.bt:hover:not(:disabled) {
-  border-color: var(--texto-3);
-  box-shadow: var(--sombra-1);
-}
-.bt:active:not(:disabled) {
-  transform: scale(0.965) translateY(0.5px);
-  box-shadow: none;
-}
-.bt:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.bt-p {
-  height: 28px;
-  padding: 0 9px;
-  font-size: 12.5px;
-  gap: 5px;
-  border-radius: 6px;
-}
-.bt-primario {
-  --bt-fundo: var(--tinta);
-  --bt-texto: var(--superficie);
-  --bt-borda: var(--tinta);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(22, 22, 20, 0.2);
-}
-.bt-primario svg {
-  color: var(--verde);
-}
-.bt-primario:hover:not(:disabled) {
-  --bt-fundo: color-mix(in srgb, var(--tinta) 88%, white);
-  --bt-borda: color-mix(in srgb, var(--tinta) 88%, white);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 12px -4px rgba(22, 22, 20, 0.45);
-}
-[data-tema='escuro'] .bt-primario {
-  --bt-fundo: var(--texto);
-  --bt-texto: var(--superficie);
-  --bt-borda: var(--texto);
-}
-[data-tema='escuro'] .bt-primario svg {
-  color: var(--verde-escuro);
-}
-[data-tema='escuro'] .bt-primario:hover:not(:disabled) {
-  --bt-fundo: #ffffff;
-  --bt-borda: #ffffff;
-}
-.bt-fantasma {
-  --bt-fundo: transparent;
-  --bt-borda: transparent;
-  --bt-texto: var(--texto-2);
-}
-.bt-fantasma:hover:not(:disabled) {
-  --bt-fundo: var(--superficie-3);
-  --bt-borda: transparent;
-  --bt-texto: var(--texto);
-  box-shadow: none;
-}
-.bt-fantasma[data-state='open'] {
-  --bt-fundo: var(--superficie-3);
-  --bt-texto: var(--texto);
-}
-.bt-perigo {
-  --bt-fundo: var(--erro);
-  --bt-borda: var(--erro);
-  --bt-texto: #fff;
-}
-.bt-perigo:hover:not(:disabled) {
-  --bt-fundo: color-mix(in srgb, var(--erro) 88%, black);
-  --bt-borda: color-mix(in srgb, var(--erro) 88%, black);
-}
-[data-tema='escuro'] .bt-perigo {
-  --bt-texto: #1c0b09;
-}
-.bt-icone {
-  width: 34px;
-  padding: 0;
-}
-.bt-icone.bt-p {
-  width: 28px;
-}
-.bt-icone.perigo:hover:not(:disabled) {
-  --bt-texto: var(--erro);
-  --bt-fundo: var(--erro-suave);
-}
-.bt.carregando .giro {
-  margin-left: -1px;
-}
-.giro {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  animation: girar 0.7s linear infinite;
-  flex: none;
-}
-.giro-p {
-  width: 11px;
-  height: 11px;
-  border-width: 1.5px;
-}
-.girando {
-  animation: girar 0.8s linear infinite;
-}
-@keyframes girar {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.icone-tema,
-.icone-troca {
-  display: inline-flex;
-}
-
 kbd,
 .atalho kbd {
   display: inline-grid;
@@ -971,7 +839,10 @@ kbd,
   animation: fechar-menu 0.12s ease-in forwards;
 }
 .menu-largo {
-  min-width: 290px;
+  min-width: min(290px, calc(100vw - 20px));
+}
+.menu {
+  max-width: calc(100vw - 20px);
 }
 .menu-select {
   min-width: var(--radix-select-trigger-width);
@@ -2285,17 +2156,6 @@ kbd,
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.entrada-dica {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--texto-3);
-  padding: 2px 7px;
-  border-radius: 3px;
-  border: 1px dashed var(--borda-forte);
-}
 #entrada {
   flex: 1;
   resize: none;
@@ -2309,6 +2169,41 @@ kbd,
 #entrada::placeholder {
   color: var(--texto-3);
   opacity: 0.6;
+}
+
+/* sem texto nenhum, o erro fica no alto, onde o olho procura a saída */
+.so-erro .area-saida {
+  flex: none;
+}
+.so-erro .erro-saida {
+  border-top: 0;
+}
+.erro-campo {
+  margin: 0;
+  color: var(--erro);
+  font-size: 12.5px;
+  overflow: hidden;
+}
+.acoes-janela {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+.erros-traducao {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 2px;
+  padding: 12px 14px;
+  list-style: none;
+  border-radius: 4px 12px 12px 12px;
+  background: var(--superficie-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.previa-relato textarea {
+  font-size: 12px !important;
+  color: var(--texto-2) !important;
 }
 
 /* ===== painéis ============================================================================= */
@@ -3358,20 +3253,6 @@ kbd,
 .explicacao-cabeca strong {
   flex: 1;
 }
-.fechar-explicacao {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--texto-3);
-}
-.fechar-explicacao:hover {
-  background: var(--superficie-3);
-  color: var(--texto);
-}
 .explicacao-longa p {
   margin: 6px 0;
   color: var(--texto-2);
@@ -3731,6 +3612,13 @@ kbd,
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--texto-2);
+  border-radius: 6px;
+  height: 26px;
+  transition: background 0.14s, color 0.14s;
+}
+.zoom-valor:hover {
+  background: color-mix(in srgb, var(--texto) 8%, transparent);
+  color: var(--texto);
 }
 .diagrama {
   position: relative;
@@ -3958,6 +3846,14 @@ kbd,
   color: var(--texto-2);
   pointer-events: none;
 }
+/* o pontilhado do quadro não passa por trás do texto */
+.uml-vazio::before {
+  content: '';
+  position: absolute;
+  inset: -34px -30px;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--superficie) 62%, transparent);
+}
 .uml-vazio svg {
   color: var(--texto-3);
 }
@@ -4084,8 +3980,6 @@ kbd,
 .insp-subtitulo {
   font-size: 12px;
   font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--texto-3);
 }
 .insp-campo {
@@ -5016,41 +4910,6 @@ textarea.insp-membro {
   font-weight: 600;
   color: var(--texto-2);
 }
-.campo {
-  width: 100%;
-  min-height: 36px;
-  padding: 7px 11px;
-  border: 1px solid var(--borda-forte);
-  border-radius: var(--r-controle);
-  background: var(--superficie);
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.2s;
-}
-.campo:focus {
-  border-color: var(--verde);
-  box-shadow: 0 0 0 3px var(--verde-suave);
-}
-.campo.com-erro {
-  border-color: var(--erro);
-  box-shadow: 0 0 0 3px var(--erro-suave);
-}
-.campo-mono {
-  font: 12px/1.5 var(--mono);
-  resize: none;
-  color: var(--texto-2);
-}
-.erro-campo {
-  margin: 0;
-  color: var(--erro);
-  font-size: 12.5px;
-  overflow: hidden;
-}
-.acoes-janela {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 18px;
-}
 .janela-alerta {
   border-radius: 6px var(--r-janela) var(--r-janela) var(--r-janela);
 }
@@ -5185,40 +5044,7 @@ textarea.insp-membro {
   justify-content: flex-start;
   margin-bottom: 12px;
 }
-.chave {
-  position: relative;
-  width: 36px;
-  height: 21px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 99px;
-  background: var(--borda-forte);
-  transition: background 0.2s;
-}
-.chave[data-state='checked'] {
-  background: var(--verde);
-}
-.chave-bola {
-  display: block;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  transform: translateX(2px);
-  transition: transform 0.25s var(--mola), width 0.15s;
-}
-.chave:active .chave-bola {
-  width: 21px;
-}
-.chave-bola[data-state='checked'] {
-  transform: translateX(17px);
-}
-.chave:active .chave-bola[data-state='checked'] {
-  transform: translateX(13px);
-}
-.caixa-link.carregando .campo {
+.caixa-link.carregando .pc-entrada {
   opacity: 0.5;
 }
 #tamanhoLink {
@@ -5352,7 +5178,8 @@ textarea.insp-membro {
   overflow: auto;
   padding: 6px;
   transition: height 0.18s var(--mola);
-  height: var(--cmdk-list-height);
+  /* a altura que a lista mede não conta o respiro dela */
+  height: calc(var(--cmdk-list-height) + 12px);
   overscroll-behavior: contain;
 }
 .paleta-lista [cmdk-group-heading] {
@@ -5485,6 +5312,9 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 
 [data-barra='icones'] .topo .bt-texto {
   display: none;
+}
+[data-barra='icones'] .topo .bt-rodar {
+  min-width: 0;
 }
 [data-barra='icones'] .topo .bt:not(.bt-icone) {
   padding: 0 10px;
@@ -5704,20 +5534,10 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   color: var(--texto-3);
   font-variant-numeric: tabular-nums;
 }
-.guia-sair,
-.guia-pular {
-  border: 0;
-  padding: 2px 0;
-  background: none;
-  font: 500 12px/1.2 var(--fonte);
-  color: var(--texto-3);
-  cursor: pointer;
-}
-.guia-sair:hover,
-.guia-pular:hover {
-  color: var(--texto);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+#guiaSair,
+#guiaProximo {
+  margin: -4px -8px -4px 0;
+  font-weight: 500;
 }
 .guia-titulo {
   margin: 0 0 4px;
@@ -6851,6 +6671,8 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
     grid-template-rows: auto minmax(0, 1fr);
   }
   .secoes-pref {
+    position: relative;
+    scrollbar-width: none;
     flex-direction: row;
     padding: 8px 10px;
     border-right: 0;
@@ -8205,7 +8027,7 @@ div.variaveis {
 .trecho-pref { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--borda); }
 .trecho-pref:last-of-type { border-bottom: 0; }
 .linha-trecho-pref { display: grid; grid-template-columns: 120px 1fr auto; gap: 6px; align-items: center; }
-.trecho-pref textarea { resize: vertical; min-height: 56px; }
+.trecho-pref { display: grid; gap: 6px; }
 
 /* ----- mudar assinatura ------------------------------------------------------------------- */
 .tabela-assinatura {
@@ -8227,7 +8049,7 @@ div.variaveis {
   padding: 3px 6px 3px 0;
   vertical-align: middle;
 }
-.tabela-assinatura .campo {
+.tabela-assinatura .pc-entrada {
   min-height: 32px;
   padding: 5px 9px;
   color: var(--texto);
@@ -8235,7 +8057,7 @@ div.variaveis {
 .tabela-assinatura .nota {
   font-size: 12px;
 }
-.param-novo .campo {
+.param-novo .pc-entrada {
   border-style: dashed;
 }
 .botoes-param {
@@ -8306,11 +8128,9 @@ div.variaveis {
 }
 .observacao h3 {
   margin: 8px 0 4px;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--texto-3);
+  color: var(--texto-2);
 }
 .conta-partes {
   margin: 8px 16px 0;
@@ -8719,21 +8539,6 @@ button.ir-teste:hover {
   font-weight: 600;
 }
 
-/* ===== relatar um problema ================================================================= */
-
-.relatar {
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  color: var(--texto-3);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.relatar:hover {
-  color: var(--texto);
-  text-decoration: underline;
-}
-
 /* ===== telas de toque ====================================================================== */
 
 /* As teclas de código em cima do teclado do aparelho. */
@@ -8779,6 +8584,16 @@ button.ir-teste:hover {
   background: var(--superficie-3);
 }
 
+@media (pointer: coarse), (max-width: 640px) {
+  .menu-item .atalho,
+  .paleta-item .atalho,
+  .paleta-busca > kbd,
+  .simbolos-modos kbd,
+  .ap-busca-tecla,
+  .ap-voltar kbd {
+    display: none;
+  }
+}
 @media (pointer: coarse) {
   .menu-item {
     min-height: 44px;
@@ -8875,6 +8690,7 @@ button.ir-teste:hover {
   .topo-telefone .bt-icone {
     width: 42px;
   }
+  .topo-telefone .topo-meio #btTestar .bt-texto,
   .topo-telefone .topo-meio .bt-texto {
     display: inline;
   }
@@ -8942,10 +8758,6 @@ button.ir-teste:hover {
     font-size: 13px;
     border-top: 1px solid var(--borda);
   }
-  .rodape .relatar {
-    display: none;
-  }
-
   /* código: a linha comprida quebra, e a calha fica só com a marca de parada e o número */
   .cm-content {
     white-space: break-spaces !important;
@@ -8987,13 +8799,28 @@ button.ir-teste:hover {
     height: 36px;
   }
 
-  .painel-exercicio .cabeca-exercicio .bt-primario:not(#btEntregar) {
-    display: none; /* o Testar está no alto da tela */
+  .topo-telefone .grupo-bt {
+    gap: 0;
+    padding: 0;
+  }
+  .topo-telefone .grupo-bt .bt {
+    height: 40px;
+    border-radius: 11px;
+  }
+  .provedores-chave {
+    grid-template-columns: repeat(2, 1fr);
   }
   .enunciado {
     font-size: 16px;
   }
-  #exResumo {
+  .cabeca-painel {
+    flex-wrap: wrap;
+  }
+  .painel-terminal .situacao.dica {
+    display: none;
+  }
+  #exResumo,
+  #exResolvido {
     scroll-margin-top: 12px;
   }
   .linha-leia {
@@ -9030,126 +8857,32 @@ button.ir-teste:hover {
   }
 }
 
-/* ===== botão de rodar: verde da marca, texto e ícone brancos no claro e no escuro; no computador fica num grupo com Passo a passo ===== */
-.bt-rodar {
-  --rodar-fundo: #17804f;
-  --rodar-fundo-2: #12693f;
-  --rodar-fundo-3: #0f5a36;
-  --rodar-texto: #ffffff;
-  --rodar-sombra: rgba(23, 128, 79, 0.5);
-  border-radius: 10px 10px 10px 4px;
-  font-weight: 600;
-  letter-spacing: -0.005em;
+@media (max-width: 640px) {
+  /* quatro ações: duas linhas de duas, sem sobrar uma sozinha */
+  .cabeca-exercicio .acoes-exercicio:has(#btListaExercicios) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .acoes-exercicio:has(#btListaExercicios) .bt {
+    justify-content: flex-start;
+  }
 }
 
-/* verde da marca, cheio. Ícone e texto da mesma cor, sem o triângulo verde sobre preto */
-.bt-rodar.bt-primario {
-  --bt-fundo: var(--rodar-fundo);
-  --bt-borda: var(--rodar-fundo);
-  --bt-texto: var(--rodar-texto);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px var(--rodar-sombra);
+@media (max-width: 640px) {
+  /* no exercício são quatro botões: apertados, para o nome do lugar caber inteiro */
+  .topo-telefone:has(#btTestar) .topo-meio {
+    gap: 4px;
+  }
+  .topo-telefone:has(#btTestar) .bt-icone {
+    width: 40px;
+  }
+  .topo-telefone:has(#btTestar) #btTestar {
+    padding: 0 10px;
+  }
 }
-.bt-rodar.bt-primario svg {
-  color: currentColor;
-}
-.bt-rodar.bt-primario:hover:not(:disabled) {
-  --bt-fundo: var(--rodar-fundo-2);
-  --bt-borda: var(--rodar-fundo-2);
-  transform: translateY(-1px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 16px -8px var(--rodar-sombra);
-}
-.bt-rodar.bt-primario:active:not(:disabled) {
-  --bt-fundo: var(--rodar-fundo-3);
-  --bt-borda: var(--rodar-fundo-3);
-}
-.bt-rodar.bt-primario:hover:not(:disabled) svg {
-  transform: translateX(1px);
-  transition: transform 0.2s var(--mola);
-}
-
-/* desligado (o Gandr ainda está carregando): cinza, sem sombra, sem parecer quebrado */
-.bt-rodar.bt-primario:disabled:not(.carregando) {
-  --bt-fundo: var(--superficie-3);
-  --bt-borda: var(--borda);
-  --bt-texto: var(--texto-3);
-  box-shadow: none;
-  opacity: 1;
-}
-/* rodando: o botão fica claro e uma linha corre embaixo enquanto o programa roda */
-.bt-rodar.carregando {
-  --bt-fundo: var(--verde-suave);
-  --bt-borda: var(--verde-borda);
-  --bt-texto: var(--verde-forte);
-  box-shadow: none;
-  opacity: 1;
-  overflow: hidden;
-}
-.bt-rodar.carregando::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 30%;
-  height: 2px;
-  background: var(--verde);
-  animation: progresso 1.1s ease-in-out infinite;
-}
-/* parar: contorno vermelho, a mesma forma do botão de rodar */
-.bt-rodar.bt-perigo {
-  --bt-fundo: transparent;
-  --bt-borda: var(--erro);
-  --bt-texto: var(--erro);
-}
-.bt-rodar.bt-perigo:hover:not(:disabled) {
-  --bt-fundo: var(--erro-suave);
-  --bt-borda: var(--erro);
-}
-
-/* computador: Executar, Passo a passo e Assistir num grupo só */
-.topo-meio {
-  gap: 0;
-}
-.topo-meio .bt-rodar.bt-primario {
-  border-radius: 10px 0 0 4px;
-}
-.topo-meio #btPasso,
-.topo-meio #btAssistir {
-  border-left: 0;
-}
-.topo-meio #btPasso {
-  border-radius: 0;
-}
-.topo-meio #btAssistir {
-  border-radius: 0 10px 10px 0;
-  margin-right: 6px;
-}
-.topo-telefone .topo-meio #btPasso {
-  border-left: 1px solid var(--bt-borda);
-  border-radius: 10px 0 0 10px;
-}
-.topo-telefone .topo-meio .bt-rodar {
-  border-radius: 10px 10px 10px 4px;
-}
-.topo-telefone .topo-meio #btTestar {
-  margin-left: 6px;
-}
-.topo-meio #btPasso:hover:not(:disabled),
-.topo-meio #btAssistir:hover:not(:disabled) {
-  transform: none;
-}
-
-/* barra do topo mais leve: o que já está no menu Mais sai da barra */
-@media (min-width: 1101px) {
-  #btFormatar,
-  #btCompartilhar,
-  #btVerTraducao,
-  #btPreferencias {
+@media (max-width: 374px) {
+  .topo-telefone .topo-meio #btTestar .bt-texto {
     display: none;
-  }
-  .topo-dir {
-    gap: 2px;
-  }
-  .gatilho-paleta {
-    margin: 0 6px;
   }
 }

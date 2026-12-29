@@ -120,6 +120,7 @@ function posicaoDoBalao(caixa: Caixa | null, altura: number) {
 export function Guia() {
   const guia = useEstado((s) => s.guia);
   const carga = useEstado((s) => s.carga);
+  const ocupada = useEstado((s) => !!s.dialogo || !!s.confirmacao || s.paleta || !!s.simbolos || s.assistindo);
   const reduzido = useReducedMotion();
   const telefone = useTelefone();
   const passos = telefone ? PASSOS_TELEFONE : PASSOS;
@@ -164,7 +165,8 @@ export function Guia() {
     if (balao.current) setAltura(balao.current.offsetHeight);
   }, [guia, caixa?.width]);
 
-  if (guia === null || (convite && carga !== 'pronto')) return null;
+  // o convite espera a janela fechar: por cima dela ele taparia o título
+  if (guia === null || (convite && (carga !== 'pronto' || ocupada))) return null;
   const pos = posicaoDoBalao(caixa, altura);
   const tempo = reduzido ? { duration: 0 } : { duration: 0.3, ease: [0.23, 1, 0.32, 1] as const };
 
@@ -198,7 +200,7 @@ export function Guia() {
               <p className="guia-texto" aria-live="polite">O guia tem {telefone ? 'três' : 'cinco'} passos curtos, feitos aqui no editor. Você pode sair quando quiser.</p>
               <div className="guia-acoes">
                 <Botao variante="fantasma" tamanho="p" id="guiaAgoraNao" onClick={() => c.fecharGuia(false)}>Agora não</Botao>
-                <Botao variante="primario" tamanho="p" id="guiaComecar" autoFocus onClick={c.abrirGuia}>Começar</Botao>
+                <Botao variante="primario" tamanho="p" id="guiaComecar" onClick={c.abrirGuia}>Começar</Botao>
               </div>
             </>
           ) : (
@@ -206,7 +208,7 @@ export function Guia() {
               <>
                 <div className="guia-topo">
                   <span className="guia-contagem">{guia! + 1} de {passos.length}</span>
-                  <button type="button" className="guia-sair" id="guiaSair" onClick={() => c.fecharGuia(false)}>Sair do guia</button>
+                  <Botao variante="fantasma" tamanho="p" id="guiaSair" onClick={() => c.fecharGuia(false)}>Sair do guia</Botao>
                 </div>
                 <p className="guia-titulo">{passo.titulo}</p>
                 <p className="guia-texto" aria-live="polite">{passo.texto}</p>
@@ -214,9 +216,9 @@ export function Guia() {
                   <span className="guia-trilha" aria-hidden>
                     {passos.map((_, i) => <i key={i} className={i < guia! ? 'feito' : i === guia ? 'agora' : ''} />)}
                   </span>
-                  <button type="button" className="guia-pular" id="guiaProximo" onClick={() => (guia! >= passos.length - 1 ? c.fecharGuia(true) : useEstado.setState({ guia: guia! + 1 }))}>
+                  <Botao variante="fantasma" tamanho="p" id="guiaProximo" onClick={() => (guia! >= passos.length - 1 ? c.fecharGuia(true) : useEstado.setState({ guia: guia! + 1 }))}>
                     {guia! >= passos.length - 1 ? 'Concluir' : 'Pular este passo'}
-                  </button>
+                  </Botao>
                 </div>
               </>
             )

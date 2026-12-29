@@ -1,5 +1,5 @@
 // Peças pequenas usadas em todo o editor: botões, dica de atalho, menus.
-import { forwardRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import * as Select from '@radix-ui/react-select';
@@ -32,6 +32,31 @@ export const Botao = forwardRef<HTMLButtonElement, PropsBotao>(function Botao(
     </button>
   );
 });
+
+/** Botões numa moldura só. O fundo embaixo do ponteiro desliza de um botão para o outro. */
+export function GrupoDeBotoes({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+  const rastro = useRef<HTMLSpanElement>(null);
+  const seguir = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = rastro.current;
+    if (!r) return;
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+    // o botão de rodar tem cor própria: o fundo só aparece embaixo dos outros
+    const serve = !!b && !b.disabled && !b.classList.contains('bt-rodar');
+    if (serve) {
+      // ao entrar, aparece no lugar; só desliza entre vizinhos
+      r.toggleAttribute('data-novo', !r.hasAttribute('data-visivel'));
+      r.style.setProperty('--rastro-x', `${b.offsetLeft}px`);
+      r.style.setProperty('--rastro-l', `${b.offsetWidth}px`);
+    }
+    r.toggleAttribute('data-visivel', serve);
+  };
+  return (
+    <div className="grupo-bt" role="toolbar" aria-label={rotulo} onPointerOver={seguir} onPointerLeave={() => rastro.current?.removeAttribute('data-visivel')}>
+      <span className="grupo-rastro" ref={rastro} aria-hidden />
+      {children}
+    </div>
+  );
+}
 
 export function Atalho({ teclas }: { teclas: string[] }) {
   return (

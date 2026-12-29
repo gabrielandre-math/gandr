@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
 import { Group, Panel, Separator, type PanelImperativeHandle } from 'react-resizable-panels';
-import { Plus, Ellipsis, Star, Pencil, Trash2, ChevronDown, CornerDownLeft, History } from 'lucide-react';
+import { Plus, Ellipsis, Star, Pencil, Trash2, ChevronDown, History } from 'lucide-react';
 import { useEstado } from '../estado';
 import * as c from '../controle';
 import { montarEditor, desmontarEditor } from '../editor/editor';
 import { ExplicarSelecao } from './ExplicarSelecao';
-import { BotaoIcone, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem, MenuSeparador, Dica } from './ui';
+import { BotaoIcone, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem, MenuSeparador } from './ui';
 
 function AbasArquivos() {
   // os diagramas UML do projeto (diagramas/*.uml.json) abrem no painel Diagramas, não aqui
@@ -111,20 +111,17 @@ function Codigo() {
   );
 }
 
-function Entrada({ painel }: { painel: React.RefObject<PanelImperativeHandle | null> }) {
+function Entrada({ painel, aoMexer }: { painel: React.RefObject<PanelImperativeHandle | null>; aoMexer: () => void }) {
   const entrada = useEstado((s) => s.entrada);
   const linhas = entrada ? entrada.split('\n').length - (entrada.endsWith('\n') ? 1 : 0) : 0;
   return (
     <div className="caixa-entrada" id="caixaEntrada">
       <div className="entrada-cabeca">
-        <button type="button" className="entrada-titulo" onClick={() => (painel.current?.isCollapsed() ? painel.current.expand() : painel.current?.collapse())}>
+        <button type="button" className="entrada-titulo" onClick={() => { aoMexer(); if (painel.current?.isCollapsed()) painel.current.expand(); else painel.current?.collapse(); }}>
           <ChevronDown size={14} className="entrada-seta" />
           <label htmlFor="entrada">Entrada</label>
-          <span className="entrada-nota">{linhas ? `${linhas} ${linhas === 1 ? 'linha' : 'linhas'} para o leia()` : 'respostas para o leia(), uma por linha'}</span>
+          <span className="entrada-nota">{linhas ? `${linhas} ${linhas === 1 ? 'linha' : 'linhas'} para o leia()` : 'respostas para o leia(), uma por linha. Se faltar, o programa pergunta'}</span>
         </button>
-        <Dica texto="Quando a entrada acabar, o programa pergunta na aba Saída">
-          <span className="entrada-dica"><CornerDownLeft size={12} /> interativo</span>
-        </Dica>
       </div>
       <textarea id="entrada" spellCheck={false} value={entrada} onChange={(e) => c.mudarEntrada(e.target.value)} placeholder={'Maria\n8.5'} />
     </div>
@@ -134,10 +131,16 @@ function Entrada({ painel }: { painel: React.RefObject<PanelImperativeHandle | n
 export function AreaEditor({ telefone = false }: { telefone?: boolean }) {
   const mostrarEntrada = useEstado((s) => s.preferencias.mostrarEntrada);
   const painelEntrada = useRef<PanelImperativeHandle | null>(null);
-  // no telefone a Entrada começa fechada: o leia() pergunta na Saída
+  // fechada enquanto o programa não lê nada, e no telefone, onde o leia() pergunta na Saída; abre quando o aluno
+  // escreve o primeiro leia(). Depois que ele abre ou fecha com a mão, fica como ele deixou.
+  const usaLeia = useEstado((s) => s.usaLeia);
+  const temEntrada = useEstado((s) => s.entrada !== '');
+  const naMao = useRef(false);
   useEffect(() => {
-    if (telefone) painelEntrada.current?.collapse();
-  }, [telefone]);
+    if (naMao.current && !telefone) return;
+    if (telefone || (!usaLeia && !temEntrada)) painelEntrada.current?.collapse();
+    else painelEntrada.current?.expand();
+  }, [telefone, usaLeia, temEntrada]);
   return (
     <section className="area-editor" aria-label="Editor">
       <AbasArquivos />
@@ -149,7 +152,7 @@ export function AreaEditor({ telefone = false }: { telefone?: boolean }) {
           <>
             <Separator className="divisor divisor-h" />
             <Panel id="entrada" defaultSize="22%" minSize="90px" collapsible collapsedSize="38px" panelRef={painelEntrada}>
-              <Entrada painel={painelEntrada} />
+              <Entrada painel={painelEntrada} aoMexer={() => (naMao.current = true)} />
             </Panel>
           </>
         )}

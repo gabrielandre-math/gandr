@@ -101,7 +101,7 @@ const codigo = 'var a = 1;\nescreva(a);\n';
   await espera(50);
   confere(texto() === codigo, 'Ctrl+Enter não põe uma linha em branco no código', texto());
 
-  d.querySelector('#btPreferencias').click();
+  tecla(d.body, { key: ',', code: 'Comma', ctrlKey: true });
   await espera(300);
   const janela = d.querySelector('.janela');
   confere(!!janela, 'as Preferências abrem');

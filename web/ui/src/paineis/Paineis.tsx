@@ -65,7 +65,8 @@ function Contagem({ aba }: { aba: Aba }) {
 export function Paineis({ telefone = false }: { telefone?: boolean }) {
   const painel = useEstado((s) => s.painel);
   const exercicio = useEstado((s) => s.exercicio);
-  const visiveis = ABAS.filter((a) => a !== 'Exercicio' || exercicio);
+  // com um exercício aberto, o enunciado é a primeira aba
+  const visiveis: Aba[] = exercicio ? ['Exercicio', ...ABAS.filter((a) => a !== 'Exercicio')] : ABAS.filter((a) => a !== 'Exercicio');
   const atual = visiveis.includes(painel) ? painel : 'Saida';
   // no telefone a barra de baixo troca de parte, e aqui ficam só as abas da mesma parte
   const naFaixa = telefone ? grupoDe(atual) : visiveis;

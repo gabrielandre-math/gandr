@@ -780,7 +780,7 @@ const exercicio = JSON.parse(readFileSync(join(web, 'exemplos', 'soma.json'), 'u
   })(join(web, 'ui', 'src'));
   const ui = fontesUi.join('\n');
   confere(/<script type="module"[^>]*src="\.?\/?app\.js"/.test(pagina) && pagina.includes('estilo.css'), 'index.html carrega app.js como módulo e estilo.css');
-  for (const id of ['btPreferencias', 'dialogoPreferencias', 'prefTamanho', 'prefNivel', 'prefEntradaInterativa',
+  for (const id of ['dialogoPreferencias', 'prefTamanho', 'prefNivel', 'prefEntradaInterativa',
     'prefMostrarEntrada', 'prefLembrarPainel', 'btPreferenciasPadrao', 'caixaEntrada']) {
     confere(ui.includes(`id="${id}"`), `os componentes têm #${id}`);
     confere(new RegExp(`[\`'"]${id}[\`'"]`).test(app), `app.js usa #${id}`);

@@ -1,12 +1,11 @@
 // Relatar um problema: a pessoa escreve o que aconteceu, vê tudo o que vai junto e escolhe para onde mandar.
 // Nada sai do navegador sem um toque dela: o botão abre o GitHub já preenchido, e lá ela ainda confirma.
 import { useEffect, useMemo, useState } from 'react';
-import * as Switch from '@radix-ui/react-switch';
 import { ExternalLink } from 'lucide-react';
 import { useEstado, definir } from '../estado';
 import * as c from '../controle';
-import { Botao } from './ui';
-import { BotaoCopiar, Janela } from './Dialogos';
+import { AreaDeTexto, Botao } from './ui';
+import { BotaoCopiar, Chave, Janela } from './Dialogos';
 import { linkDoRelato, textoDoRelato } from '../relato';
 
 const fechar = () => definir({ dialogo: null });
@@ -30,18 +29,15 @@ export function DialogoProblema() {
   };
   return (
     <Janela aberta={aberta} aoFechar={fechar} titulo="Relatar um problema" id="dialogoProblema" descricao="Conte o que você fez e o que apareceu. Nada é enviado antes de você confirmar no GitHub.">
-      <label htmlFor="textoProblema" className="rotulo">O que aconteceu</label>
-      <textarea id="textoProblema" className="campo" rows={4} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Toquei em Executar e a saída ficou vazia." />
+      <AreaDeTexto id="textoProblema" rotulo="O que aconteceu" linhas={4} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Toquei em Executar e a saída ficou vazia." />
       {reservado ? (
         <p className="nota">O código não vai junto porque é a resposta de uma prova ou atividade, e o relato é público.</p>
       ) : (
-        <label className="linha-chave">
-          <Switch.Root className="chave" id="problemaComCodigo" checked={comCodigo} onCheckedChange={setComCodigo}><Switch.Thumb className="chave-bola" /></Switch.Root>
+        <Chave id="problemaComCodigo" marcado={comCodigo} aoMudar={setComCodigo}>
           Incluir o código de {dados.arquivo}
-        </label>
+        </Chave>
       )}
-      <label htmlFor="previaProblema" className="rotulo">O que vai no relato</label>
-      <textarea id="previaProblema" className="campo campo-mono" rows={9} readOnly spellCheck={false} value={inteiro} />
+      <AreaDeTexto id="previaProblema" rotulo="O que vai no relato" className="pc-entrada-mono previa-relato" linhas={6} maximo={9} readOnly spellCheck={false} value={inteiro} />
       <p className="nota">
         O relato fica público no GitHub, e você precisa de uma conta lá para enviar. Se não tiver, copie o texto e mande para o seu professor.
         {cortado && ' O código é grande demais para ir no link. Ao abrir o GitHub, o texto também é copiado, e você cola no lugar marcado.'}

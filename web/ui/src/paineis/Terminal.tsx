@@ -50,7 +50,7 @@ export function Terminal() {
   }, [texto]);
 
   const continuacao = texto.includes('\n');
-  const situacao = ocupado ? 'Executando...' : continuacao ? 'Continue o bloco. Ele roda quando você fechar a última chave.' : 'Digite uma expressão ou declaração e tecle Enter.';
+  const situacao = ocupado ? 'Executando...' : continuacao ? 'Continue o bloco. Ele roda quando você fechar a última chave.' : 'Shift+Enter quebra a linha. As setas trazem o que você já digitou.';
 
   const aoTeclar = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const t = e.currentTarget;
@@ -100,7 +100,7 @@ export function Terminal() {
       campo.current?.focus();
     }}>
       <div className="cabeca-painel">
-        <span id="situacaoTerminal" className={`situacao ${ocupado ? 'ocupado' : ''}`} aria-live="polite">
+        <span id="situacaoTerminal" className={`situacao ${ocupado ? 'ocupado' : continuacao ? '' : 'dica'}`} aria-live="polite">
           {ocupado && <span className="giro giro-p" aria-hidden />}
           {situacao}
         </span>
@@ -146,9 +146,6 @@ export function Terminal() {
           />
         </div>
       </div>
-      <p className="nota dica-terminal">
-        Enter executa e Shift+Enter quebra a linha. Blocos com <code>{'{'}</code> continuam até você fechar. As setas trazem os comandos anteriores, e <code>:ajuda</code> mostra a lista de comandos.
-      </p>
     </div>
   );
 }

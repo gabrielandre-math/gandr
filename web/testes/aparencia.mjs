@@ -142,8 +142,14 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   const guardadas = JSON.parse(w.localStorage.getItem('gandr.preferencias') || '{}');
   confere(guardadas.densidade === 'compacta' && guardadas.fonteCodigo === 'jetbrains', 'as escolhas ficam guardadas no navegador', guardadas);
   c.mudarPreferencias({ guiaVisto: true });
-  c.preferenciasPadrao();
+  c.mudarPreferencias({ mascote: 'pilha', trechos: [{ gatilho: 'oi', corpo: 'escreva(1);', descricao: 'meu' }] });
+  const desfazer = c.preferenciasPadrao();
   const p = w.__estado.getState().preferencias;
+  confere(p.mascote === 'pilha' && p.trechos[0]?.gatilho === 'oi', 'voltar ao padrão não apaga os trechos nem o mascote da pessoa', p.trechos);
+  desfazer();
+  confere(w.__estado.getState().preferencias.densidade === 'compacta', 'e dá para desfazer');
+  c.preferenciasPadrao();
+  c.mudarPreferencias({ mascote: '' });
   confere(p.densidade === 'confortavel' && p.familia === 'gandr' && p.guiaVisto === true, 'voltar ao padrão desfaz a aparência mas não mostra o guia de novo', p);
 
   c.escolherFamilia('oceano', { clientX: 50, clientY: 50 });

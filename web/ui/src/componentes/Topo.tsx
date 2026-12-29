@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Play, Footprints, MonitorPlay, Square, WandSparkles, BookOpen, Ellipsis, Sun, Moon, SlidersHorizontal, Search, FolderOpen, FilePlus,
@@ -9,7 +10,7 @@ import { teclaCtrl } from '../util';
 import { useTelefone } from '../telefone';
 import { abrirAprender } from '../aprender/estado';
 import { prepararAprender } from '../aprender/Casca';
-import { Botao, BotaoIcone, Dica, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem, MenuSeparador, MenuSub, MenuRotulo } from './ui';
+import { Botao, BotaoIcone, Dica, GrupoDeBotoes, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem, MenuSeparador, MenuSub, MenuRotulo } from './ui';
 
 export function Logo() {
   return (
@@ -93,6 +94,40 @@ function MenuExemplos() {
   );
 }
 
+/** Um programa curto termina antes disso: o botão só vira Parar quando dá tempo de alguém querer parar. */
+function useDemorando(rodando: boolean) {
+  const [sim, setSim] = useState(false);
+  useEffect(() => {
+    if (!rodando) return setSim(false);
+    const t = setTimeout(() => setSim(true), 220);
+    return () => clearTimeout(t);
+  }, [rodando]);
+  return rodando && sim;
+}
+
+/** Executar, que vira Parar no mesmo lugar enquanto o programa roda. */
+function BotaoRodar({ grande }: { grande?: boolean }) {
+  const rodando = useEstado((s) => s.rodando);
+  const pronto = useEstado((s) => s.carga === 'pronto');
+  const parar = useDemorando(rodando);
+  const t = grande ? 15 : 14;
+  return (
+    <Dica texto={parar ? 'Parar o programa' : 'Executar o arquivo principal'} teclas={parar ? ['Esc'] : [teclaCtrl, 'Enter']}>
+      <Botao
+        variante={parar ? 'perigo' : 'primario'}
+        id={parar ? 'btParar' : 'btExecutar'}
+        className="bt-rodar"
+        aria-busy={rodando || undefined}
+        icone={parar ? <Square size={t - 1} fill="currentColor" /> : <Play size={t} fill="currentColor" />}
+        disabled={!pronto}
+        onClick={() => { if (parar) c.parar(); else if (!rodando) c.executar(); }}
+      >
+        {parar ? 'Parar' : 'Executar'}
+      </Botao>
+    </Dica>
+  );
+}
+
 /** O alto da tela no telefone: o projeto, rodar, e o resto num menu só. */
 function TopoTelefone() {
   const rodando = useEstado((s) => s.rodando);
@@ -108,11 +143,7 @@ function TopoTelefone() {
       <div className="topo-meio" role="toolbar" aria-label="Rodar o programa">
         <BotaoIcone rotulo="Passo a passo" id="btPasso" variante="secundario" icone={<Footprints size={18} />} disabled={rodando || !pronto} onClick={c.passoAPasso} />
         <BotaoIcone rotulo="Assistir ao algoritmo" id="btAssistir" variante="secundario" icone={<MonitorPlay size={18} />} disabled={rodando || !pronto} onClick={c.assistir} />
-        {rodando ? (
-          <Botao variante="perigo" id="btParar" className="bt-rodar" icone={<Square size={14} fill="currentColor" />} onClick={c.parar}>
-            Parar
-          </Botao>
-        ) : exercicio ? (
+        {exercicio && !rodando ? (
           <>
             <BotaoIcone rotulo="Executar" id="btExecutar" variante="secundario" icone={<Play size={16} fill="currentColor" />} disabled={!pronto} onClick={c.executar} />
             <Botao variante="primario" id="btTestar" icone={<FlaskConical size={16} />} disabled={!pronto} onClick={c.testarExercicio}>
@@ -120,9 +151,7 @@ function TopoTelefone() {
             </Botao>
           </>
         ) : (
-          <Botao variante="primario" id="btExecutar" className="bt-rodar" icone={<Play size={15} fill="currentColor" />} disabled={!pronto} onClick={c.executar}>
-            Executar
-          </Botao>
+          <BotaoRodar grande />
         )}
       </div>
       <MenuRaiz>
@@ -170,38 +199,27 @@ function TopoLargo() {
         <MenuProjeto />
       </div>
 
-      <div className="topo-meio" role="toolbar" aria-label="Rodar o programa">
-        <Dica texto="Executar o arquivo principal" teclas={[teclaCtrl, 'Enter']}>
-          <Botao variante="primario" id="btExecutar" className="bt-rodar" aria-label="Executar" icone={<Play size={15} fill="currentColor" />} carregando={rodando} disabled={rodando || !pronto} onClick={c.executar}>
-            {rodando ? 'Rodando' : 'Executar'}
-          </Botao>
-        </Dica>
-        <Dica texto="Executar linha por linha e ver a memória" teclas={[teclaCtrl, 'Shift', 'Enter']}>
-          <Botao id="btPasso" aria-label="Passo a passo" icone={<Footprints size={15} />} disabled={rodando || !pronto} onClick={c.passoAPasso}>
-            Passo a passo
-          </Botao>
-        </Dica>
-        <Dica texto="Ver a animação do algoritmo em tela cheia" teclas={['F7']}>
-          <Botao id="btAssistir" aria-label="Assistir" icone={<MonitorPlay size={15} />} disabled={rodando || !pronto} onClick={c.assistir} onPointerEnter={c.prepararAssistir} onFocus={c.prepararAssistir}>
-            Assistir
-          </Botao>
-        </Dica>
+      <div className="topo-meio">
+        <GrupoDeBotoes rotulo="Rodar o programa">
+          <BotaoRodar />
+          <Dica texto="Executar linha por linha e ver a memória" teclas={[teclaCtrl, 'Shift', 'Enter']}>
+            <Botao variante="fantasma" id="btPasso" aria-label="Passo a passo" icone={<Footprints size={15} />} disabled={rodando || !pronto} onClick={c.passoAPasso}>
+              Passo a passo
+            </Botao>
+          </Dica>
+          <Dica texto="Ver a animação do algoritmo em tela cheia" teclas={['F7']}>
+            <Botao variante="fantasma" id="btAssistir" aria-label="Assistir" icone={<MonitorPlay size={15} />} disabled={rodando || !pronto} onClick={c.assistir} onPointerEnter={c.prepararAssistir} onFocus={c.prepararAssistir}>
+              Assistir
+            </Botao>
+          </Dica>
+        </GrupoDeBotoes>
         {exercicio && (
           <Dica texto="Rodar os testes do exercício">
-            <Botao id="btTestar" aria-label="Testar" icone={<FlaskConical size={15} />} disabled={rodando || !pronto} onClick={c.testarExercicio}>
+            <Botao variante="primario" id="btTestar" aria-label="Testar" icone={<FlaskConical size={15} />} disabled={rodando || !pronto} onClick={c.testarExercicio}>
               Testar
             </Botao>
           </Dica>
         )}
-        <AnimatePresence>
-          {rodando && (
-            <motion.span initial={{ opacity: 0, scale: 0.8, width: 0 }} animate={{ opacity: 1, scale: 1, width: 'auto' }} exit={{ opacity: 0, scale: 0.8, width: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 32 }} className="parar-caixa">
-              <Botao variante="perigo" id="btParar" className="bt-rodar" aria-label="Parar" icone={<Square size={13} fill="currentColor" />} onClick={c.parar}>
-                Parar
-              </Botao>
-            </motion.span>
-          )}
-        </AnimatePresence>
       </div>
 
       <div className="topo-dir">
@@ -220,9 +238,6 @@ function TopoLargo() {
           </Dica>
         )}
         <MenuExemplos />
-        <BotaoIcone rotulo="Formatar o código" teclas={['Shift', 'Alt', 'F']} icone={<WandSparkles size={16} />} id="btFormatar" onClick={c.formatar} disabled={!pronto} />
-        <BotaoIcone rotulo="Compartilhar por link" icone={<Share2 size={16} />} id="btCompartilhar" onClick={() => definir({ dialogo: { tipo: 'compartilhar' } })} />
-        <BotaoIcone rotulo="Ver em Python, JavaScript ou Java" icone={<Languages size={16} />} id="btVerTraducao" onClick={() => definir({ dialogo: { tipo: 'traducao' } })} disabled={!pronto} />
         <button type="button" className="gatilho-paleta" onClick={() => definir({ paleta: true })} aria-label="Procurar comandos">
           <Search size={14} />
           <span>Comandos</span>
@@ -231,20 +246,18 @@ function TopoLargo() {
         </button>
         <MenuRaiz>
           <MenuGatilho asChild>
-            <Botao variante="fantasma" className="bt-icone so-estreito" aria-label="Mais" icone={<Ellipsis size={16} />} />
+            <Botao variante="fantasma" className="bt-icone" id="btMais" aria-label="Mais" icone={<Ellipsis size={16} />} />
           </MenuGatilho>
           <MenuConteudo alinhar="end">
-            <MenuItem icone={<WandSparkles size={15} />} aoEscolher={c.formatar}>Formatar o código</MenuItem>
+            <MenuItem icone={<WandSparkles size={15} />} teclas={['Shift', 'Alt', 'F']} aoEscolher={c.formatar} desligado={!pronto}>Formatar o código</MenuItem>
             <MenuItem icone={<Share2 size={15} />} aoEscolher={() => definir({ dialogo: { tipo: 'compartilhar' } })}>Compartilhar por link</MenuItem>
-            <MenuItem icone={<Languages size={15} />} aoEscolher={() => definir({ dialogo: { tipo: 'traducao' } })}>Ver em Python, JavaScript ou Java</MenuItem>
-            <MenuItem icone={tema === 'escuro' ? <Sun size={15} /> : <Moon size={15} />} aoEscolher={c.alternarTema}>
-              {tema === 'escuro' ? 'Tema claro' : 'Tema escuro'}
-            </MenuItem>
-            <MenuItem icone={<SlidersHorizontal size={15} />} aoEscolher={() => definir({ dialogo: { tipo: 'preferencias' } })}>Preferências</MenuItem>
+            <MenuItem icone={<Languages size={15} />} aoEscolher={() => definir({ dialogo: { tipo: 'traducao' } })} desligado={!pronto}>Ver em Python, JavaScript ou Java</MenuItem>
+            <MenuSeparador />
+            <MenuItem icone={<SlidersHorizontal size={15} />} teclas={[teclaCtrl, ',']} aoEscolher={() => definir({ dialogo: { tipo: 'preferencias' } })}>Preferências</MenuItem>
             <MenuItem icone={<MessageSquareWarning size={15} />} aoEscolher={() => definir({ dialogo: { tipo: 'problema' } })}>Relatar um problema</MenuItem>
           </MenuConteudo>
         </MenuRaiz>
-        <BotaoIcone rotulo={tema === 'escuro' ? 'Tema claro' : 'Tema escuro'} id="btTema" className="so-largo" onClick={c.alternarTema}
+        <BotaoIcone rotulo={tema === 'escuro' ? 'Tema claro' : 'Tema escuro'} id="btTema" onClick={c.alternarTema}
           icone={
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={tema} className="icone-tema" initial={{ rotate: -90, opacity: 0, scale: 0.6 }} animate={{ rotate: 0, opacity: 1, scale: 1 }} exit={{ rotate: 90, opacity: 0, scale: 0.6 }} transition={{ duration: 0.22 }}>
@@ -253,7 +266,6 @@ function TopoLargo() {
             </AnimatePresence>
           }
         />
-        <BotaoIcone rotulo="Preferências" id="btPreferencias" icone={<SlidersHorizontal size={16} />} onClick={() => definir({ dialogo: { tipo: 'preferencias' } })} />
       </div>
 
       <AnimatePresence>

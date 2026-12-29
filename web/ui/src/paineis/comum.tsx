@@ -5,6 +5,7 @@ import { definir, useEstado, type CaixaDeErro, type Diagnostico } from '../estad
 import * as c from '../controle';
 import { GD, type Trecho } from '../legado';
 import { BotaoIa } from './RespostaIa';
+import { Botao } from '../componentes/ui';
 import { MascoteAqui } from '../explicar/mascotes/Aqui';
 
 export function LinkLinha({ linha, coluna, arquivo, children }: { linha: number; coluna?: number; arquivo?: string; children?: ReactNode }) {
@@ -27,6 +28,9 @@ export function Vazio({ icone, titulo, children, mascote }: { icone: ReactNode; 
     </motion.div>
   );
 }
+
+/** As mensagens do Gandr começam em minúscula; sozinhas numa caixa, viram frase. */
+export const maiuscula = (t: string) => (/^[a-zà-ú]/.test(t) ? t[0].toUpperCase() + t.slice(1) : t);
 
 /** Texto com `trechos de código` entre crases virando <code>, sem as crases. */
 export function ComCodigo({ texto }: { texto: string }) {
@@ -69,10 +73,10 @@ export function CaixaErro({ caixa }: { caixa: CaixaDeErro }) {
       <MascoteAqui lado={64} gesto="surpreso" humor="preocupado" vez={e} />
       <div className="titulo-erro">
         <CircleAlert size={15} />
-        <span><ComCodigo texto={caixa.titulo || `erro ${e.codigo}: ${e.mensagem}`} /></span>
+        <span><ComCodigo texto={caixa.titulo || maiuscula(e.mensagem)} /> {!caixa.titulo && <span className="codigo-erro">{e.codigo}</span>}</span>
       </div>
       {e.linha ? <p>O programa parou na <LinkLinha linha={e.linha} coluna={e.coluna} arquivo={e.arquivo} />.</p> : null}
-      {d?.explicacao && <p><ComCodigo texto={d.explicacao} /></p>}
+      {d?.explicacao && <p><ComCodigo texto={maiuscula(d.explicacao)} /></p>}
       {d?.sugestao && <p className="sugestao"><Lightbulb size={13} /> <span>Sugestão: <ComCodigo texto={d.sugestao} /></span></p>}
       {d?.pilha && d.pilha.length > 1 && (
         <p className="pilha-chamadas">
@@ -88,9 +92,7 @@ export function CaixaErro({ caixa }: { caixa: CaixaDeErro }) {
         </p>
       )}
       <div className="acoes-erro">
-        <button type="button" className="bt bt-fantasma bt-p" onClick={() => c.explicarCodigo(e.codigo)}>
-          <span className="bt-texto">Explicar {e.codigo}</span>
-        </button>
+        <Botao variante="secundario" tamanho="p" onClick={() => c.explicarCodigo(e.codigo)}>O que é este erro?</Botao>
         <BotaoIa id="btIaErro" aoClicar={() => c.explicarErroComIa({ ...e, explicacao: d?.explicacao, sugestao: d?.sugestao })}>Explicar com IA</BotaoIa>
       </div>
     </motion.div>
@@ -125,12 +127,10 @@ export class Protecao extends Component<{ nome: string; children: ReactNode }, {
         <div className="caixa-erro">
           <div className="titulo-erro">Este painel encontrou um problema e parou.</div>
           <p className="nota">{this.state.erro.message}</p>
-          <button type="button" className="bt bt-p" onClick={() => this.setState({ erro: null })}>
-            Tentar de novo
-          </button>{' '}
-          <button type="button" className="bt bt-p" onClick={() => definir({ dialogo: { tipo: 'problema' } })}>
-            Relatar o problema
-          </button>
+          <div className="acoes-erro">
+            <Botao tamanho="p" onClick={() => this.setState({ erro: null })}>Tentar de novo</Botao>
+            <Botao tamanho="p" variante="fantasma" onClick={() => definir({ dialogo: { tipo: 'problema' } })}>Relatar o problema</Botao>
+          </div>
         </div>
       </div>
     );

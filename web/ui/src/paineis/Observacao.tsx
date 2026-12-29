@@ -35,7 +35,7 @@ export function Observacao() {
 
   return (
     <section className="observacao" id="mObservacao" aria-label="Observação">
-      <h3>Observar</h3>
+      <h3 className="titulo-memoria">Observar</h3>
       {lista.length > 0 && (
         <table className="observacao-lista">
           <tbody>
@@ -71,7 +71,7 @@ export function Observacao() {
       </form>
       {ate.length > 0 && (
         <>
-          <h3>Registros</h3>
+          <h3 className="titulo-memoria">Registros</h3>
           <ol className="observacao-registros" id="mRegistros">
             {ate.slice(-200).map((r) => (
               <li key={`${r.passo}:${r.texto}`}>

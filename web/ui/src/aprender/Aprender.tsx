@@ -10,6 +10,7 @@ import { buscar, normalizar, partes, pedacos, type Achado, type Bloco, type Peda
 import { useAprender, irPara, fecharAprender } from './estado';
 import { TrechoGandr } from './TrechoGandr';
 import { Logo } from '../componentes/Topo';
+import { useTelefone } from '../telefone';
 import { Botao } from '../componentes/ui';
 import { ExerciciosDoCapitulo, PaginaExercicios } from './Exercicios';
 
@@ -146,6 +147,7 @@ function Marcado({ texto, termo }: { texto: string; termo: string }) {
 
 function Busca({ topicos, campo }: { topicos: Topico[]; campo: React.RefObject<HTMLInputElement | null> }) {
   const [consulta, setConsulta] = useState('');
+  const telefone = useTelefone();
   const [ativo, setAtivo] = useState(0);
   const [aberta, setAberta] = useState(false);
   const achados = useMemo<Achado[]>(() => buscar(topicos, consulta), [topicos, consulta]);
@@ -163,7 +165,7 @@ function Busca({ topicos, campo }: { topicos: Topico[]; campo: React.RefObject<H
         ref={campo}
         type="search"
         value={consulta}
-        placeholder="Procurar: classe, para, herança, E3007..."
+        placeholder={telefone ? 'Procurar' : 'Procurar: classe, para, herança, E3007...'}
         aria-label="Procurar no Aprender"
         aria-expanded={mostrar}
         aria-controls="ap-achados"

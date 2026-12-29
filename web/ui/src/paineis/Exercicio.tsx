@@ -1,7 +1,7 @@
 // Exercício aberto: enunciado, funções proibidas e testes públicos.
 import { useMemo } from 'react';
 import { motion } from 'motion/react';
-import { Play, Download, X, Send, Ban, CircleCheck, CircleX, Circle, ArrowRight, ListChecks, Link } from 'lucide-react';
+import { Download, X, Send, Ban, CircleCheck, CircleX, Circle, ArrowRight, ListChecks, Link } from 'lucide-react';
 import { abrirAprender } from '../aprender/estado';
 import { andamentoDe, lugarDe, useBanco } from '../banco';
 import { NIVEIS_IA } from '../ia';
@@ -9,6 +9,7 @@ import { useEstado, definir, type AtividadeAberta } from '../estado';
 import * as c from '../controle';
 import { GM } from '../legado';
 import { Botao } from '../componentes/ui';
+import { useTelefone } from '../telefone';
 import { ComCodigo, LinkLinha } from './comum';
 import { Detalhe } from './Testes';
 import { BotaoIa, RespostaIa } from './RespostaIa';
@@ -24,7 +25,8 @@ function Comparacao({ esperado, obtido }: { esperado: string; obtido: string }) 
   for (let i = 0; i < n && linhas.length < 60; i++) {
     const ea = i < a.length ? a[i] : null;
     const ob = i < b.length ? b[i] : null;
-    if (i === n - 1 && ea === '' && ob === '') continue;
+    // a quebra de linha do fim não é uma linha
+    if (i === n - 1 && !ea && !ob) continue;
     const mostrar = (x: string | null, todas: string[]) => (x === null ? '(nada)' : x === '' && i < todas.length - 1 ? '(linha vazia)' : visivel(x));
     linhas.push(
       <tr key={i} className={ea === ob ? '' : 'diferente'}>
@@ -88,7 +90,7 @@ function Resolvido({ id, agora }: { id: string; agora: boolean }) {
     <motion.section id="exResolvido" className="exercicio-resolvido" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
       <MascoteAqui lado={76} gesto={agora ? 'comemora' : 'orgulhoso'} />
       <div>
-        <strong>Resolvido.</strong>
+        <strong>{agora ? 'Resolvido: todos os testes passaram.' : 'Resolvido.'}</strong>
         <span>
           {proximoCapitulo
             ? `Este era o último do capítulo ${capitulo.numero}. O próximo é ${proximoCapitulo.titulo}.`
@@ -114,7 +116,10 @@ function Resolvido({ id, agora }: { id: string; agora: boolean }) {
 /** "exemplo 1" fica como está; os que o enunciado não mostra viram "caso extra 1". */
 const nomeDoTeste = (nome: string, oculto?: boolean) => (oculto ? nome.replace(/^oculto/, 'caso extra') : nome);
 
+const NOME_DO_NIVEL: Record<string, string> = { algoritmos1: 'Algoritmos 1', algoritmos2: 'Algoritmos 2', poo: 'POO', estruturas: 'Estruturas de dados' };
+
 export function Exercicio() {
+  const telefone = useTelefone();
   const progresso = useBanco((s) => s.progresso);
   const ex = useEstado((s) => s.exercicio);
   const resultados = useEstado((s) => s.exResultados);
@@ -134,24 +139,27 @@ export function Exercicio() {
   if (!ex) return null;
 
   const partes = [];
-  if (ex.nivel) partes.push(`nível ${ex.nivel}`);
-  if (ex.limite_passos) partes.push(`limite de ${Number(ex.limite_passos).toLocaleString('pt-BR')} instruções por teste`);
+  // nos exercícios do livro o capítulo já diz o nível
+  if (ex.nivel && !ex.id) partes.push(`nível ${NOME_DO_NIVEL[ex.nivel] ?? ex.nivel}`);
+  if (ex.limite_passos && !ex.id) partes.push(`limite de ${Number(ex.limite_passos).toLocaleString('pt-BR')} instruções por teste`);
   if (ex.modo_prova) partes.push('modo prova, sem ajuda da IA');
   else if (ex.ia === 'nada') partes.push('sem ajuda da IA');
   else if (ex.ia && ex.ia !== 'completo') partes.push(`ajuda da IA só até o nível ${(NIVEIS_IA.find((n) => n.valor === ex.ia)?.rotulo || ex.ia).toLowerCase()}`);
   const proibidas = ex.funcoes_proibidas.join(', ');
 
+  // o peso só interessa quando um teste vale mais que o outro
+  const pesosIguais = ex.testes.every((t) => (t.peso ?? 1) === (ex.testes[0].peso ?? 1));
   let resumo: string;
   let tom = '';
   if (rodandoEx) resumo = 'Rodando os testes...';
   else if (!ex.testes.length) resumo = 'Este exercício não tem testes públicos.';
-  else if (!resultados) resumo = `${ex.testes.length} ${ex.testes.length === 1 ? 'teste' : 'testes'}. Clique em Testar para rodar.`;
+  else if (!resultados) resumo = `${ex.testes.length} ${ex.testes.length === 1 ? 'teste' : 'testes'}. ${telefone ? 'Toque' : 'Clique'} em Testar, no alto da tela.`;
   else {
     const passaram = resultados.filter((r) => r.passou).length;
     const pesoTotal = resultados.reduce((s, r) => s + r.peso, 0);
     const pesoOk = resultados.filter((r) => r.passou).reduce((s, r) => s + r.peso, 0);
     tom = passaram === resultados.length ? 'tudo-certo' : 'falhou';
-    resumo = `${passaram} de ${resultados.length} testes passaram (peso ${pesoOk} de ${pesoTotal}).`;
+    resumo = `${passaram} de ${resultados.length} ${resultados.length === 1 ? 'teste' : 'testes'} ${passaram === 1 ? 'passou' : 'passaram'}${pesosIguais ? '' : ` (peso ${pesoOk} de ${pesoTotal})`}.`;
   }
 
   // acertou tudo num exercício do banco: quem comemora é o aviso lá de cima
@@ -167,9 +175,6 @@ export function Exercicio() {
           {atividade && <p id="exAtividade" className="nota">{linhaDaAtividade(atividade)}</p>}
         </div>
         <div className="acoes-exercicio">
-          <Botao variante="primario" tamanho="p" icone={<Play size={13} fill="currentColor" />} carregando={rodandoEx} disabled={rodando} onClick={c.testarExercicio}>
-            Testar
-          </Botao>
           <BotaoIa id="btDicaIa" aoClicar={() => void c.pedirDica()}>Pedir uma dica</BotaoIa>
           {atividade ? (
             <Botao
@@ -184,7 +189,7 @@ export function Exercicio() {
             </Botao>
           ) : (
             <>
-              {ex.id && (
+              {ex.id && telefone && (
                 <Botao variante="secundario" tamanho="p" id="btListaExercicios" icone={<ListChecks size={14} />} onClick={() => abrirAprender('exercicios')}>
                   Todos
                 </Botao>
@@ -262,7 +267,7 @@ export function Exercicio() {
                 <div className="cabeca-teste">
                   <span className="icone-teste" aria-hidden><Circle size={15} /></span>
                   <strong>{nomeDoTeste(t.nome || `teste ${i + 1}`, t.oculto)}</strong>
-                  <span className="nota">peso {t.peso ?? 1}</span>
+                  {!pesosIguais && <span className="nota">peso {t.peso ?? 1}</span>}
                 </div>
               </li>
             ))

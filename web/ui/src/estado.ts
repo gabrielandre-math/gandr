@@ -414,6 +414,8 @@ export interface Estado {
   visao: 'codigo' | 'painel';
   /** O modo que mostra o algoritmo acontecendo, em tela cheia, está aberto. */
   assistindo: boolean;
+  /** O programa lê alguma coisa? `null` até abrir o projeto. */
+  usaLeia: boolean | null;
   /** O cursor está no código (no telefone, o teclado está aberto). */
   noCodigo: boolean;
   carga: 'carregando' | 'pronto' | 'falhou';
@@ -586,6 +588,7 @@ export const useEstado = create<Estado>(() => ({
   baixado: null,
   visao: 'codigo',
   assistindo: false,
+  usaLeia: null,
   noCodigo: false,
   carga: 'carregando',
   erroCarga: '',

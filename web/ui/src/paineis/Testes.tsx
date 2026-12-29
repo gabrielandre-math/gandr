@@ -1,7 +1,7 @@
 // Testes do projeto: arquivos *.teste.gandr com o módulo testes.
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Play, FileCheck2, FlaskConical, Search, ChevronRight, CircleCheck, CircleX, CircleSlash, RotateCcw, ListFilter, LoaderCircle } from 'lucide-react';
+import { Play, FileCheck2, FlaskConical, Search, ChevronRight, CircleCheck, CircleX, CircleSlash, RotateCcw, ListFilter, LoaderCircle, FilePlus } from 'lucide-react';
 import { useEstado } from '../estado';
 import * as c from '../controle';
 import { Botao } from '../componentes/ui';
@@ -33,7 +33,7 @@ export function Testes() {
 
   return (
     <div className="painel-testes">
-      <div className="cabeca-painel">
+      {tem && <div className="cabeca-painel">
         <Botao variante="primario" tamanho="p" id="btRodarTestes" title="Roda todos os arquivos .teste.gandr do projeto" icone={<Play size={13} fill="currentColor" />} carregando={rodando && resumo === 'Rodando os testes...'} disabled={rodando || !tem} onClick={() => c.rodarTestesDoProjeto(false, filtro)}>
           Rodar testes
         </Botao>
@@ -50,7 +50,7 @@ export function Testes() {
           <Search size={13} aria-hidden />
           <input id="filtroTestes" type="search" placeholder="filtrar pelo nome" spellCheck={false} autoComplete="off" value={filtro} onChange={(e) => setFiltro(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && tem && c.rodarTestesDoProjeto(false, filtro)} aria-label="Filtro" />
         </label>
-      </div>
+      </div>}
 
       {textoResumo && (
         <motion.div key={textoResumo} id="resumoTestesProjeto" className={`resumo-testes ${tom}`} aria-live="polite" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
@@ -68,7 +68,7 @@ importar { dobro } de "contas";
 teste("o dobro de 21", funcao() {
     afirmar.igual(dobro(21), 42);
 });`}</pre>
-            <Botao id="btCriarTeste" variante="secundario" disabled={emExercicio} onClick={c.criarArquivoDeTeste}>
+            <Botao id="btCriarTeste" variante="primario" icone={<FilePlus size={14} />} disabled={emExercicio} onClick={c.criarArquivoDeTeste}>
               Criar arquivo de testes
             </Botao>
           </Vazio>

@@ -4,17 +4,17 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, lazy, Suspense } 
 import * as D from '@radix-ui/react-dialog';
 import * as A from '@radix-ui/react-alert-dialog';
 import * as Slider from '@radix-ui/react-slider';
-import * as Switch from '@radix-ui/react-switch';
 import * as Radio from '@radix-ui/react-radio-group';
-import * as Select from '@radix-ui/react-select';
 import { motion, AnimatePresence } from 'motion/react';
-import { Smile, X, Copy, Check, ChevronDown, FolderOpen, Trash2, Palette, SquareCode, Braces, Keyboard, MessageCircleQuestion, ArrowUp, ArrowDown, Plus, Download } from 'lucide-react';
-import { useEstado, definir, ler, type Dialogo, type ProvedorIa, type ContasIa, type TimbreDigitacao } from '../estado';
+import { Smile, X, Copy, Check, FolderOpen, Trash2, Palette, SquareCode, Braces, Keyboard, MessageCircleQuestion, ArrowUp, ArrowDown, Plus, Download, Undo2 } from 'lucide-react';
+import { useEstado, definir, ler, type Dialogo, type ProvedorIa, type ContasIa, type TimbreDigitacao, type Diagnostico } from '../estado';
 import * as c from '../controle';
 import { nomeDeArquivo } from '../util';
 import { comparar, contar, ladoALado, type LinhaLado } from '../diferenca';
 import type { Versao } from '../historico';
-import { Botao, BotaoIcone, CampoSenha, Escolha } from './ui';
+import { AreaDeTexto, Botao, BotaoIcone, Campo, CampoSenha, Escolha, Interruptor } from './ui';
+import { ComCodigo, LinkLinha } from '../paineis/comum';
+import { useTelefone } from '../telefone';
 import { DialogoProblema } from './Problema';
 import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos, garantirModelo, provedorPronto, esforcosDoModelo, esforcoAtual, mudarModelo, mudarEsforco, opcoesDeModelo, ROTULO_ESFORCO, entrarChatGpt, cancelarEntrada, sairChatGpt, abrirUsoDoChatGpt, conferirClaudeCode, desconectarDoGandr } from '../ia';
 import { NATIVO, desligarNavegadores, quantosNavegadores } from '../nativo';
@@ -37,7 +37,7 @@ export function Janela({ aberta, aoFechar, titulo, descricao, largura = 'm', id,
     <D.Root open={aberta} onOpenChange={(v) => !v && aoFechar()}>
       <D.Portal>
         <D.Overlay className="fundo-janela" />
-        <D.Content className={`janela janela-${largura}`} id={id} aria-describedby={descricao ? undefined : undefined}
+        <D.Content className={`janela janela-${largura}`} id={id}
           // sem um campo com foco próprio, o foco fica na janela: no botão Fechar ele abriria
           // a dica dele, e o primeiro Esc fecharia só a dica
           onOpenAutoFocus={(e) => {
@@ -86,10 +86,10 @@ function DialogoNome() {
   return (
     <Janela aberta={!!atual} aoFechar={() => d.resolver(null)} titulo={d.titulo} largura="p" id="dialogoNome">
       <form onSubmit={confirmar} className="form-janela">
-        <label htmlFor="campoNome" className="rotulo">{d.rotulo}</label>
-        <input
+        <Campo
           id="campoNome"
-          className={`campo ${erro ? 'com-erro' : ''}`}
+          rotulo={d.rotulo}
+          erro={erro || null}
           value={valor}
           maxLength={160}
           autoComplete="off"
@@ -105,13 +105,6 @@ function DialogoNome() {
             setErro('');
           }}
         />
-        <AnimatePresence>
-          {erro && (
-            <motion.p id="erroNome" className="erro-campo" role="alert" initial={{ opacity: 0, height: 0, x: -6 }} animate={{ opacity: 1, height: 'auto', x: [0, -4, 4, -2, 0] }} exit={{ opacity: 0, height: 0 }}>
-              {erro}
-            </motion.p>
-          )}
-        </AnimatePresence>
         <footer className="acoes-janela">
           <Botao variante="fantasma" onClick={() => d.resolver(null)}>Cancelar</Botao>
           <Botao variante="primario" type="submit" id="okNome">{d.botao}</Botao>
@@ -179,7 +172,7 @@ function DialogoProjetos() {
                     <FolderOpen size={16} aria-hidden />
                     <span className="info">
                       <strong>{atual ? nome : item.nome}</strong>
-                      <span>alterado em {new Date(item.alterado || Date.now()).toLocaleString('pt-BR')}</span>
+                      <span>alterado {quandoFoi(item.alterado || Date.now(), false)}</span>
                     </span>
                     {atual && <span className="marca-atual">aberto</span>}
                   </button>
@@ -232,6 +225,7 @@ function DialogoCompartilhar() {
   const total = useEstado((s) => s.arquivos.length);
   const ativo = useEstado((s) => s.ativo);
   const [oQue, setOQue] = useState<'arquivo' | 'projeto'>('arquivo');
+  const temEntrada = useEstado((s) => s.entrada.trim() !== '');
   const [comEntrada, setComEntrada] = useState(false);
   const [r, setR] = useState<{ link: string; nota: string } | null>(null);
   useEffect(() => {
@@ -257,17 +251,16 @@ function DialogoCompartilhar() {
           <span>O projeto inteiro <span className="nota">{total === 1 ? '1 arquivo' : `${total} arquivos`}</span></span>
         </label>
       </Radio.Root>
-      <label className="linha-chave">
-        <Switch.Root className="chave" id="compartilharEntrada" checked={comEntrada} onCheckedChange={setComEntrada}><Switch.Thumb className="chave-bola" /></Switch.Root>
-        Incluir o campo de entrada
-      </label>
-      <label htmlFor="linkCompartilhado" className="rotulo">Link</label>
+      {temEntrada && (
+        <Chave id="compartilharEntrada" marcado={comEntrada} aoMudar={setComEntrada}>
+          Levar também o que está na Entrada
+        </Chave>
+      )}
       <div className={`caixa-link ${r ? '' : 'carregando'}`}>
-        <textarea id="linkCompartilhado" className="campo campo-mono" rows={3} readOnly spellCheck={false} value={r?.link ?? ''} onFocus={(e) => e.currentTarget.select()} />
+        <Campo id="linkCompartilhado" rotulo="Link" className="pc-entrada-mono" readOnly spellCheck={false} value={r?.link ?? ''} onFocus={(e) => e.currentTarget.select()} />
       </div>
       <p id="tamanhoLink" className="nota">{r?.nota ?? 'Gerando o link...'}</p>
       <footer className="acoes-janela">
-        <Botao variante="fantasma" onClick={fechar}>Fechar</Botao>
         {typeof navigator.share === 'function' && r?.link && (
           <Botao id="btEnviarLink" onClick={() => void navigator.share({ title: ativo, url: r.link }).catch(() => {})}>Enviar</Botao>
         )}
@@ -279,11 +272,13 @@ function DialogoCompartilhar() {
 
 // ----- tradução ---------------------------------------------------------------------------
 
+const LINGUAGENS = [{ valor: 'python', rotulo: 'Python 3' }, { valor: 'javascript', rotulo: 'JavaScript' }, { valor: 'java', rotulo: 'Java 21' }];
+
 function DialogoTraducao() {
   const aberta = useEstado((s) => s.dialogo?.tipo === 'traducao');
   const ativo = useEstado((s) => s.ativo);
   const [alvo, setAlvo] = useState('python');
-  const [r, setR] = useState<{ codigo: string; nota: string } | null>(null);
+  const [r, setR] = useState<{ codigo: string; nota: string; erros?: Diagnostico[] } | null>(null);
   useEffect(() => {
     if (!aberta) return;
     let vivo = true;
@@ -299,27 +294,19 @@ function DialogoTraducao() {
     <Janela aberta={aberta} aoFechar={fechar} titulo={`${ativo} em outra linguagem`} largura="g" id="dialogoTraducao">
       <div className="linha-form">
         <span className="rotulo">Linguagem</span>
-        <Select.Root value={alvo} onValueChange={setAlvo}>
-          <Select.Trigger className="seletor" id="selTraducao" aria-label="Linguagem">
-            <Select.Value />
-            <Select.Icon className="seletor-seta"><ChevronDown size={14} /></Select.Icon>
-          </Select.Trigger>
-          <Select.Portal>
-            <Select.Content className="menu menu-select" position="popper" sideOffset={6}>
-              <Select.Viewport>
-                {[['python', 'Python 3'], ['javascript', 'JavaScript'], ['java', 'Java 21']].map(([v, t]) => (
-                  <Select.Item key={v} value={v} className="menu-item">
-                    <span className="menu-icone"><Select.ItemIndicator><Check size={14} /></Select.ItemIndicator></span>
-                    <Select.ItemText>{t}</Select.ItemText>
-                  </Select.Item>
-                ))}
-              </Select.Viewport>
-            </Select.Content>
-          </Select.Portal>
-        </Select.Root>
+        <Escolha id="selTraducao" rotulo="Linguagem" valor={alvo} aoMudar={setAlvo} opcoes={LINGUAGENS} />
       </div>
       {r?.nota && <p id="notaTraducao" className="nota" aria-live="polite">{r.nota}</p>}
-      <div className="codigo-traduzido">
+      {r?.erros?.length ? (
+        <motion.ul className="erros-traducao" id="errosTraducao" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
+          {r.erros.slice(0, 8).map((d, i) => (
+            <li key={i} onClick={(e) => (e.target as HTMLElement).closest('button') && fechar()}>
+              {d.linha ? <><LinkLinha linha={d.linha} coluna={d.coluna} arquivo={d.arquivo} />: </> : null}
+              <ComCodigo texto={d.mensagem} />
+            </li>
+          ))}
+        </motion.ul>
+      ) : <div className="codigo-traduzido">
         <AnimatePresence mode="wait">
           {r ? (
             <motion.pre key={alvo + r.codigo.length} id="codigoTraduzido" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
@@ -331,11 +318,12 @@ function DialogoTraducao() {
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
-      <footer className="acoes-janela">
-        <Botao variante="fantasma" onClick={fechar}>Fechar</Botao>
-        <BotaoCopiar id="btCopiarTraducao" texto={r?.codigo ?? ''} mensagem="Código copiado." rotulo="Copiar código" />
-      </footer>
+      </div>}
+      {!r?.erros?.length && (
+        <footer className="acoes-janela">
+          <BotaoCopiar id="btCopiarTraducao" texto={r?.codigo ?? ''} mensagem="Código copiado." rotulo="Copiar código" />
+        </footer>
+      )}
     </Janela>
   );
 }
@@ -350,11 +338,11 @@ const ROTULO_NIVEL: Record<string, string> = {
   estruturas: 'estruturas de dados',
 };
 
-function Chave({ id, marcado, aoMudar, children }: { id: string; marcado: boolean; aoMudar: (v: boolean) => void; children: ReactNode }) {
+export function Chave({ id, marcado, aoMudar, children }: { id: string; marcado: boolean; aoMudar: (v: boolean) => void; children: ReactNode }) {
   return (
     <label className="linha-chave" htmlFor={id}>
       <span>{children}</span>
-      <Switch.Root className="chave" id={id} checked={marcado} onCheckedChange={aoMudar}><Switch.Thumb className="chave-bola" /></Switch.Root>
+      <Interruptor id={id} ligado={marcado} aoMudar={aoMudar} />
     </label>
   );
 }
@@ -533,10 +521,17 @@ function CampoModelo() {
   const p = useEstado((s) => s.preferencias);
   const modelos = useEstado((s) => s.iaModelos);
   const [digitando, setDigitando] = useState(false);
+  // a primeira busca é do editor: sem ninguém ter pedido, o Ollama fechado não é um erro
+  const [pediu, setPediu] = useState(false);
+  const local = useEstado((s) => !!s.iaProvedores.find((x) => x.id === p.iaProvedor)?.local);
   const lista = modelos.provedor === p.iaProvedor ? modelos.lista : [];
   const esforcos = esforcosDoModelo(p.iaProvedor, p.iaModelo);
   const manual = digitando || lista.length === 0;
-  useEffect(() => setDigitando(false), [p.iaProvedor]);
+  useEffect(() => {
+    setDigitando(false);
+    setPediu(false);
+  }, [p.iaProvedor]);
+  const erro = modelos.provedor === p.iaProvedor ? modelos.erro : '';
   return (
     <>
       <div className="campo-pref">
@@ -546,24 +541,26 @@ function CampoModelo() {
             <Escolha id="prefIaModelo" rotulo="Modelo" valor={p.iaModelo}
               opcoes={[...opcoesDeModelo(lista, modelos.sugerido, p.iaModelo), { valor: OUTRO, rotulo: 'Outro modelo...' }]}
               aoMudar={(v) => (v === OUTRO ? setDigitando(true) : mudarModelo(v))} vazio="Escolha um modelo" />
-            <Botao variante="fantasma" id="btIaBuscarModelos" disabled={modelos.buscando} onClick={() => void buscarModelos()}>
+            <Botao variante="fantasma" id="btIaBuscarModelos" disabled={modelos.buscando} onClick={() => { setPediu(true); void buscarModelos(); }}>
               {modelos.buscando ? 'Buscando...' : 'Atualizar lista'}
             </Botao>
           </div>
         ) : (
           <div className="linha-chave-nova">
-            <input id="prefIaModeloTexto" className="campo campo-mono" spellCheck={false} autoComplete="off" autoFocus={digitando}
+            <Campo id="prefIaModeloTexto" className="pc-entrada-mono" spellCheck={false} autoComplete="off" autoFocus={digitando}
               placeholder={modelos.sugerido || 'nome do modelo'} value={p.iaModelo} onChange={(e) => mudarModelo(e.target.value)} />
             {lista.length > 0 ? (
               <Botao variante="secundario" id="btIaVoltarLista" onClick={() => setDigitando(false)}>Ver a lista</Botao>
             ) : (
-              <Botao variante="secundario" id="btIaBuscarModelos" disabled={modelos.buscando} onClick={() => void garantirModeloOuLista(p.iaModelo)}>
+              <Botao variante="secundario" id="btIaBuscarModelos" disabled={modelos.buscando} onClick={() => { setPediu(true); void garantirModeloOuLista(p.iaModelo); }}>
                 {modelos.buscando ? 'Buscando...' : 'Buscar modelos'}
               </Botao>
             )}
           </div>
         )}
-        {modelos.provedor === p.iaProvedor && modelos.erro && <p className="nota nota-erro" role="alert">{modelos.erro}</p>}
+        {erro && (local && !pediu
+          ? <p className="nota">Abra o Ollama neste computador e clique em Buscar modelos.</p>
+          : <p className="nota nota-erro" role="alert">{erro}</p>)}
         {!manual && modelos.sugerido && <p className="nota">{lista.length === 1 ? 'O provedor aceita 1 modelo.' : `O provedor aceita ${lista.length} modelos.`} O recomendado responde bem e gasta pouco.</p>}
       </div>
       {esforcos && (
@@ -633,7 +630,7 @@ function GrupoIa() {
           {pedeEndereco && (
             <div className="campo-pref">
               <label htmlFor="prefIaEndereco" className="rotulo">Endereço</label>
-              <input id="prefIaEndereco" className="campo campo-mono" spellCheck={false} autoComplete="off"
+              <Campo id="prefIaEndereco" className="pc-entrada-mono" spellCheck={false} autoComplete="off"
                 placeholder={atual.endereco || 'https://'} value={p.iaEndereco}
                 onChange={(e) => c.mudarPreferencias({ iaEndereco: e.target.value })} />
               <p className="nota">O endereço precisa começar com https://, ou com http:// quando o serviço roda neste computador (127.0.0.1 ou localhost).</p>
@@ -719,9 +716,11 @@ function Secao({ id, titulo, resumo, children }: { id: string; titulo: string; r
 function CorpoPreferencias({ children }: { children: ReactNode }) {
   const rolo = useRef<HTMLDivElement>(null);
   const [atual, setAtual] = useState(SECOES_PREF[0].id);
+  // a seção pedida no clique fica marcada até a pessoa rolar com a própria mão
+  const pedida = useRef(false);
   const acompanhar = () => {
     const r = rolo.current;
-    if (!r) return;
+    if (!r || pedida.current) return;
     const topo = r.getBoundingClientRect().top;
     let vista = SECOES_PREF[0].id;
     for (const s of SECOES_PREF) {
@@ -732,6 +731,13 @@ function CorpoPreferencias({ children }: { children: ReactNode }) {
     if (r.scrollTop > 0 && r.scrollTop + r.clientHeight >= r.scrollHeight - 2) vista = SECOES_PREF[SECOES_PREF.length - 1].id;
     setAtual(vista);
   };
+  // no telefone as seções são uma fila que rola: a marcada fica à vista
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const n = nav.current;
+    const el = n?.querySelector<HTMLElement>('[aria-current]');
+    if (n && el && n.scrollWidth > n.clientWidth) n.scrollTo({ left: el.offsetLeft - (n.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' });
+  }, [atual]);
   const ir = (id: string) => {
     const r = rolo.current;
     const el = r?.querySelector<HTMLElement>(`#${id}`);
@@ -741,7 +747,11 @@ function CorpoPreferencias({ children }: { children: ReactNode }) {
     const topo = el.getBoundingClientRect().top - r.getBoundingClientRect().top + r.scrollTop;
     if (typeof r.scrollTo === 'function') r.scrollTo({ top: topo, behavior: parado ? 'auto' : 'smooth' });
     else r.scrollTop = topo;
+    pedida.current = true;
     setAtual(id);
+  };
+  const soltar = () => {
+    pedida.current = false;
   };
   // aberta por um atalho (o botão do balão da IA): já na seção pedida
   useEffect(() => {
@@ -753,7 +763,7 @@ function CorpoPreferencias({ children }: { children: ReactNode }) {
   }, []);
   return (
     <div className="corpo-pref">
-      <nav className="secoes-pref" aria-label="Seções das Preferências">
+      <nav className="secoes-pref" ref={nav} aria-label="Seções das Preferências">
         {SECOES_PREF.map((s) => (
           <button key={s.id} type="button" className="secao-pref-link" aria-current={atual === s.id ? 'true' : undefined} onClick={() => ir(s.id)}>
             {s.icone}
@@ -761,7 +771,7 @@ function CorpoPreferencias({ children }: { children: ReactNode }) {
           </button>
         ))}
       </nav>
-      <div className="conteudo-pref" ref={rolo} onScroll={acompanhar}>
+      <div className="conteudo-pref" ref={rolo} onScroll={acompanhar} onWheel={soltar} onTouchMove={soltar} onKeyDown={soltar} onPointerDown={soltar}>
         {children}
       </div>
     </div>
@@ -771,6 +781,7 @@ function CorpoPreferencias({ children }: { children: ReactNode }) {
 function DialogoPreferencias() {
   const aberta = useEstado((s) => s.dialogo?.tipo === 'preferencias');
   const p = useEstado((s) => s.preferencias);
+  const telefone = useTelefone();
   return (
     <Janela aberta={aberta} aoFechar={fechar} titulo="Preferências" largura="xg" id="dialogoPreferencias">
       <CorpoPreferencias>
@@ -810,9 +821,11 @@ function DialogoPreferencias() {
         <Chave id="prefCompacto" marcado={p.densidade === 'compacta'} aoMudar={(v) => c.mudarPreferencias({ densidade: v ? 'compacta' : 'confortavel' })}>
           Modo compacto, com botões e barras menores
         </Chave>
-        <Chave id="prefSoIcones" marcado={p.barraSoIcones} aoMudar={(v) => c.mudarPreferencias({ barraSoIcones: v })}>
-          Barra superior só com ícones (o nome aparece ao passar o mouse)
-        </Chave>
+        {!telefone && (
+          <Chave id="prefSoIcones" marcado={p.barraSoIcones} aoMudar={(v) => c.mudarPreferencias({ barraSoIcones: v })}>
+            Barra superior só com ícones (o nome aparece ao passar o mouse)
+          </Chave>
+        )}
       </div>
       </Secao>
       <Secao id="secaoEditor" titulo="Editor" resumo="Tamanho da letra, nível dos arquivos novos, entrada do programa e dicas no código.">
@@ -830,24 +843,7 @@ function DialogoPreferencias() {
       <div className="grupo-pref">
         <div className="linha-pref">
           <span>Nível dos arquivos e projetos novos</span>
-          <Select.Root value={p.nivelPadrao} onValueChange={(v) => c.mudarPreferencias({ nivelPadrao: v })}>
-            <Select.Trigger className="seletor" id="prefNivel" aria-label="Nível dos arquivos e projetos novos">
-              <Select.Value />
-              <Select.Icon className="seletor-seta"><ChevronDown size={14} /></Select.Icon>
-            </Select.Trigger>
-            <Select.Portal>
-              <Select.Content className="menu menu-select" position="popper" sideOffset={6}>
-                <Select.Viewport>
-                  {c.NIVEIS.map((n) => (
-                    <Select.Item key={n} value={n} className="menu-item">
-                      <span className="menu-icone"><Select.ItemIndicator><Check size={14} /></Select.ItemIndicator></span>
-                      <Select.ItemText>{ROTULO_NIVEL[n] || n}</Select.ItemText>
-                    </Select.Item>
-                  ))}
-                </Select.Viewport>
-              </Select.Content>
-            </Select.Portal>
-          </Select.Root>
+          <Escolha id="prefNivel" rotulo="Nível dos arquivos e projetos novos" valor={p.nivelPadrao} aoMudar={(v) => c.mudarPreferencias({ nivelPadrao: v })} opcoes={c.NIVEIS.map((n) => ({ valor: n, rotulo: ROTULO_NIVEL[n] || n }))} />
         </div>
       </div>
       <div className="grupo-pref grupo-chaves">
@@ -900,11 +896,32 @@ function DialogoPreferencias() {
       )}
       </CorpoPreferencias>
       <footer className="acoes-janela rodape-pref">
-        <p className="nota rodape-pref-nota">As preferências ficam guardadas neste navegador. A chave da IA não é guardada junto.</p>
-        <Botao variante="fantasma" id="btPreferenciasPadrao" onClick={c.preferenciasPadrao}>Voltar ao padrão</Botao>
+        <VoltarAoPadrao />
         <Botao variante="primario" onClick={fechar}>Pronto</Botao>
       </footer>
     </Janela>
+  );
+}
+
+/** O botão que volta tudo ao padrão; logo depois, o mesmo botão desfaz. */
+function VoltarAoPadrao() {
+  const [desfazer, setDesfazer] = useState<(() => void) | null>(null);
+  const aoClicar = () => {
+    if (!desfazer) {
+      const volta = c.preferenciasPadrao();
+      setDesfazer(() => volta);
+      return;
+    }
+    desfazer();
+    setDesfazer(null);
+  };
+  return (
+    <>
+      <p className="nota rodape-pref-nota" aria-live="polite">
+        {desfazer ? 'As preferências voltaram ao padrão. Seus trechos e o mascote continuam como estavam.' : 'As preferências ficam guardadas neste navegador. A chave da IA não é guardada junto.'}
+      </p>
+      <Botao variante="fantasma" id="btPreferenciasPadrao" icone={desfazer ? <Undo2 size={14} /> : undefined} onClick={aoClicar}>{desfazer ? 'Desfazer' : 'Voltar ao padrão'}</Botao>
+    </>
   );
 }
 
@@ -922,17 +939,17 @@ function GrupoTrechos() {
       {trechos.map((t, k) => (
         <div className="trecho-pref" key={k}>
           <div className="linha-trecho-pref">
-            <input className="campo campo-mono" aria-label="Atalho" placeholder="atalho" spellCheck={false} autoComplete="off" value={t.gatilho}
+            <Campo className="pc-entrada-mono" aria-label="Atalho" placeholder="atalho" spellCheck={false} autoComplete="off" value={t.gatilho}
               onChange={(e) => mudar(k, { gatilho: e.target.value })} />
-            <input className="campo" aria-label="Descrição" placeholder="descrição" autoComplete="off" value={t.descricao || ''}
+            <Campo aria-label="Descrição" placeholder="descrição" autoComplete="off" value={t.descricao || ''}
               onChange={(e) => mudar(k, { descricao: e.target.value })} />
-            <BotaoIcone rotulo="Apagar o trecho" onClick={() => c.mudarPreferencias({ trechos: trechos.filter((_, i) => i !== k) })}><Trash2 size={14} /></BotaoIcone>
+            <BotaoIcone rotulo="Apagar o trecho" className="bt-icone perigo" icone={<Trash2 size={14} />} onClick={() => c.mudarPreferencias({ trechos: trechos.filter((_, i) => i !== k) })} />
           </div>
-          <textarea className="campo campo-mono" aria-label="Código do trecho" rows={3} spellCheck={false} value={t.corpo}
+          <AreaDeTexto className="pc-entrada-mono" aria-label="Código do trecho" linhas={2} spellCheck={false} value={t.corpo}
             onChange={(e) => mudar(k, { corpo: e.target.value })} />
         </div>
       ))}
-      <Botao variante="fantasma" id="btNovoTrecho" onClick={() => c.mudarPreferencias({ trechos: [...trechos, { gatilho: '', corpo: '', descricao: '' }] })}>Novo trecho</Botao>
+      <Botao variante="secundario" id="btNovoTrecho" icone={<Plus size={15} />} onClick={() => c.mudarPreferencias({ trechos: [...trechos, { gatilho: '', corpo: '', descricao: '' }] })}>Novo trecho</Botao>
     </div>
   );
 }
@@ -1024,8 +1041,7 @@ function DialogoAluno() {
         c.entregar(nome.trim());
         fechar();
       }}>
-        <label htmlFor="nomeAluno" className="rotulo">Seu nome completo</label>
-        <input id="nomeAluno" className="campo" autoComplete="name" required maxLength={120} autoFocus value={nome} onChange={(e) => setNome(e.target.value)} />
+        <Campo id="nomeAluno" rotulo="Seu nome completo" autoComplete="name" required maxLength={120} autoFocus value={nome} onChange={(e) => setNome(e.target.value)} />
         <p className="nota">O arquivo vai se chamar <code id="previaArquivo">{arquivo}</code>. Entregue esse arquivo ao professor.</p>
         <footer className="acoes-janela">
           <Botao variante="fantasma" onClick={fechar}>Cancelar</Botao>
@@ -1188,12 +1204,12 @@ function DialogoAssinatura() {
               <tbody>
                 {linhas.map((l, i) => (
                   <tr key={l.chave} className={l.de === null ? 'param-novo' : ''}>
-                    <td><input className="campo campo-mono" aria-label={`Nome do parâmetro ${i + 1}`} spellCheck={false} value={l.nome} onChange={(e) => mudar(l.chave, 'nome', e.target.value)} /></td>
-                    <td><input className="campo campo-mono" aria-label={`Tipo do parâmetro ${i + 1}`} spellCheck={false} value={l.tipo} onChange={(e) => mudar(l.chave, 'tipo', e.target.value)} /></td>
-                    <td><input className="campo campo-mono" aria-label={`Padrão do parâmetro ${i + 1}`} spellCheck={false} placeholder="sem padrão" value={l.padrao} onChange={(e) => mudar(l.chave, 'padrao', e.target.value)} /></td>
+                    <td><Campo className="pc-entrada-mono" aria-label={`Nome do parâmetro ${i + 1}`} spellCheck={false} value={l.nome} onChange={(e) => mudar(l.chave, 'nome', e.target.value)} /></td>
+                    <td><Campo className="pc-entrada-mono" aria-label={`Tipo do parâmetro ${i + 1}`} spellCheck={false} value={l.tipo} onChange={(e) => mudar(l.chave, 'tipo', e.target.value)} /></td>
+                    <td><Campo className="pc-entrada-mono" aria-label={`Padrão do parâmetro ${i + 1}`} spellCheck={false} placeholder="sem padrão" value={l.padrao} onChange={(e) => mudar(l.chave, 'padrao', e.target.value)} /></td>
                     <td>
                       {l.de === null
-                        ? <input className="campo campo-mono" aria-label={`Valor nas chamadas do parâmetro ${i + 1}`} spellCheck={false} placeholder={l.padrao.trim() ? 'usa o padrão' : 'obrigatório'} value={l.valor} onChange={(e) => mudar(l.chave, 'valor', e.target.value)} />
+                        ? <Campo className="pc-entrada-mono" aria-label={`Valor nas chamadas do parâmetro ${i + 1}`} spellCheck={false} placeholder={l.padrao.trim() ? 'usa o padrão' : 'obrigatório'} value={l.valor} onChange={(e) => mudar(l.chave, 'valor', e.target.value)} />
                         : <span className="nota">mantém o das chamadas</span>}
                     </td>
                     <td className="botoes-param">
@@ -1210,7 +1226,7 @@ function DialogoAssinatura() {
               {!info.construtor && (
                 <label className="retorno-assinatura">
                   <span className="rotulo">Retorno</span>
-                  <input className="campo campo-mono" spellCheck={false} placeholder="nada" value={retorno} onChange={(e) => { setErro(''); setRetorno(e.target.value); }} />
+                  <Campo className="pc-entrada-mono" spellCheck={false} placeholder="nada" value={retorno} onChange={(e) => { setErro(''); setRetorno(e.target.value); }} />
                 </label>
               )}
             </div>
@@ -1232,14 +1248,14 @@ function DialogoAssinatura() {
 
 // ----- histórico local --------------------------------------------------------------------
 
-function quandoFoi(ms: number) {
+function quandoFoi(ms: number, comSegundos = true) {
   const d = new Date(ms);
   const hoje = new Date();
   const ontem = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 1);
-  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', ...(comSegundos ? { second: '2-digit' } : {}) });
   if (d.toDateString() === hoje.toDateString()) return `hoje, ${hora}`;
   if (d.toDateString() === ontem.toDateString()) return `ontem, ${hora}`;
-  return `${d.toLocaleDateString('pt-BR')}, ${hora}`;
+  return `${comSegundos ? '' : 'em '}${d.toLocaleDateString('pt-BR')}, ${hora}`;
 }
 
 /** Linhas lado a lado com só 3 linhas iguais em volta de cada mudança. */
@@ -1287,7 +1303,7 @@ function DialogoHistorico() {
   const vistas = useMemo(() => (inteiro ? linhas : comContexto(linhas)), [linhas, inteiro]);
   const conta = contar(trechos);
   return (
-    <Janela aberta={!!atual} aoFechar={fechar} titulo={`Histórico local de ${d?.arquivo ?? ''}`} largura="xg" id="janelaHistorico" descricao="O editor guarda uma versão quando o arquivo muda, no máximo uma por minuto. À esquerda fica a versão escolhida e à direita, o arquivo atual.">
+    <Janela aberta={!!atual} aoFechar={fechar} titulo={`Histórico local de ${d?.arquivo ?? ''}`} largura={versoes?.length ? 'xg' : 'm'} id="janelaHistorico" descricao={`O editor guarda uma versão quando o arquivo muda, no máximo uma por minuto.${versoes?.length ? ' À esquerda fica a versão escolhida e à direita, o arquivo atual.' : ''}`}>
       {versoes && versoes.length === 0 && <p className="nota" id="historicoVazio">Este arquivo ainda não tem versões antigas. Elas aparecem aqui conforme você edita.</p>}
       {versoes && versoes.length > 0 && (
         <div className="historico">

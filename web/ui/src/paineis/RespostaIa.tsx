@@ -6,7 +6,7 @@ import { motion } from 'motion/react';
 import { X, LoaderCircle, Settings2 } from 'lucide-react';
 import { useEstado, type RespostaIa as Resposta } from '../estado';
 import { iaDisponivel, fecharResposta, NIVEIS_IA, abrirPreferenciasDaIa, esforcosDoModelo, esforcoAtual, mudarModelo, mudarEsforco, refazerPedido, buscarModelos, opcoesDeModelo, ROTULO_ESFORCO } from '../ia';
-import { Escolha } from '../componentes/ui';
+import { BotaoIcone, Escolha } from '../componentes/ui';
 
 /** A ajuda pode aparecer agora (reage a Preferências e ao modo prova). */
 export function useIaDisponivel() {
@@ -108,9 +108,7 @@ export function RespostaIa({ lugar }: { lugar: Resposta['lugar'] }) {
     >
       <header className="resposta-ia-cabeca">
         <h4>{r.titulo}</h4>
-        <button type="button" className="fechar-explicacao" aria-label="Fechar a resposta da IA" onClick={fecharResposta}>
-          <X size={14} />
-        </button>
+        <BotaoIcone rotulo="Fechar a resposta da IA" tamanho="p" icone={<X size={14} />} onClick={fecharResposta} />
       </header>
       {r.estado === 'pensando' ? (
         <p className="resposta-ia-espera">

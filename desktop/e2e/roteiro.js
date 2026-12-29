@@ -267,7 +267,7 @@
     await capturar('11-lista-invertida-escuro');
     $('#btTema').click();
 
-    $('#btPreferencias').click();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ',', ctrlKey: true, bubbles: true, cancelable: true }));
     const chaveReduzir = await esperar(() => $('#prefReduzirAnimacoes'), 5000, 'a chave Reduzir animações');
     chaveReduzir.click();
     await esperar(() => document.documentElement.dataset.movimento === 'reduzido', 5000, 'o modo com menos movimento');

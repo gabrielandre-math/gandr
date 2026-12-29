@@ -170,6 +170,7 @@ jobs:
           node web/testes/navegador.mjs
           node web/testes/offline.mjs
           node web/testes/telefone.mjs
+          node web/testes/telas.mjs
           node web/testes/estruturas.mjs
           node web/testes/assistir.mjs
           node web/testes/explicar.mjs

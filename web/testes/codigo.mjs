@@ -225,7 +225,7 @@ confere(v.dom.querySelector('.sem-correcao') === null, 'linha sem problema não 
 
 // ----- estilos -----------------------------------------------------------------------------------
 confere(/\.cm-content \.cm-s-cam,(?::root)* ?\.cm-content \.cm-s-cam span\{color:var\(--c-cam\)\}/.test(css), 'o campo usa a cor de campo do tema');
-confere(/--c-cam:/.test(css.split("[data-tema='escuro']")[1] || css.split('[data-tema=escuro]')[1] || ''), 'o tema escuro tem a sua cor de campo');
+confere(/\[data-tema='?escuro'?\]\s*\{[^}]*--c-cam:/.test(css), 'o tema escuro tem a sua cor de campo');
 confere(/\.cm-content \.cm-desnecessario[^{]*\{[^}]*opacity:\.5/.test(css), 'o código sem uso fica apagado');
 confere(/\.cm-content \.cm-obsoleto\{[^}]*line-through/.test(css), 'o obsoleto fica riscado');
 const lampadaCss = css.match(/\.cm-lampada\{[^}]*\}/)?.[0] || '';

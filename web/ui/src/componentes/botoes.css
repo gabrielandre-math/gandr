@@ -1,0 +1,416 @@
+/* Botões do editor: aparência, estados e o gesto de cada ícone.
+ * Repouso, ponteiro em cima, apertado, foco pelo teclado, ligado (menu aberto ou marcado) e desligado.
+ * Todo botão do editor passa por aqui; o conjunto de componentes está em ui.tsx e pecas.tsx. */
+
+.bt {
+  --bt-fundo: var(--superficie);
+  --bt-texto: var(--texto);
+  --bt-borda: var(--borda-forte);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--bt-borda);
+  border-radius: var(--r-controle);
+  background: var(--bt-fundo);
+  color: var(--bt-texto);
+  font-weight: 550;
+  font-size: 13.5px;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.16s, border-color 0.16s, color 0.16s, box-shadow 0.2s, transform 0.22s var(--mola);
+}
+.bt svg {
+  flex: none;
+}
+.bt:active:not(:disabled) {
+  transform: scale(0.965);
+  box-shadow: none;
+  transition-duration: 0.05s;
+}
+.bt:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.bt-p {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 12.5px;
+  gap: 5px;
+  border-radius: 6px;
+}
+.bt-secundario[data-state='open'] {
+  --bt-fundo: var(--superficie-3);
+}
+
+.bt-primario {
+  --bt-fundo: var(--tinta);
+  --bt-texto: var(--superficie);
+  --bt-borda: var(--tinta);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(22, 22, 20, 0.2);
+}
+.bt-primario svg {
+  color: var(--verde);
+}
+[data-tema='escuro'] .bt-primario {
+  --bt-fundo: var(--texto);
+  --bt-texto: var(--superficie);
+  --bt-borda: var(--texto);
+}
+[data-tema='escuro'] .bt-primario svg {
+  color: var(--verde-escuro);
+}
+
+.bt-fantasma {
+  --bt-fundo: transparent;
+  --bt-borda: transparent;
+  --bt-texto: var(--texto-2);
+}
+.bt-fantasma[data-state='open'] {
+  --bt-fundo: var(--superficie-3);
+  --bt-texto: var(--texto);
+}
+
+.bt-perigo {
+  --bt-fundo: var(--erro);
+  --bt-borda: var(--erro);
+  --bt-texto: #fff;
+}
+[data-tema='escuro'] .bt-perigo {
+  --bt-texto: #1c0b09;
+}
+
+.bt-icone {
+  width: 34px;
+  padding: 0;
+}
+.bt-icone.bt-p {
+  width: 28px;
+}
+
+/* só com mouse: no toque o hover ficaria preso depois do dedo sair */
+@media (hover: hover) {
+  .bt:hover:not(:disabled) {
+    --bt-fundo: var(--superficie-2);
+    border-color: color-mix(in srgb, var(--texto-3) 62%, var(--borda-forte));
+    box-shadow: var(--sombra-1);
+  }
+  .bt-primario:hover:not(:disabled) {
+    --bt-fundo: color-mix(in srgb, var(--tinta) 86%, white);
+    border-color: var(--bt-fundo);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 5px 14px -5px rgba(22, 22, 20, 0.5);
+  }
+  [data-tema='escuro'] .bt-primario:hover:not(:disabled) {
+    --bt-fundo: #ffffff;
+  }
+  .bt-fantasma:hover:not(:disabled) {
+    --bt-fundo: var(--superficie-3);
+    --bt-texto: var(--texto);
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .bt-perigo:hover:not(:disabled) {
+    --bt-fundo: color-mix(in srgb, var(--erro) 88%, black);
+    border-color: var(--bt-fundo);
+  }
+  .bt-icone.perigo:hover:not(:disabled) {
+    --bt-texto: var(--erro);
+    --bt-fundo: var(--erro-suave);
+  }
+}
+
+.bt.carregando .giro {
+  margin-left: -1px;
+}
+.giro {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: girar 0.7s linear infinite;
+  flex: none;
+}
+.giro-p {
+  width: 11px;
+  height: 11px;
+  border-width: 1.5px;
+}
+.girando {
+  animation: girar 0.8s linear infinite;
+}
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.icone-tema,
+.icone-troca {
+  display: inline-flex;
+}
+
+/* ----- botões num grupo só -----------------------------------------------------------------
+ * Uma moldura em volta de todos. O fundo do botão embaixo do ponteiro desliza até o vizinho, e o
+ * anel do foco fica do lado de dentro, com o mesmo canto do botão. */
+
+.grupo-bt {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 12px 12px 12px 5px;
+  background: var(--superficie);
+  box-shadow: var(--sombra-1);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.grupo-rastro {
+  position: absolute;
+  z-index: -1;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: var(--rastro-l, 0);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--texto) 9%, transparent);
+  opacity: 0;
+  transform: translateX(var(--rastro-x, 0));
+  transition: opacity 0.18s, transform 0.32s var(--mola), width 0.32s var(--mola);
+}
+.grupo-rastro[data-novo] {
+  transition: opacity 0.18s;
+}
+.grupo-bt .bt {
+  --bt-texto: var(--texto);
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+}
+.grupo-bt .bt:focus-visible {
+  outline-offset: -2px;
+}
+.grupo-bt .bt + .bt:not(.bt-rodar)::before {
+  content: '';
+  position: absolute;
+  left: -1.5px;
+  top: 8px;
+  bottom: 8px;
+  width: 1px;
+  background: var(--borda);
+  transition: opacity 0.15s;
+}
+.grupo-bt .bt-rodar + .bt::before {
+  display: none;
+}
+@media (hover: hover) {
+  .grupo-bt:hover .grupo-rastro[data-visivel] {
+    opacity: 1;
+  }
+  .grupo-bt .bt:hover:not(:disabled) {
+    box-shadow: none;
+  }
+  .grupo-bt .bt:hover::before,
+  .grupo-bt .bt:hover + .bt::before {
+    opacity: 0;
+  }
+}
+
+/* ----- Executar e Parar --------------------------------------------------------------------
+ * O mesmo botão, no mesmo lugar: enquanto o programa roda ele vira Parar, sem empurrar os vizinhos. */
+
+.bt-rodar {
+  --rodar: #17804f;
+  --rodar-2: #126b41;
+  --rodar-3: #0e5835;
+  min-width: 112px;
+  border-radius: 10px 10px 10px 4px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  overflow: hidden;
+}
+.grupo-bt .bt-rodar {
+  border-radius: 9px 8px 8px 3px;
+}
+.bt-rodar svg,
+.bt-rodar.bt-primario svg,
+[data-tema='escuro'] .bt-rodar.bt-primario svg {
+  color: currentColor;
+}
+.bt-rodar.bt-primario,
+[data-tema='escuro'] .bt-rodar.bt-primario,
+.grupo-bt .bt-rodar.bt-primario {
+  --bt-fundo: var(--rodar);
+  --bt-borda: var(--rodar);
+  --bt-texto: #ffffff;
+  background: var(--bt-fundo);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(14, 88, 53, 0.45);
+}
+.grupo-bt .bt-rodar:focus-visible {
+  outline-color: #fff;
+  outline-offset: -4px;
+}
+/* desligado (o Gandr ainda está carregando): cinza, sem parecer quebrado */
+.bt-rodar.bt-primario:disabled,
+[data-tema='escuro'] .bt-rodar.bt-primario:disabled,
+.grupo-bt .bt-rodar.bt-primario:disabled {
+  --bt-fundo: var(--superficie-3);
+  --bt-borda: var(--borda);
+  --bt-texto: var(--texto-3);
+  box-shadow: none;
+  opacity: 1;
+}
+@media (hover: hover) {
+  .bt-rodar.bt-primario:hover:not(:disabled),
+  [data-tema='escuro'] .bt-rodar.bt-primario:hover:not(:disabled),
+  .grupo-bt .bt-rodar.bt-primario:hover:not(:disabled) {
+    --bt-fundo: var(--rodar-2);
+    border-color: var(--rodar-2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 14px -6px rgba(14, 88, 53, 0.7);
+  }
+}
+.bt-rodar.bt-primario:active:not(:disabled),
+[data-tema='escuro'] .bt-rodar.bt-primario:active:not(:disabled),
+.grupo-bt .bt-rodar.bt-primario:active:not(:disabled) {
+  --bt-fundo: var(--rodar-3);
+  border-color: var(--rodar-3);
+}
+/* parar: vermelho claro, com uma linha correndo embaixo */
+.bt-rodar.bt-perigo,
+.grupo-bt .bt-rodar.bt-perigo {
+  --bt-fundo: var(--erro-suave);
+  --bt-borda: color-mix(in srgb, var(--erro) 40%, transparent);
+  --bt-texto: var(--erro);
+  background: var(--bt-fundo);
+}
+.grupo-bt .bt-rodar.bt-perigo:focus-visible {
+  outline-color: var(--erro);
+}
+.bt-rodar.bt-perigo::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 34%;
+  height: 2px;
+  background: currentColor;
+  animation: progresso 1.1s ease-in-out infinite;
+}
+@media (hover: hover) {
+  .bt-rodar.bt-perigo:hover:not(:disabled),
+  .grupo-bt .bt-rodar.bt-perigo:hover:not(:disabled) {
+    --bt-fundo: color-mix(in srgb, var(--erro) 17%, transparent);
+    border-color: var(--erro);
+  }
+}
+
+/* ----- o gesto de cada ícone ----------------------------------------------------------------
+ * Baixar desce, enviar sobe, recomeçar gira. O gesto é do ícone, e vale onde ele estiver: botão, item de
+ * menu ou da paleta. Quem pede menos movimento não vê nenhum (o fim do estilo.css zera transição e animação). */
+
+:is(.bt, .menu-item, .paleta-item, .seletor, .pc-janela-x) svg.lucide {
+  transition: transform 0.32s var(--mola);
+}
+@media (hover: hover) {
+  :is(.bt:hover:not(:disabled), .menu-item[data-highlighted], .paleta-item[data-selected='true']) {
+    & .lucide-play {
+      transform: translateX(1.5px) scale(1.08);
+    }
+    & .lucide-footprints {
+      animation: passinhos 0.5s ease-in-out;
+    }
+    & .lucide-monitor-play path:first-child,
+    & .lucide-graduation-cap path:first-child {
+      animation: gesto-pulo 0.42s var(--mola);
+    }
+    & :is(.lucide-download, .lucide-folder-input) {
+      transform: translateY(1.5px);
+    }
+    & :is(.lucide-upload, .lucide-send, .lucide-share-2) {
+      transform: translateY(-1.5px);
+    }
+    & .lucide-send {
+      transform: translate(1.5px, -1.5px);
+    }
+    & :is(.lucide-rotate-ccw, .lucide-history) {
+      transform: rotate(-50deg);
+    }
+    & :is(.lucide-plus, .lucide-x) {
+      transform: rotate(90deg);
+    }
+    & :is(.lucide-search, .lucide-crosshair, .lucide-maximize-2) {
+      transform: scale(1.14);
+    }
+    & :is(.lucide-pencil, .lucide-eraser, .lucide-wand-sparkles) {
+      transform: rotate(-12deg);
+    }
+    & .lucide-trash-2 {
+      animation: gesto-balanca 0.4s ease-in-out;
+    }
+    & .lucide-sun {
+      transform: rotate(45deg);
+    }
+    & .lucide-moon {
+      transform: rotate(-18deg);
+    }
+    & .lucide-copy {
+      transform: translate(-1px, 1px);
+    }
+    & :is(.lucide-external-link, .lucide-arrow-up-right) {
+      transform: translate(1.5px, -1.5px);
+    }
+    & :is(.lucide-arrow-right, .lucide-step-forward, .lucide-chevron-right, .lucide-chevrons-right, .lucide-chevron-last) {
+      transform: translateX(2px);
+    }
+    & :is(.lucide-arrow-left, .lucide-step-back, .lucide-chevron-left, .lucide-chevrons-left, .lucide-chevron-first) {
+      transform: translateX(-2px);
+    }
+    & :is(.lucide-flask-conical, .lucide-book-open, .lucide-message-square-warning) {
+      animation: gesto-balanca 0.45s ease-in-out;
+    }
+    & .lucide-star {
+      transform: rotate(36deg) scale(1.08);
+    }
+    & .lucide-list-checks {
+      animation: gesto-pulo 0.42s var(--mola);
+    }
+  }
+}
+@keyframes passinhos {
+  25% {
+    transform: translate(1px, -1.5px) rotate(-7deg);
+  }
+  70% {
+    transform: translate(1px, 0.5px) rotate(6deg);
+  }
+}
+@keyframes gesto-pulo {
+  40% {
+    transform: translateY(-1.6px);
+  }
+}
+@keyframes gesto-balanca {
+  25% {
+    transform: rotate(-11deg);
+  }
+  65% {
+    transform: rotate(8deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.bt, .menu-item, .paleta-item) svg.lucide,
+  .grupo-rastro,
+  .bt {
+    transition: none;
+    animation: none !important;
+    transform: none !important;
+  }
+}

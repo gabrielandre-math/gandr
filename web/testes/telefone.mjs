@@ -131,8 +131,8 @@ try {
     await no(`(j, d) => d.activeElement.blur()`);
     await tocar('#btTestar');
     await ate(`(j, d) => !!d.querySelector('#exResolvido')`, 'o exercício resolvido');
-    const r = await no(`(j, d) => { const b = d.querySelector('#exResumo').getBoundingClientRect(); return b.top >= 0 && b.bottom <= j.innerHeight; }`);
-    confere(r, 'o resultado dos testes fica à vista');
+    const r = await no(`(j, d) => { const e = d.querySelector('#exResolvido'), b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= j.innerHeight && /todos os testes passaram/.test(e.innerText) && !!e.querySelector('#btProximoExercicio'); }`);
+    confere(r, 'depois de acertar, o resultado e o próximo exercício ficam à vista');
     await nav.foto('4-exercicio');
   });
 

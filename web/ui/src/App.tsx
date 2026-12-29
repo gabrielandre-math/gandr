@@ -67,6 +67,11 @@ function useAtalhos() {
         void c.assistir();
         return;
       }
+      if (mod && k === ',') {
+        e.preventDefault();
+        definir({ dialogo: { tipo: 'preferencias' } });
+        return;
+      }
       if (mod && k === 's') {
         e.preventDefault();
         c.salvarOuBaixar();

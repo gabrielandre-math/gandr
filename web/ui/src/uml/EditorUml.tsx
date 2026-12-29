@@ -1048,7 +1048,8 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
             />
           </Dica>
         )}
-        <Botao
+        {/* com o quadro vazio, o mesmo botão está no meio dele */}
+        {!vazioDeVerdade && <Botao
           variante="fantasma"
           tamanho="p"
           id="btGerarUml"
@@ -1059,7 +1060,7 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
           onClick={() => void gerar()}
         >
           {t.execucao ? 'Gerar da execução' : 'Gerar do código'}
-        </Botao>
+        </Botao>}
         <span className="espaco" />
         <BotaoIcone rotulo="Desfazer" teclas={['Ctrl', 'Z']} tamanho="p" disabled={!passado.current.length} icone={<Undo2 size={14} />} onClick={desfazer} />
         <BotaoIcone rotulo="Refazer" teclas={['Ctrl', 'Shift', 'Z']} tamanho="p" disabled={!futuro.current.length} icone={<Redo2 size={14} />} onClick={refazer} />
@@ -1132,7 +1133,7 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
                   : 'Gere o diagrama a partir do código ou desenhe com as peças à esquerda.'}
                 {tipo === 'sequencia' ? ' Para uma mensagem, use Ligar e arraste de uma linha de vida para outra.' : ''}
               </p>
-              <Botao variante="secundario" tamanho="p" icone={t.execucao ? <Play size={14} /> : <Code2 size={14} />} onClick={() => void gerar()} disabled={t.execucao && rodando}>
+              <Botao variante="secundario" tamanho="p" id="btGerarUml" icone={t.execucao ? <Play size={14} /> : <Code2 size={14} />} onClick={() => void gerar()} disabled={t.execucao && rodando}>
                 {t.execucao ? 'Gerar da execução' : 'Gerar do código'}
               </Botao>
             </div>

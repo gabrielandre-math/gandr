@@ -364,7 +364,7 @@ export function Saida() {
   const semTexto = buffer.vazio;
   return (
     <div
-      className="painel-saida"
+      className={`painel-saida ${semTexto && caixa ? 'so-erro' : ''}`}
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && !semTexto) {
           e.preventDefault();
@@ -372,9 +372,8 @@ export function Saida() {
         }
       }}
     >
-      <div className="barra-painel">
-        <span className="barra-titulo">Saída do programa</span>
-        {!semTexto && buffer.linhas > 1 && <span className="contagem-saida">{buffer.linhas.toLocaleString('pt-BR')} linhas</span>}
+      {!semTexto && <div className="barra-painel">
+        <span className="contagem-saida">{buffer.linhas === 1 ? '1 linha' : `${buffer.linhas.toLocaleString('pt-BR')} linhas`}</span>
         {antiga && !semTexto && !rodando && (
           <span className="saida-antiga" role="status" title={`O código mudou depois desta execução. ${teclaCtrl}+Enter roda a versão atual.`}>
             anterior à última mudança no código
@@ -384,7 +383,7 @@ export function Saida() {
         <BotaoIcone rotulo="Procurar na saída" teclas={[teclaCtrl, 'F']} id="btBuscarSaida" icone={<Search size={15} />} onClick={() => setBuscando((v) => !v)} disabled={semTexto} />
         <BotaoIcone rotulo="Salvar a saída em arquivo" id="btSalvarSaida" icone={<Download size={15} />} onClick={salvarSaida} disabled={semTexto} />
         <BotaoIcone rotulo="Limpar a saída" id="btLimparSaida" icone={<Eraser size={15} />} onClick={c.limparSaida} disabled={vazio} />
-      </div>
+      </div>}
       <AnimatePresence>
         {buscando && !semTexto && (
           <BarraBusca

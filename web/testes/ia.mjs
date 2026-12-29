@@ -131,7 +131,7 @@ const pacote = await build({
         montarEditor(el, c.ganchosDoEditor);
         trocarEstado(novoEstado(texto));
         const r = createRoot(camada);
-        flushSync(() => r.render(h(ExplicarSelecao)));
+        flushSync(() => r.render(h(Dica.Provider, null, h(ExplicarSelecao))));
         return editor();
       };
       window.__ia = ia;
@@ -139,7 +139,7 @@ const pacote = await build({
       window.__ponte = usePonte;
       window.__montar = (el, caixa) => {
         const r = createRoot(el);
-        flushSync(() => r.render(h('div', null, h(CaixaErro, { caixa }), h(Exercicio), h(RespostaIa, { lugar: 'Problemas' }), h(RespostaIa, { lugar: 'Exercicio' }), h(Rodape))));
+        flushSync(() => r.render(h(Dica.Provider, null, h('div', null, h(CaixaErro, { caixa }), h(Exercicio), h(RespostaIa, { lugar: 'Problemas' }), h(RespostaIa, { lugar: 'Exercicio' }), h(Rodape)))));
         return r;
       };
       window.__montarDialogos = (el) => {
