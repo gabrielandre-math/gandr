@@ -999,7 +999,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
       if (n < 0 || fim) return p;
       p.acao = ['abrirPassagem', u < 0.5 ? 0.5 * vai(u, 0.08, 0.22) : 0.5 + 0.5 * vai(u, 0.82, 0.99), { lado: u < 0.5 ? 1 : -1 }];
     } else if (a.q === 'pilha') {
-      if (fim) { p.acao = ['tirar', vai(t, DITA + 0.04, DITA + 0.32), { de: 0, para: 3 }]; return p; }
+      if (fim) { const k = vai(t, DITA + 0.04, DITA + 0.3); if (k < 1) p.acao = ['surgir', k, { cara: 'feliz' }]; return p; }
       if (n >= 0) p.acao = ['tirar', vai(u, 0.34, 0.52), { de: 3 - n, para: 2 - n, lado: -1 }];
     } else if (a.q === 'astro') { if (n >= 0 && u > 0.5 && u < 0.82) p.acao = ['multiplicar', vai(u, 0.5, 0.82), { cara: 'feliz' }]; }
     else if (a.q === 'mais') { if (n >= 0 && !fim && u > 0.76) p.acao = ['juntar', vai(u, 0.76, 1), { cara: 'feliz' }]; }
