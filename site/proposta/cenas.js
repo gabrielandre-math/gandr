@@ -1751,7 +1751,9 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const perto = Math.min(g.w - hs * 0.8, Math.max(hs * 0.8, v.x + (g.lado + px * g.c) * v.z)), sy = v.y + (Math.floor(linha) + 0.5) * g.c * v.z, cvl = lugarEm(cv, lente1), termina = vai(t, FIM, FIM + 0.16);
     const ultimo = lugar(N - 1), sx = chegou || calmo ? ultimo.x + hs * 0.9 * (Math.floor((N - 1) / g.cols) % 2 ? -1 : 1) : perto, cy = chegou || calmo ? ultimo.y : sy;
     seta.por({ x: cvl.x + sx, chao: cvl.y + Math.min(g.h * 1.06, cy + hs * 0.5), h: hs, cabe: hs, acao: calmo || chegou ? ['sentar', calmo ? 1 : termina, { cara: 'feliz' }] : t < INI ? ['virar', vai(t, 0, INI), { lado: 1 }] : ['disparar', 0.34 + 0.22 * (0.5 + 0.5 * Math.sin(s * 9)), { angulo: ida ? 0 : 180 }] });
-    poeNome(daSeta, cvl.x + sx, cvl.y + cy - hs * 0.72, seta.dentro ? 1 : 0);
+    // o nome começa em cima da bolinha dela; quando a segunda fileira acende, passa para baixo, onde os pontos ainda estão apagados
+    const raio = g.c * 0.3 * v.z, desceu = calmo || chegou ? 1 : vai(linha, 0.5, 1.1);
+    poeNome(daSeta, cvl.x + sx, cvl.y + cy + (desceu < 0.5 ? -Math.max(hs * 0.72, raio + 7) : Math.max(hs * 0.56, raio) + 24), seta.dentro ? Math.abs(desceu * 2 - 1) : 0);
 
     // o último zero do número acorda
     const zp = { x: l.x + larg * 0.897, y: l.y + l.h * 0.94 }, hz = fs * 0.735, dorme = vai(t, FIM + 0.36, FIM + 0.46), acorda = chegou && !calmo && dorme < 1, folga = hz * 0.15 * mole(vai(t, FIM, FIM + 0.06)) * (1 - mole(vai(t, FIM + 0.2, FIM + 0.32)));
@@ -1762,7 +1764,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   });
   alvos.tempo = () => {
     const r = cv.getBoundingClientRect(), p = lugar(Math.min(N - 1, Math.max(0, Math.round(est.n) - 1))), v = lente();
-    return { x: r.left + v.x + p.x * v.z, y: r.top + v.y + p.y * v.z, d: tl.time() < 0.08 ? 12 : 0, cor: VERDE }; // dali em diante, quem vai na frente é a Seta
+    return { x: r.left + v.x + p.x * v.z, y: r.top + v.y + p.y * v.z, d: 0, cor: VERDE }; // quem vai na frente é a Seta
   };
 }
 
