@@ -22,8 +22,20 @@ export interface Pose {
   proprio: number;
   /** Voltas do corpo por baixo do rosto, contadas em passos da forma. */
   giro: number;
+  /** Dobra a coluna para um lado, com o pé no lugar. */
+  curva: number;
+  /** Tomba o corpo inteiro em volta do meio dele, em radianos. */
+  rola: number;
+  /** Gira em pé, em voltas: no meio da volta ele está de costas. */
+  roda: number;
+  /** Enrola até virar uma bola, de 0 a 1. */
+  bola: number;
+  /** O alto achata com um peso em cima, de 0 a 1. */
+  chapa: number;
+  /** Para que lado o corpo está virado: 0 é o desenho dele, 1 é o espelho. */
+  rumo: number;
 }
-export const NEUTRA: Pose = { x: 0, y: 0, amassa: 0, gira: 0, vira: 0, sobe: 0, fecha: 1, abre: 1, murcha: 0, proprio: 0, giro: 0 };
+export const NEUTRA: Pose = { x: 0, y: 0, amassa: 0, gira: 0, vira: 0, sobe: 0, fecha: 1, abre: 1, murcha: 0, proprio: 0, giro: 0, curva: 0, rola: 0, roda: 0, bola: 0, chapa: 0, rumo: 0 };
 /** Onde uma parte solta deve estar: ângulo e deslocamento. */
 export interface Solta { a: number; x: number; y: number }
 /** Uma bolinha solta em volta dele: a ideia, o sono, a festa. */
@@ -44,6 +56,10 @@ export interface Instante {
   os: [Olho, Olho];
   ps: Solta[];
   bolinhas: Bolinha[];
+  /** A cara de agora. Quando ela muda, os olhos fecham, trocam de forma fechados e abrem. */
+  cara: string;
+  /** A pose já diz onde o corpo está a cada instante: as molas ficam só para as partes soltas. */
+  direto: boolean;
 }
 export type Mania = 'olha' | 'inclina' | 'propria' | 'pisca';
 export type Humor = 'parado' | 'ouvindo' | 'curioso' | 'pensando' | 'falando' | 'preocupado' | 'dormindo';
@@ -73,7 +89,7 @@ const sorteio = (n: number) => { const x = seno(n * 127.1 + 11.7) * 43758.5453; 
 // as barras, o sinal de mais com um ponto e um traço.
 type Par = [Partial<Olho>, Partial<Olho>];
 const par = (x: number, m: Partial<Olho>, n: Partial<Olho> = m): Par => [{ x: -x, y: 0, a: 0, ...m }, { x, y: 0, a: 0, ...n }];
-interface Olhar { feliz: Par; calmo: Par; sono: Par; medo: Par }
+export interface Olhar { feliz: Par; calmo: Par; sono: Par; medo: Par }
 const OLHOS: Record<Quem, Olhar> = {
   broto: { feliz: par(0.35, { c: 0.32, k: 0.13, g: 0.16 }), calmo: par(0.29, { c: 0.3, k: -0.11, g: 0.14 }), sono: par(0.29, { c: 0.28, k: -0.03, g: 0.09 }), medo: par(0.27, { c: 0.16, g: 0.23, k: 0, a: 52 }, { c: 0.16, g: 0.23, k: 0, a: -52 }) },
   balao: { feliz: par(0.39, { c: 0.38, k: 0.18, g: 0.16 }), calmo: par(0.38, { c: 0.38, k: -0.16, g: 0.14 }), sono: par(0.32, { c: 0.4, k: -0.08, g: 0.1 }), medo: par(0.35, { c: 0.32, g: 0.16, k: 0.08, a: 34 }, { c: 0.32, g: 0.16, k: 0.08, a: -34 }) },
@@ -86,18 +102,20 @@ const OLHOS: Record<Quem, Olhar> = {
   gomo: { feliz: par(0.38, { c: 0.38, k: -0.21, g: 0.17 }), calmo: par(0.34, { c: 0.34, k: 0.13, g: 0.14 }), sono: par(0.32, { c: 0.32, k: -0.03, g: 0.09 }), medo: par(0.3, { c: 0.28, g: 0.15, k: 0.07, a: 26 }, { c: 0.28, g: 0.15, k: 0.07, a: -26 }) },
   pasta: { feliz: par(0.39, { c: 0.3, k: 0.12, g: 0.19 }), calmo: par(0.38, { c: 0.26, k: -0.09, g: 0.15 }), sono: par(0.38, { c: 0.26, k: 0, g: 0.095 }), medo: par(0.36, { c: 0.18, g: 0.2, k: 0, a: 54 }, { c: 0.18, g: 0.2, k: 0, a: -54 }) },
 };
-const pinta = (s: Instante, qual: keyof Olhar) => (OLHOS[s.quem] ?? OLHOS.broto)[qual].forEach((m, i) => Object.assign(s.os[i], m));
+export const pinta = (s: Instante, qual: keyof Olhar) => { s.cara = qual; (OLHOS[s.quem] ?? OLHOS.broto)[qual].forEach((m, i) => Object.assign(s.os[i], s.f.olhos[i], m)); };
+/** Só um dos olhos: a piscadela, ou abrir um para espiar. */
+export const umOlho = (s: Instante, i: 0 | 1, qual: keyof Olhar | 'aberto') => { s.cara += `${i}${qual}`; Object.assign(s.os[i], s.f.olhos[i], qual === 'aberto' ? {} : (OLHOS[s.quem] ?? OLHOS.broto)[qual][i]); };
 /** Arregala o olho que ele tem. `k` de 0 a 1. */
-const arregala = (s: Instante, quanto = 1) => s.os.forEach((o) => {
+export const arregala = (s: Instante, quanto = 1) => s.os.forEach((o) => {
   let k = quanto;
   const fundo = s.quem === 'gomo'; // o olho em ‿ abre e fica redondo
   if (fundo) k = Math.min(1.1, k * 1.6); else if (s.quem === 'zero') k *= 0.7; // o do zero já é grande
   o.g += (fundo ? 0.2 : 0.09 + o.g * 0.28) * k; o.c *= fundo ? 1 - 0.85 * k : 1 + 0.12 * k; o.k *= 1 - (fundo ? 0.9 : 0.35) * k; o.x *= 1 + (Math.abs(o.a) > 30 && Math.abs(o.a) < 60 ? 0.42 : s.quem === 'mais' ? 0.32 : 0.15) * k;
 });
 /** Aperta um olho: a pílula em pé vira uma bolinha, o redondo encolhe e desce a pálpebra e o traço afina. */
-const aperta = (o: Olho, k: number) => { if (o.c < 0.08) { o.g *= 1 - 0.2 * k; o.cima = 0.28 * k; } else if (Math.abs(o.a) > 60 && !o.k) { o.c *= 1 - 0.72 * k; o.g *= 1 - 0.1 * k; } else { o.g *= 1 - 0.3 * k; o.c *= 1 - 0.18 * k; } };
+export const aperta = (o: Olho, k: number) => { if (o.c < 0.08) { o.g *= 1 - 0.2 * k; o.cima = 0.28 * k; } else if (Math.abs(o.a) > 60 && !o.k) { o.c *= 1 - 0.72 * k; o.g *= 1 - 0.1 * k; } else { o.g *= 1 - 0.3 * k; o.c *= 1 - 0.18 * k; } };
 /** Um olho maior, o outro apertado. `n` é o que cresce. */
-const desigual = (s: Instante, n: 0 | 1, k = 1) => {
+export const desigual = (s: Instante, n: 0 | 1, k = 1) => {
   const a = s.os[n], b = s.os[1 - n];
   a.g *= 1 + 0.32 * k; a.c *= 1 + 0.12 * k; a.y += 0.07 * k; b.y -= 0.05 * k;
   aperta(b, k);
@@ -113,11 +131,11 @@ interface Atuacao {
   oi: Cena; ideia: Cena; susto: Cena; festa: Cena; orgulho: Cena; duvida: Cena; pensa: Cena; medo: Cena; sono: Cena; mania: Cena;
 }
 /** Todas as partes de uma vez. */
-const todas = (s: Instante, f: (q: Solta, i: number) => void) => s.ps.forEach(f);
+export const todas = (s: Instante, f: (q: Solta, i: number) => void) => s.ps.forEach(f);
 /** Mexe uma parte do jeito que ela se mexe: o disco e a gelatina deslizam, o bloco sobe e o resto dobra. */
-const mexe = (s: Instante, i: number, v: number) => { const q = s.ps[i]; if (s.quem === 'pilha' || s.quem === 'gomo') q.x += v * 0.55; else if (s.quem === 'degrau') q.y += Math.abs(v) * 0.5; else q.a += v; };
+export const mexe = (s: Instante, i: number, v: number) => { const q = s.ps[i]; if (s.quem === 'pilha' || s.quem === 'gomo') q.x += v * 0.55; else if (s.quem === 'degrau') q.y += Math.abs(v) * 0.5; else q.a += v; };
 /** Empurra um braço para fora ou para dentro, na direção em que ele aponta. */
-const estica = (s: Instante, i: number, quanto: number) => { const a = PI / 2 - (i * 2 * PI) / s.ps.length; s.ps[i].x += Math.cos(a) * quanto; s.ps[i].y += seno(a) * quanto; };
+export const estica = (s: Instante, i: number, quanto: number) => { const a = PI / 2 - (i * 2 * PI) / s.ps.length; s.ps[i].x += Math.cos(a) * quanto; s.ps[i].y += seno(a) * quanto; };
 
 export const ATUA: Record<Quem, Atuacao> = {
   // esperto: tudo passa pelo rabinho

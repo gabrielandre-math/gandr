@@ -1,6 +1,7 @@
 // Os mascotes fora do editor: esta montagem (mascotes.js) põe `Mascotes` na
 // página, sem depender de mais nada.
 import { fichaDe, porForma, QUEM, type Ficha, type Quem } from './formas';
+import { ACOES, SALTO, trajeto, type Acao, type OpcoesDaAcao } from './acoes';
 import { ehGesto, EXPRESSOES, type Expressao } from './jeitos';
 import { Mascote, reduzirMascotes, rostoDe, type Opcoes } from './motor';
 import { TURMA } from './turma';
@@ -15,6 +16,10 @@ function criar(canvas: HTMLCanvasElement, { estado, ...op }: Partial<Opcoes> & {
     olharPara(r: { left: number; top: number; width: number; height: number }) { m.olharPara(r); return eu; },
     trocar(q: string) { m.trocar(q as Quem); return eu; },
     falar(a: number, forte = false) { m.falar(a, forte); return eu; },
+    acao(nome: Acao | null, k = 0, op: OpcoesDaAcao = {}) { m.acao(nome, k, op); return eu; },
+    forma(de: string, para: string, k: number) { m.forma(de as Quem, para as Quem, k); return eu; },
+    cor(hex?: string) { m.cor(hex); return eu; },
+    apoios: () => m.apoios(),
     toque() { m.toque(); return eu; },
     destruir: () => m.destruir(),
     get quem() { return m.quem; },
@@ -33,4 +38,4 @@ const FICHAS = new Proxy({} as Record<string, Ficha>, {
   getOwnPropertyDescriptor: (_, q) => (QUEM.includes(q as Quem) ? { enumerable: true, configurable: true, value: fichaDe(q as Quem) } : undefined),
 });
 
-(globalThis as unknown as { Mascotes: unknown }).Mascotes = { criar, foto: rostoDe, FICHAS, TURMA, ESTADOS: EXPRESSOES, parar: reduzirMascotes };
+(globalThis as unknown as { Mascotes: unknown }).Mascotes = { criar, foto: rostoDe, FICHAS, TURMA, ESTADOS: EXPRESSOES, ACOES: Object.keys(ACOES), SALTO, trajeto, parar: reduzirMascotes };
