@@ -2125,13 +2125,13 @@ gsap.ticker.add(() => {
   if (!passando && indo) { indo = null; disco.style.transform = 'scale(0)'; cenas.forEach((s) => { if (s.quadra.lente && s.id !== 'casa') s.quadra.lente.style.transform = ''; }); }
   for (const s of cenas) if (s.id !== 'casa') s.quadra.classList.toggle('longe', !vistos.has(s.quadra));
   // no fim da volta ao quarto, o ponto depois do "Olá, mundo!" cresce até virar o fundo verde da parte seguinte
-  const fc = faixas.find((f) => f.s.id === 'casa'), abre = calmo ? 0 : suave(0, 1, (S - (fc.ate - H * 1.46)) / (H * 0.5));
-  if (abre > 0 && S < fc.ate) {
+  const fc = faixas.find((f) => f.s.id === 'casa'), abre = calmo ? 0 : suave(0, 1, (S - (fc.ate - H * 1.5)) / (H * 0.54)), sobe = !calmo && Math.max(S, scrollY) > fc.ate - H * 1.5 && S < fc.ate;
+  if (sobe) { // vale desde o primeiro pixel da parte seguinte, senão o fundo dela pisca embaixo da janela
     const o = alvos.casa() ?? { x: 0, y: H, d: 14 };
     disco.style.zIndex = 13;
     disco.style.transform = `translate(${o.x}px,${o.y}px) scale(${entre(o.d / 2, Math.hypot(Math.max(o.x, innerWidth - o.x), Math.max(o.y, H - o.y)) + 10, abre ** 2.2) / 100})`;
   } else if (enchendo) disco.style.transform = 'scale(0)';
-  enchendo = abre > 0 && S < fc.ate;
+  enchendo = sobe;
   document.documentElement.classList.toggle('enchendo', enchendo);
   // de volta ao quarto, o quadra da tomada passa para baixo do último
   if (casaP > 0 || $('#casa').andou) { $('#casa').anda(casaP); $('#casa').andou = casaP > 0; tomada.quadra.style.zIndex = casaP > 0 ? cenas.length - 2 : 1; }
