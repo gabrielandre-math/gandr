@@ -978,7 +978,8 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     if (q === 'zero') return { x: cx0 + (em ? 23 : 22.6) * cw, chao: cy0 + (laco + 1) * lh, h: lh * (em ? 1.1 : 1.25) };
     if (q === 'degrau') return { x: cx0 + 1.9 * cw, chao: cy0 + (se + 0.88) * lh, h: Math.min(lh * 0.8, cw * 3.5) };
     if (q === 'seta') return { x: em ? W - 15 : cx0 - lh * 0.62, chao: cy0 + 1.92 * lh, h: em ? 22 : lh * 0.84 };
-    return { x: cx0 + fs * (em ? 12.5 : 10.4), chao: cy0 - lh * 0.06, h: lh * (em ? 1.35 : 1.5) };
+    // no celular o título termina logo acima: ela fica à direita dele, e a folha sobe sem encostar nas letras
+    return { x: em ? W * 0.82 : cx0 + fs * 10.4, chao: cy0 - lh * 0.06, h: lh * (em ? 1.35 : 1.5) };
   }
   /** Onde estão as mãos e o topo de quem acabou de ser desenhado, em pixels da cena. */
   const apoioDe = (a) => { const p = a.m.apoios(), o = {}; for (const n in p) o[n] = { x: a.s.x - a.w / 2 + p[n].x, y: a.s.y - a.h / 2 + p[n].y }; return o; };
@@ -1118,7 +1119,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     // a pilha pesa: sobe pouco e cai de uma vez
     cai: (u, l, f, a) => { const k = suave(0, 0.32, u) * 0.12 + Math.max(0, (u - 0.32) / 0.68) ** 2.4 * 0.88; return { x: entre(l.x, f.x, suave(0.1, 0.95, u)), y: entre(l.y, f.y, k) - arco(Math.min(1, u / 0.7)) * H * 0.07, e: solta(a, u, l, f, k), r: (f.x > l.x ? 0.22 : -0.22) * Math.sin(u * Math.PI) }; },
     // a pasta passa por cima do programa até a margem e só então cai
-    contorna: (u, l, f, a) => { const k = Math.max(0, (u - 0.36) / 0.64) ** 2.2; return { x: entre(l.x, f.x, suave(0, 0.62, u)), y: entre(l.y, f.y, k) - Math.sin(Math.min(1, u / 0.62) * Math.PI) * H * 0.07, e: solta(a, u, l, f, k), r: 0.2 * Math.sin(u * Math.PI) }; },
+    contorna: (u, l, f, a) => { const k = Math.max(0, (u - 0.36) / 0.64) ** 2.2; return { x: entre(l.x, f.x, suave(0, 0.62, u)), y: entre(l.y, f.y, k) - Math.sin(Math.min(1, u / 0.62) * Math.PI) * H * (estreita() ? 0.027 : 0.07), e: solta(a, u, l, f, k), r: 0.2 * Math.sin(u * Math.PI) }; },
     // o balão enche de ar e vai balançando, sem pressa
     flutua: (u, l, f, a) => { const k = suave(0, 1, u); return { x: entre(l.x, f.x, k) + Math.sin(u * 8) * W * 0.018 * (1 - u), y: entre(l.y, f.y, suave(0, 0.42, u)) - arco(u) * H * 0.012, e: solta(a, u, l, f, k) * (1 + arco(suave(0.35, 1, u)) * 0.16), r: Math.sin(u * 8 + 0.8) * 0.16 * (1 - u) }; },
     // a seta dispara em linha reta e passa um pouco do lugar
