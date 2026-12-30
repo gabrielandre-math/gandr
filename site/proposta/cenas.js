@@ -1751,9 +1751,9 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     poeNome(daSeta, cvl.x + sx, cvl.y + cy - hs * 0.72, seta.dentro ? 1 : 0);
 
     // o último zero do número acorda
-    const zp = { x: l.x + larg * 0.897, y: l.y + l.h * 0.94 }, hz = fs * 0.735, dorme = vai(t, FIM + 0.85, FIM + 1.05), acorda = chegou && !calmo && dorme < 1, folga = hz * 0.15 * mole(vai(t, FIM, FIM + 0.06)) * (1 - mole(vai(t, FIM + 0.24, FIM + 0.36)));
+    const zp = { x: l.x + larg * 0.897, y: l.y + l.h * 0.94 }, hz = fs * 0.735, dorme = vai(t, FIM + 0.36, FIM + 0.46), acorda = chegou && !calmo && dorme < 1, folga = hz * 0.15 * mole(vai(t, FIM, FIM + 0.06)) * (1 - mole(vai(t, FIM + 0.2, FIM + 0.32)));
     // ele acorda com o peso do Gomo, segura, e volta a ser o algarismo: parado, o número se lê inteiro
-    zero.por(acorda ? { x: zp.x + folga, chao: zp.y - 0, h: hz, cabe: hz, acao: calmo ? ['pousar', 1, { cara: 'feliz' }] : t < FIM + 0.3 ? ['carregar', vai(t, FIM, FIM + 0.3), { peso: 0.35 }] : ['pousar', 0.5 + 0.5 * vai(t, FIM + 0.3, FIM + 0.45), { cara: 'feliz' }] } : null);
+    zero.por(acorda ? { x: zp.x + folga, chao: zp.y - 0, h: hz, cabe: hz, acao: calmo ? ['pousar', 1, { cara: 'feliz' }] : t < FIM + 0.22 ? ['carregar', vai(t, FIM, FIM + 0.22), { peso: 0.35 }] : ['pousar', 0.5 + 0.5 * vai(t, FIM + 0.22, FIM + 0.34), { cara: 'feliz' }] } : null);
     const some = zero.dentro && dorme <= 0; zero.cv.style.opacity = 1 - dorme; if (some !== zero.some) { zero.some = some; num.classList.toggle('acordou', some); }
     zero.olha(some && !calmo ? gomo.cv : null);
   });
