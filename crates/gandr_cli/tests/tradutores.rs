@@ -550,12 +550,20 @@ fn preparar_java(nome: &str, fonte: &str) -> (PathBuf, PathBuf) {
     (pasta, apoio)
 }
 
+/// Uma porta livre. Outro teste que abre um processo nessa hora fica por um
+/// instante com uma cópia do ouvinte daqui, e quem se conecta nela cai logo
+/// depois. Por isso a porta só sai quando ninguém mais atende.
 fn porta_livre() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
+    let porta = std::net::TcpListener::bind("127.0.0.1:0")
         .unwrap()
         .local_addr()
         .unwrap()
-        .port()
+        .port();
+    #[cfg(unix)]
+    while std::net::TcpStream::connect(("127.0.0.1", porta)).is_ok() {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    porta
 }
 
 /// Lê uma requisição HTTP inteira (cabeçalhos e o corpo do `Content-Length`).

@@ -21,12 +21,20 @@ fn gandr() -> Command {
     c
 }
 
+/// Uma porta livre. Outro teste que abre um processo nessa hora fica por um
+/// instante com uma cópia do ouvinte daqui, e quem se conecta nela cai logo
+/// depois. Por isso a porta só sai quando ninguém mais atende.
 fn porta_livre() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
+    let porta = TcpListener::bind("127.0.0.1:0")
         .unwrap()
         .local_addr()
         .unwrap()
-        .port()
+        .port();
+    #[cfg(unix)]
+    while TcpStream::connect(("127.0.0.1", porta)).is_ok() {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    porta
 }
 
 /// Uma requisição crua; devolve (estado, cabeçalhos em minúsculas, corpo).
