@@ -17,6 +17,7 @@ export default function EmCena({ lado = 96, gesto, humor = 'parado', vez, comNom
   const quem = escolhido(pref) || 'broto';
   const lugar = useRef<HTMLSpanElement>(null);
   const m = useRef<Mascote | null>(null);
+  const chegou = useRef(false);
   const [meu] = useState(() => novoLugar());
   const atras = useAtras(meu);
   // está em cena enquanto dá para ver: quem rolou para fora ou está num painel fechado não esconde ninguém
@@ -28,16 +29,19 @@ export default function EmCena({ lado = 96, gesto, humor = 'parado', vez, comNom
   }, [meu]);
   useEffect(() => {
     let t = 0;
-    const atuar = () => {
+    const atuar = async () => {
+      const eu = m.current;
+      if (eu && !chegou.current) { chegou.current = true; await eu.entrar(); if (m.current !== eu) return; } // na primeira vez, sai de trás da linha do chão
       m.current?.humor(humor as Humor);
       if (gesto && ehGesto(gesto)) m.current?.gesto(gesto as Gesto);
     };
-    if (typeof IntersectionObserver !== 'function') return atuar();
+    if (typeof IntersectionObserver !== 'function') return void atuar();
+    if (!chegou.current) m.current?.acao('surgir', 0);
     const olho = new IntersectionObserver((es) => {
       if (!es.some((e) => e.isIntersecting)) return;
       olho.disconnect();
       t = window.setTimeout(atuar, 160); // depois que a tela terminou de entrar
-    }, { threshold: 0.6 });
+    }, { threshold: 0.35 });
     olho.observe(lugar.current!);
     return () => { olho.disconnect(); clearTimeout(t); };
   }, [vez, gesto, humor]);

@@ -2,6 +2,7 @@
 // e os olhos devem estar; quem leva até lá são as molas do motor, e por isso
 // uma passa para a outra sem corte. Os olhos e a postura dizem a emoção. O que
 // o corpo faz com ela é de cada um, em ATUA.
+import { ATOS, COMUNS } from './atos';
 import type { Ficha, Olho, Quem } from './formas';
 
 export interface Pose {
@@ -34,8 +35,18 @@ export interface Pose {
   chapa: number;
   /** Para que lado o corpo está virado: 0 é o desenho dele, 1 é o espelho. */
   rumo: number;
+  /** A folha da pasta: quanto sai, a inclinação e o quanto vai para o lado. */
+  papel: number;
+  papelGira: number;
+  papelX: number;
+  /** Quanto do corpo está abaixo da linha do chão, de 0 a 1: ele surge e some por ali. */
+  fundo: number;
+  /** Estica até virar uma barra baixa, do tamanho de um recuo, de 0 a 1. */
+  barra: number;
+  /** Quantas peças da pilha aparecem. */
+  pecas: number;
 }
-export const NEUTRA: Pose = { x: 0, y: 0, amassa: 0, gira: 0, vira: 0, sobe: 0, fecha: 1, abre: 1, murcha: 0, proprio: 0, giro: 0, curva: 0, rola: 0, roda: 0, bola: 0, chapa: 0, rumo: 0 };
+export const NEUTRA: Pose = { x: 0, y: 0, amassa: 0, gira: 0, vira: 0, sobe: 0, fecha: 1, abre: 1, murcha: 0, proprio: 0, giro: 0, curva: 0, rola: 0, roda: 0, bola: 0, chapa: 0, rumo: 0, papel: 0, papelGira: 0, papelX: 0, fundo: 0, barra: 0, pecas: 3 };
 /** Onde uma parte solta deve estar: ângulo e deslocamento. */
 export interface Solta { a: number; x: number; y: number }
 /** Uma bolinha solta em volta dele: a ideia, o sono, a festa. */
@@ -514,7 +525,14 @@ const JEITOS: Record<Expressao, (s: Instante) => void> = {
   },
 };
 export const EXPRESSOES = Object.keys(JEITOS) as Expressao[];
-export const encenar = (qual: Expressao, s: Instante) => JEITOS[qual](s);
+/** A atuação que já diz a pose de cada instante, quando o mascote tem a dele. */
+export const encenar = (qual: Expressao, s: Instante) => {
+  const dele = ATOS[s.quem] ?? (ATUA[s.quem] ? undefined : ATOS.broto), ato = dele?.[qual] ?? (dele && COMUNS[qual]);
+  if (!ato) return JEITOS[qual](s);
+  s.direto = true;
+  const m = qual === 'parado' && s.mania && (s.mania.nome === 'propria' ? dele?.mania : s.mania.nome === 'inclina' ? dele?.mania2 : undefined);
+  if (m) m(s, s.mania!.t); else ato(s, s.t);
+};
 export const ehGesto = (e: Expressao): e is Gesto => e in DURACAO;
 
 // ===== a forma que muda ==========================================================================
@@ -523,6 +541,7 @@ const suave = (x: number, a: number, b: number) => vai(x, a, b);
 export function proprio(quem: Quem, v: number, x: number, y: number, f: Ficha): [number, number] {
   if (quem === 'balao') { const w = suave(-y, 0.55, 1.05); return [x * (1 + 0.13 * v * (1 - w)), (y - f.chao) * (1 + 0.1 * v) + f.chao]; }
   if (quem === 'zero') { const w = Math.max(-0.35, Math.min(1.15, v)); return [x * (1 - 0.4 * w), f.chao + (y - f.chao) * (1 + 0.1 * w)]; }
+  if (quem === 'gomo') { const h = suave(y, f.chao, f.alto), w = Math.max(0, 1 - (x / 0.74) ** 2) ** 0.6; return [x * (1 + 0.04 * v), y + v * (0.36 * h + 0.86 * w * (1 - h) ** 1.5)]; } // levanta a saia e deixa passar por baixo
   if (quem === 'pasta') { const h = suave(y, f.chao, f.alto); return [x * (1 + 0.05 * v * h), y - Math.max(0, v) * 0.13 * h]; }
   return [x, y];
 }

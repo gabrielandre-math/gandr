@@ -287,10 +287,15 @@ try {
       await LUGARES['saida-vazia']({ animado: true, pref });
       await ate(`(j) => j.desenhos > 20`, 'ele se mexer');
       await esperar(12500);
-      const antes = await no(`(j) => j.desenhos`);
-      await esperar(1500);
-      const depois = await no(`(j) => j.desenhos`);
-      confere(depois === antes, 'depois de uns segundos sem novidade, nenhum desenho a mais', [antes, depois]);
+      // descansando, ele só faz uma graça curta de vez em quando: na maior parte do tempo, nenhum desenho
+      let quieto = 0, antes = await no(`(j) => j.desenhos`);
+      for (let k = 0; k < 24; k++) {
+        await esperar(500);
+        const agora = await no(`(j) => j.desenhos`);
+        if (agora === antes) quieto++;
+        antes = agora;
+      }
+      confere(quieto >= 12, 'depois de uns segundos sem novidade, ele fica quieto mais da metade do tempo', quieto);
     });
 
     await cenario('no exercício, o aviso de internet não deixa um buraco', async () => {

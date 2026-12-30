@@ -20,7 +20,7 @@ export interface Parte {
 }
 const parte = (peso: Parte['peso'], em: Ponto, mola: [number, number], sente: Parte['sente'], limite?: Parte['limite']): Parte => ({ peso, em, mola, sente, limite });
 /** O ângulo com que a parte aparece: perto do limite ela dobra cada vez menos. */
-export const dobra = (p: Parte, a: number) => { const l = p.limite?.[a < 0 ? 0 : 1] ?? 0.75; return l * Math.tanh(a / l); };
+export const dobra = (p: Parte, a: number) => { const l = p.limite?.[a < 0 ? 0 : 1] ?? 0.75; return l > 5 ? a : l * Math.tanh(a / l); };
 /** Um braço que sai do meio, na direção `a`. */
 const braco = (a: number, abre: number, mola: [number, number], limite?: Parte['limite']): Parte => {
   const cx = Math.cos(a), cy = Math.sin(a);
@@ -53,7 +53,7 @@ export const PARTES: Record<Quem, Parte[]> = {
   pilha: [
     parte((_, y) => suave(-y, 0.262, 0.3), [0, -0.6], [240, 13], [0.06, 0.12, 0.05]),
     parte((_, y) => (y > 0 ? 1 - suave(y, 0.305, 0.335) : 1 - suave(-y, 0.262, 0.3)), [0, 0], [150, 9.5], [0.12, 0.3, 0.12]),
-    parte((_, y) => suave(y, 0.305, 0.335), [0, 0.6], [95, 7], [0.25, 0.5, 0.26]),
+    parte((_, y) => suave(y, 0.305, 0.335), [0, 0.6], [95, 7], [0.25, 0.5, 0.26], [9, 9]), // o de cima pode dar voltas
   ],
   mais: [0, 1, 2, 3].map((i) => braco(Math.PI / 2 - (i * TAU) / 4, 0.8, [170 + i * 31, 9 + (i % 2) * 2])),
   degrau: [
