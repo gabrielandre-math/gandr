@@ -26,7 +26,7 @@ export interface OpcoesDaAcao {
   /** A cara durante a ação, quando não é a dela. */
   cara?: 'normal' | 'feliz' | 'calmo' | 'sono' | 'medo';
 }
-export type Acao = 'andar' | 'saltar' | 'pousar' | 'empurrar' | 'puxar' | 'carregar' | 'pegar' | 'largar' | 'sentar' | 'levar' | 'cansar' | 'virar' | 'juntar' | 'rolar' | 'surgir' | 'sumir' | 'espiar' | 'falar' | 'abrir' | 'abrirPassagem' | 'multiplicar' | 'tirar' | 'apontar' | 'disparar' | 'subir' | 'encaixar';
+export type Acao = 'andar' | 'saltar' | 'pousar' | 'empurrar' | 'puxar' | 'carregar' | 'pegar' | 'largar' | 'sentar' | 'levar' | 'cansar' | 'virar' | 'juntar' | 'rolar' | 'surgir' | 'sumir' | 'espiar' | 'falar' | 'abrir' | 'multiplicar' | 'tirar' | 'apontar' | 'disparar' | 'subir' | 'encaixar';
 /** As que terminam numa pose que continua valendo. */
 export const FICA: Partial<Record<Acao, boolean>> = { cansar: true, sentar: true, virar: true, sumir: true, abrir: true, tirar: true, apontar: true, encaixar: true, pegar: true };
 
@@ -258,10 +258,6 @@ export const ACOES: Record<Acao, Cena> = {
 
   abrir(s, k, op) { // a tampa, de fechada a aberta; cada folha guardada engorda um pouco a pasta
     const { p } = s, n = (op.folhas ?? 0) / 4; p.proprio = k * 1.25 - n * 0.1 * (1 - k); p.papel = n * 0.3 * k; p.amassa = n * 0.05 - k * 0.04; p.murcha = n * 0.12; p.curva = -k * 0.06; s.ps[0] && (s.ps[0].a = k * 0.12); olhaPara(s, s.f.mira[0], 0.1 + k * 0.5); folego(s); rosto(s, op);
-  },
-  abrirPassagem(s, k, op) { // toma fôlego, levanta a barra e segura até passarem
-    const { p } = s, u = c(k, [0, 0], [0.12, -0.12], [0.34, 1.08, 'o'], [0.42, 1], [0.66, 1], [0.8, -0.1, 'i'], [0.9, 0.05], [1, 0]); if (s.quem === 'gomo') p.proprio = u; else p.y = Math.max(0, u) * 0.9;
-    p.amassa = c(k, [0, 0], [0.12, 0.18], [0.3, -0.12], [0.44, -0.03], [0.68, -0.02], [0.82, 0.24, 'o'], [0.91, -0.07], [1, 0]) + forcando(s, 0.01 * dura(k, 0.34, 0.68)); bracos(s, Math.max(0, u) * 0.5); olhaPara(s, (op.lado ?? 1) * c(k, [0, -0.5], [0.36, -0.5], [0.66, 0.5], [1, 0.5]), c(k, [0, 0], [0.36, -0.45], [0.7, -0.4], [1, 0.1])); if (k > 0.36 && k < 0.68) aperto(s, 0.6); else rosto(s, op);
   },
   multiplicar(s, k, op) { // agarra um valor de cada lado, gira com eles e bate um no outro lá em cima
     const { p, ps } = s, [d, e] = s.quem === 'astro' ? [1, 4] : [1, 3], tem = s.quem === 'astro' || s.quem === 'mais', g = c(k, [0, 0], [0.12, -0.4], [0.24, 1, 'b'], [0.62, 0.9], [0.72, 1.2], [0.78, -0.3, 'i'], [0.88, 0.3, 'o'], [1, 0]); if (tem) { estica(s, d, 0.32 * g); estica(s, e, 0.32 * g); }

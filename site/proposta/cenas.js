@@ -963,17 +963,17 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   if (calmo) f('m2').textContent = 'Cada um saiu de uma parte do programa.';
   escolher(TURMA[0]);
 
-  /* ---- o serviço: seis ficam no chão, embaixo do programa, e fazem as contas dele. O Broto traz a nota, o Gomo confere, a Pilha
+  /* ---- o serviço: seis ficam no chão, embaixo do programa, e fazem as contas dele. O Broto traz a nota pulando por cima do Gomo, a Pilha
      entrega o peso, o Astro multiplica, o Mais junta na soma e o Balão diz a média. Os outros quatro ficam no código. */
   const notas = ['7.0', '9.0', '4.0'], pesos = ['1', '2', '2'], produtos = ['7.0', '18.0', '8.0'];
   const risca = document.createElement('i'); risca.className = 'masc-chao'; turma.before(risca);
   const ficha = (cls = '') => { const e = document.createElement('b'); e.className = `masc-ficha ${cls}`; e.setAttribute('aria-hidden', 'true'); turma.append(e); return e; };
   const fNota = ficha(), fPeso = ficha(), fProduto = ficha('verde'), fSoma = ficha('verde'), fVez = ficha();
   const chaoDaCena = () => H * (estreita() ? 0.9 : 0.94);
-  const POSTO = { broto: [0.075, 0.07], gomo: [0.235, 0.25], astro: [0.475, 0.51], pilha: [0.61, 0.635], mais: [0.755, 0.785], balao: [0.905, 0.918] }, ENTREGA = [0.375, 0.41];
+  const POSTO = { broto: [0.075, 0.07], gomo: [0.235, 0.237], astro: [0.475, 0.51], pilha: [0.61, 0.635], mais: [0.755, 0.785], balao: [0.905, 0.918] }, ENTREGA = [0.375, 0.396];
   function casaDe(q, em) {
     const i = +em, chao = chaoDaCena(), h = em ? W * 0.112 : Math.min(H * 0.118, W * 0.08);
-    if (POSTO[q]) return { x: POSTO[q][i] * W, chao, h: h * { broto: em ? 0.72 : 0.78, gomo: em ? 1.3 : 1.5, astro: 1.04, pilha: 1.06, mais: 1.04, balao: 1.04 }[q] };
+    if (POSTO[q]) return { x: POSTO[q][i] * W, chao, h: h * { broto: em ? 0.72 : 0.78, gomo: 1.04, astro: 1.04, pilha: 1.06, mais: 1.04, balao: 1.04 }[q] };
     const cw = fs * 0.6;
     if (q === 'zero') return { x: cx0 + (em ? 23 : 22.6) * cw, chao: cy0 + (laco + 1) * lh, h: lh * (em ? 1.1 : 1.25) };
     if (q === 'degrau') return { x: cx0 + 1.9 * cw, chao: cy0 + (se + 0.88) * lh, h: Math.min(lh * 0.8, cw * 3.5) };
@@ -989,17 +989,40 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     if (v) el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-50%) rotate(${r.toFixed(3)}rad) scale(${z.toFixed(3)})`;
   };
   const voa = (a, b, k, alto) => ({ x: entre(a.x, b.x, k), y: entre(a.y, b.y, k) - alto * arco(k) });
+  /* o caminho do Broto até o Astro e de volta: ele anda, pula em cima do Gomo, que afunda e o joga para a frente, e anda o resto.
+     Os tempos vão de 0 a 1: SOBE é o primeiro pulo, FUNDO é a hora em que o Gomo está mais baixo e DESCE é o fim do segundo. */
+  const SOBE = 0.17, FUNDO = 0.5, DESCE = 0.83, macio = (k) => Math.sin(Math.min(1, k) * Math.PI);
+  const pulo1 = (q) => vai(q, SOBE, FUNDO) * 0.82, pulo2 = (q) => entre(0.168, 1, vai(q, FUNDO, DESCE)), TOCA = entre(SOBE, FUNDO, 0.76 / 0.82);
+  /** O Gomo recebe o Broto: do toque até ele assentar de novo. */
+  const molejo = (q) => (q < TOCA ? 0 : q < FUNDO ? 0.168 * vai(q, TOCA, FUNDO) : pulo2(q));
+  function travessia(p, c, de, ate, q, l, passada) {
+    const g = casaDe('gomo', estreita()), d = Math.min(g.h * 1.4, Math.abs(g.x - de), Math.abs(ate - g.x)), a = g.x - l * d, b = g.x + l * d, alto = g.h, k = molejo(q);
+    const anda = (x0, x1, u) => { const n = Math.max(1, Math.round(Math.abs(x1 - x0) / passada)); p.x = entre(x0, x1, u); p.acao = ['andar', (u * n) % 1, { lado: l, passo: Math.abs(x1 - x0) / n / (c.h / 2) }]; };
+    if (q < SOBE) anda(de, a, vai(q, 0, SOBE));
+    else if (q >= DESCE) anda(b, ate, vai(q, DESCE, 1));
+    else {
+      const j = trajeto(q < FUNDO ? pulo1(q) : pulo2(q)), afunda = k > 0 && k < 0.24 ? 0.05 * macio(k / 0.24) : 0;
+      p.x = q < FUNDO ? entre(a, g.x, j.x) : entre(g.x, b, j.x);
+      p.chao = c.chao - alto * (q < FUNDO ? j.x : 1 - j.x) * (1 - afunda) - g.h * 0.62 * j.y;
+      p.acao = ['saltar', q < FUNDO ? pulo1(q) : pulo2(q), { lado: l }];
+    }
+  }
   /** O que cada um faz nesta hora: o lugar, a ação e quanto dela já passou. A mesma hora dá sempre o mesmo desenho. */
   function servico(a, t) {
     const { n, u } = voltaEm(t), em = estreita(), c = a.casa, fim = t >= DITA, p = { x: c.x, chao: c.chao, h: c.h, acao: null }, v = Math.max(0, n);
     if (a.q === 'broto') {
-      const x1 = ENTREGA[+em] * W, ida = vai(u, 0.16, 0.42), volta = vai(u, 0.55, 0.9), passo = a.passada || c.h;
+      const x1 = ENTREGA[+em] * W, passo = a.passada || c.h;
       if (n < 0 || fim) return p;
-      p.x = entre(entre(c.x, x1, ida), c.x, volta);
-      p.acao = u < 0.16 ? ['pegar', vai(u, 0.03, 0.16), { peso: 0.3, lado: 1 }] : u < 0.42 ? ['andar', ((p.x - c.x) / passo) % 1, { lado: 1 }] : u < 0.49 ? ['largar', vai(u, 0.42, 0.49), { peso: 0.3, lado: 1 }] : u < 0.55 ? ['virar', vai(u, 0.49, 0.55), { lado: -1 }] : u < 0.9 ? ['andar', ((x1 - p.x) / passo) % 1, { lado: -1 }] : ['virar', vai(u, 0.9, 1), { lado: 1 }];
+      if (u >= 0.16 && u < 0.42) travessia(p, c, c.x, x1, vai(u, 0.16, 0.42), 1, passo);
+      else if (u >= 0.55 && u < 0.9) travessia(p, c, x1, c.x, vai(u, 0.55, 0.9), -1, passo);
+      else {
+        p.x = u >= 0.42 && u < 0.55 ? x1 : c.x;
+        p.acao = u < 0.16 ? ['pegar', vai(u, 0.03, 0.16), { peso: 0.3, lado: 1 }] : u < 0.49 ? ['largar', vai(u, 0.42, 0.49), { peso: 0.3, lado: 1 }] : u < 0.55 ? ['virar', vai(u, 0.49, 0.55), { lado: -1 }] : ['virar', vai(u, 0.9, 1), { lado: 1 }];
+      }
     } else if (a.q === 'gomo') {
       if (n < 0 || fim) return p;
-      p.acao = ['abrirPassagem', u < 0.5 ? 0.5 * vai(u, 0.08, 0.22) : 0.5 + 0.5 * vai(u, 0.82, 0.99), { lado: u < 0.5 ? 1 : -1 }];
+      const k = molejo(u < 0.5 ? vai(u, 0.16, 0.42) : vai(u, 0.55, 0.9));
+      if (k > 0 && k < 1) p.acao = ['saltar', k, { cara: 'calmo', forca: 0.5 }];
     } else if (a.q === 'pilha') {
       if (fim) { const k = vai(t, DITA + 0.04, DITA + 0.3); if (k < 1) p.acao = ['surgir', k, { cara: 'feliz' }]; return p; }
       if (n >= 0) p.acao = ['tirar', vai(u, 0.34, 0.52), { de: 3 - n, para: 2 - n, lado: -1 }];
@@ -1028,9 +1051,8 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const embaixo = cy0 + (codigo.length + 0.9) * lh; // onde nasce o número que não tem por onde passar ao lado do programa: assim ele não cruza as linhas
     // a nota sai da lista para o lado, desce entre o título e o programa e chega na cabeça do Broto (no celular ela nasce embaixo do programa), atravessa com ele e vai para a mão do Astro
     if (n >= 0 && !fim && u < 0.7) {
-      const cabeca = apoioDe(broto).topo, mao = perto(astro, 'esquerda'), gomo = TURMA[4].casa, passa = Math.sin(vai(broto.s.x, gomo.x - Math.min(gomo.h * 1.25, gomo.x - broto.casa.x), Math.min(gomo.x + gomo.h * 1.1, ENTREGA[+estreita()] * W)) * Math.PI) ** 0.5;
-      // enquanto ele passa por baixo do Gomo, a nota passa por cima
-      const nota = { x: cabeca.x, y: Math.min(cabeca.y, broto.casa.chao - broto.casa.h * 1.02) - tb - passa * (gomo.h * 1.22 - broto.casa.h) };
+      const cabeca = apoioDe(broto).topo, mao = perto(astro, 'esquerda');
+      const nota = { x: cabeca.x, y: Math.min(cabeca.y, broto.s.y - broto.casa.h * (0.52 + 0.38 * mole(vai(u, 0.13, 0.17) - vai(u, 0.41, 0.44)))) - tb };
       const l = noCodigo(1, notas, n), vao = cx0 - fs * 2, p = u < 0.13 ? estreita() ? { x: nota.x, y: entre(embaixo, nota.y, vai(u, 0.045, 0.13) ** 1.6) } : { x: entre(entre(l.x, vao, mole(vai(u, 0, 0.05))), nota.x, mole(vai(u, 0.075, 0.13))), y: entre(l.y, nota.y, vai(u, 0.035, 0.13) ** 1.5) } : u < 0.44 ? nota : voa(nota, mao, mole(vai(u, 0.44, 0.56)), lh * 0.9);
       porFicha(fNota, notas[n], p, u > 0.58 ? 1 - vai(u, 0.6, 0.69) : estreita() ? vai(u, 0, 0.045) : 1); emJogo = p;
     } else porFicha(fNota, '', null);

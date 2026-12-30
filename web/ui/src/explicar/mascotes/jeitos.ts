@@ -543,7 +543,6 @@ const suave = (x: number, a: number, b: number) => vai(x, a, b);
 export function proprio(quem: Quem, v: number, x: number, y: number, f: Ficha): [number, number] {
   if (quem === 'balao') { const w = suave(-y, 0.55, 1.05); return [x * (1 + 0.13 * v * (1 - w)), (y - f.chao) * (1 + 0.1 * v) + f.chao]; }
   if (quem === 'zero') { const w = Math.max(-0.35, Math.min(1.15, v)); return [x * (1 - 0.4 * w), f.chao + (y - f.chao) * (1 + 0.1 * w)]; }
-  if (quem === 'gomo') { const h = suave(y, f.chao, f.alto), w = Math.max(0, 1 - (x / 0.74) ** 2) ** 0.6; return [x * (1 + 0.04 * v), y + v * (0.36 * h + 0.86 * w * (1 - h) ** 1.5)]; } // levanta a saia e deixa passar por baixo
   if (quem === 'pasta') { const h = suave(y, f.chao, f.alto); return [x * (1 + 0.05 * v * h), y - Math.max(0, v) * 0.13 * h]; }
   return [x, y];
 }
