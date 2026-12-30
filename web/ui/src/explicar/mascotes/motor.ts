@@ -3,7 +3,8 @@
 // encurvam e afinam perto da borda, e o mascote olha para aquele lado.
 // Só anima o que está na tela, com a página à vista, e dormindo desenha menos.
 import { fichaDe, PONTOS, type Ficha, type Olho, type Ponto, type Quem } from './formas';
-import { ATUA, DURA_MANIA, DURACAO, ehGesto, encenar, NEUTRA, proprio, VOLTA, type Bolinha, type Expressao, type Gesto, type Humor, type Mania, type Pose, type Solta } from './jeitos';
+import { ACOES, passadaDe, type Acao, type OpcoesDaAcao } from './acoes';
+import { ATUA, DURA_MANIA, DURACAO, ehGesto, encenar, NEUTRA, proprio, VOLTA, type Bolinha, type Expressao, type Gesto, type Humor, type Instante, type Mania, type Pose, type Solta } from './jeitos';
 import { dobra, PARTES, pesosDe } from './partes';
 
 const TAU = Math.PI * 2;
@@ -12,7 +13,7 @@ const entre = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 /** O maior dos dois, com o encontro arredondado. */
 const maior = (a: number, b: number, r: number) => { const h = Math.max(r - Math.abs(a - b), 0) / r; return Math.max(a, b) + h * h * r * 0.25; };
 /** Força e freio da mola de cada parte da pose. */
-const MOLAS: Record<keyof Pose, [number, number]> = { x: [190, 19], y: [1500, 66], amassa: [460, 15], gira: [210, 15], vira: [260, 25], sobe: [260, 25], fecha: [1500, 64], abre: [620, 27], murcha: [90, 14], proprio: [230, 14], giro: [250, 27] };
+const MOLAS: Record<keyof Pose, [number, number]> = { x: [190, 19], y: [1500, 66], amassa: [460, 15], gira: [210, 15], vira: [260, 25], sobe: [260, 25], fecha: [1500, 64], abre: [620, 27], murcha: [90, 14], proprio: [230, 14], giro: [250, 27], curva: [230, 14], rola: [260, 24], roda: [260, 26], bola: [300, 26], chapa: [300, 22], rumo: [240, 28] };
 const CAMPOS = Object.keys(NEUTRA) as (keyof Pose)[];
 const DO_OLHO = ['x', 'y', 'c', 'g', 'a', 'k', 'baixo', 'cima', 'cai'] as const;
 /** Quanto dois braços vizinhos podem se aproximar. */
@@ -35,6 +36,20 @@ const paraDentro = (o: Ponto[], c: Ponto[], m: number, rx: number, ry: number): 
     if (falta > pior) { pior = falta; dx = ((s * qx) / d) * falta; dy = ((s * qy) / d) * falta; }
   }
   return [dx, dy];
+};
+
+/** O círculo de mesma área, ponto a ponto com o contorno: é a bola em que ele se enrola. */
+const bolas = new Map<Ficha, Ponto[]>();
+const bolaDe = (f: Ficha) => {
+  let b = bolas.get(f);
+  if (!b) {
+    let area = 0;
+    f.pontos.forEach(([x, y], i) => { const [u, w] = f.pontos[(i + 1) % PONTOS]; area += x * w - u * y; });
+    const r = Math.sqrt(Math.abs(area) / TAU), cy = f.chao + r;
+    b = f.pontos.map((_, i) => { const a = TAU / 4 - (i / PONTOS) * TAU; return [Math.cos(a) * r, cy + Math.sin(a) * r]; });
+    bolas.set(f, b);
+  }
+  return b;
 };
 
 interface Corpo { ps: Ponto[]; tinta: number[]; bola: number[]; chao: number; alto: number; largo: number; pe: number[] }
@@ -67,6 +82,12 @@ const noRosto = (x: number, y: number): [number, number] => {
   const k = Math.max(1, Math.hypot(x / 0.74, y / 0.52));
   return [x / k, y / k];
 };
+
+/** Um ponto de apoio, em pixels do canvas. */
+export interface Apoios { topo: Lugar; base: Lugar; esquerda: Lugar; direita: Lugar }
+interface Lugar { x: number; y: number }
+const NO_LUGAR: Solta = { a: 0, x: 0, y: 0 }, DA_SOLTA: (keyof Solta)[] = ['a', 'x', 'y'];
+interface Medida { ps: Ponto[]; lugar: (x: number, y: number) => Ponto; baixo: number; cabeca: number; e: number; dpr: number; W: number; H: number; cx: number; chaoY: number; sombra: boolean; quanto: number; vira: number }
 
 export class Mascote {
   humorAtual: Humor;
@@ -103,6 +124,20 @@ export class Mascote {
   private semente: number;
   private ctx: CanvasRenderingContext2D | null;
   quem: Quem;
+  /** A ação que a página está conduzindo, e em que ponto dela. */
+  private conduz: { nome: Acao; k: number; op: OpcoesDaAcao } | null = null;
+  /** Uma forma entre duas, também pela mão da página. */
+  private entreFormas: { de: Quem; k: number } | null = null;
+  /** O que ainda falta da pose de antes: some aos poucos, e a atuação nova já começa na hora certa. */
+  private falta: Partial<Record<keyof Pose, [number, number]>> = {};
+  private cena = '';
+  /** O balanço que as partes soltas ainda têm em volta do lugar em que a atuação as põe. */
+  private resto: Solta[] = [];
+  private eraDireto = false;
+  /** Os olhos trocam de cara fechados: a cara que está na tela e há quanto tempo a troca começou. */
+  private cara = '';
+  private troca = 1;
+  private tinta: { cor: number[] | null; agora: number[] } | null = null;
   visto = false;
   sujo = true;
 
@@ -147,7 +182,6 @@ export class Mascote {
   private virar() {
     this.desde = relogio;
     this.mania = null;
-    this.piscando = Math.max(this.piscando, 0.07); // pisca na troca: a cara nova já aparece pronta
     this.voltas = this.paraOnde();
     this.sujo = true;
     acordar();
@@ -155,7 +189,7 @@ export class Mascote {
   trocar(q: Quem) {
     if (q === this.quem) return this;
     this.de = this.comoEsta(); // parte da forma como ela está agora, com as partes fora do lugar
-    this.quem = q; this.f = fichaDe(q); this.muda = 0; this.dm = 0; this.sujo = true; this.voltas = this.v.giro = this.d.giro = 0; this.v.proprio = this.d.proprio = 0; this.soltas = soltasDe(q);
+    this.quem = q; this.f = fichaDe(q); this.muda = 0; this.dm = 0; this.sujo = true; this.voltas = this.v.giro = this.d.giro = 0; this.v.proprio = this.d.proprio = 0; this.falta = {}; this.entreFormas = null; this.soltas = soltasDe(q);
     acordar();
     return this;
   }
@@ -175,6 +209,53 @@ export class Mascote {
     const dx = alvo.left + alvo.width / 2 - b.left - b.width / 2, dy = b.top + b.height / 2 - alvo.top - alvo.height / 2;
     this.olhar(dx / (Math.abs(dx) + 160) * 1.25, dy / (Math.abs(dy) + 160) * 1.15);
   }
+  /**
+   * Uma ação conduzida pela página: `k` vai de 0 a 1, para a frente e para trás, e a mesma conta dá a mesma pose.
+   * Piscar, respirar e olhar continuam por conta dele. Sem nome, ele volta ao humor em que estava.
+   */
+  acao(nome: Acao | null, k = 0, op: OpcoesDaAcao = {}) {
+    if (nome && !ACOES[nome]) return this;
+    if (!nome && !this.conduz) return this;
+    this.conduz = nome ? { nome, k: entre(k, 0, 1), op } : null;
+    if (!nome) { this.desde = relogio; this.voltas = this.paraOnde(); }
+    this.mexeu = relogio; this.sujo = true; this.medida = null;
+    acordar();
+    return this;
+  }
+  /** Uma forma no meio do caminho entre duas: 0 é a primeira e 1 é a segunda. */
+  forma(de: Quem, para: Quem, k: number) {
+    if (this.quem !== para || !this.entreFormas || this.entreFormas.de !== de) {
+      this.quem = para; this.f = fichaDe(para); this.soltas = soltasDe(para); this.dm = 0; this.voltas = 0; this.falta = {};
+    }
+    this.entreFormas = { de, k: entre(k, 0, 1) };
+    this.de = k < 1 ? corpoDe(fichaDe(de)) : null; this.muda = entre(k, 0, 1); this.compor();
+    this.sujo = true; this.medida = null; acordar();
+    return this;
+  }
+  /** Pinta o corpo de outra cor, com uma passagem suave. Sem cor, volta para a dele. */
+  cor(hex?: string) {
+    const c = hex && /^#[0-9a-f]{6}$/i.test(hex) ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) : null;
+    this.tinta = { cor: c, agora: this.tinta?.agora ?? [...this.f.tinta] };
+    this.sujo = true; this.mexeu = relogio; acordar();
+    return this;
+  }
+  /** Onde ele encosta nas coisas agora, em pixels do canvas: em cima, embaixo e dos lados. */
+  apoios(): Apoios {
+    if (this.conduz && !this.medida) this.assumir();
+    const { ps, dpr } = this.medir(), q = (i: number) => ({ x: ps[i][0] / dpr, y: ps[i][1] / dpr });
+    let c = 0, b = 0, l = 0, r = 0;
+    for (let i = 1; i < PONTOS; i++) { if (ps[i][1] < ps[c][1]) c = i; if (ps[i][1] > ps[b][1]) b = i; if (ps[i][0] < ps[l][0]) l = i; if (ps[i][0] > ps[r][0]) r = i; }
+    return { topo: q(c), base: q(b), esquerda: q(l), direita: q(r) };
+  }
+  /** Quantos pixels ele anda num passo inteiro de `andar`. */
+  get passada() { return passadaDe(this.quem) * this.medir().e / this.medir().dpr; }
+  /** A pose da ação neste instante, inteira, sem esperar o próximo quadro. */
+  private assumir() {
+    const { p, ps } = this.encena(false);
+    this.soltas.forEach((q, j) => { for (const k of DA_SOLTA) q.v[k] = ps[j][k] + (this.resto[j]?.[k] ?? 0); });
+    for (const k of CAMPOS) this.v[k] = p[k] + (this.falta[k]?.[0] ?? 0);
+  }
+  private medida: Medida | null = null;
   /** Uma tecla: ele dá uma quicadinha. */
   toque() { this.d.amassa = (this.d.amassa ?? 0) + 1.5; this.despertar(); acordar(); }
   /** Já está parado num canto: para no meio de nada, com os olhos abertos. */
@@ -195,56 +276,95 @@ export class Mascote {
   soltar() { if (!this.preso) this.solto = true; }
   destruir() { vivos.delete(this.canvas); olheiro?.unobserve(this.canvas); }
 
-  andar(dt: number) {
+  /** A pose, os olhos e as partes que a cena de agora pede. */
+  private encena(comTudo = true) {
     const { f } = this, p: Pose = { ...NEUTRA }, os: [Olho, Olho] = [{ ...f.olhos[0] }, { ...f.olhos[1] }], ps: Solta[] = (PARTES[this.quem] ?? PARTES.broto).map(() => ({ a: 0, x: 0, y: 0 })); // uma forma registrada por fora se mexe como o Broto, sem partes soltas
+    const e = this.expressao, c = this.conduz, bolinhas: Bolinha[] = [];
+    const s: Instante = { t: (relogio - this.desde) * f.pressa, relogio, semente: this.semente, f, quem: this.quem, olhar: this.olho, solto: this.solto, voz: this.voz, mania: this.mania && { nome: this.mania.nome, t: (relogio - this.mania.desde) * f.pressa }, p, os, ps, bolinhas, cara: '', direto: false };
+    if (c) { s.direto = true; ACOES[c.nome](s, c.k, c.op); } else encenar(e, s);
+    p.giro += this.voltas;
+    p.vira *= f.alcance[0]; p.sobe *= p.sobe > 0 ? f.alcance[1] : f.alcance[2];
+    if (comTudo) this.bolinhas = bolinhas;
+    return { p, os, ps, s, e };
+  }
+
+  andar(dt: number) {
+    const { f } = this;
+    this.medida = null;
     this.olho = this.olho.map((q, i) => q + (this.alvo[i] - q) * Math.min(1, dt * 14)) as [number, number];
     if (this.gestoAtual && (relogio - this.desde) * f.pressa > DURACAO[this.gestoAtual]) { this.gestoAtual = null; this.desde = relogio; this.voltas = this.paraOnde(); }
-    if (this.op.cochila && this.humorAtual === 'parado' && !this.gestoAtual && relogio - this.mexeu > SONO) this.humor('dormindo');
-    const e = this.expressao;
-    if (e !== 'parado') { this.mania = null; this.proxima = relogio + 2.5; }
+    if (this.op.cochila && this.humorAtual === 'parado' && !this.gestoAtual && !this.conduz && relogio - this.mexeu > SONO) this.humor('dormindo');
+    if (this.expressao !== 'parado' || this.conduz) { this.mania = null; this.proxima = relogio + 2.5; }
     else if (this.mania && relogio - this.mania.desde > DURA_MANIA / f.pressa) { this.mania = null; this.proxima = relogio + 3.5 + Math.random() * 6; this.voltas = this.paraOnde(); }
     else if (!this.mania && relogio > this.proxima) {
       const ms: Mania[] = ['olha', 'pisca', 'inclina', 'olha', 'pisca', 'propria'];
       this.mania = { nome: ms[Math.floor(Math.random() * ms.length)], desde: relogio };
       if (this.mania.nome === 'pisca') this.pisca = 0;
     }
-    this.bolinhas = [];
-    encenar(e, { t: (relogio - this.desde) * f.pressa, relogio, semente: this.semente, f, quem: this.quem, olhar: this.olho, solto: this.solto, voz: this.voz, mania: this.mania && { nome: this.mania.nome, t: (relogio - this.mania.desde) * f.pressa }, p, os, ps, bolinhas: this.bolinhas });
-    p.giro += this.voltas;
-
-    p.vira *= f.alcance[0]; p.sobe *= p.sobe > 0 ? f.alcance[1] : f.alcance[2];
+    const { p, os, ps, s, e } = this.encena();
     this.pisca -= dt;
     if (this.pisca < 0 && this.gestoAtual) this.pisca = 0.2; // no meio de um gesto, quem fecha os olhos é o gesto
     if (this.pisca < 0) { this.piscando = 0.1; const [a, b] = ATUA[this.quem]?.pisca ?? [2, 5]; this.pisca = Math.random() < 0.2 || this.mania?.nome === 'pisca' ? 0.24 : a + Math.random() * (b - a); if (this.mania?.nome === 'pisca') this.mania = null; }
     if (this.piscando > 0) { this.piscando -= dt; if (e !== 'dormindo') p.fecha = Math.min(p.fecha, 0.07); }
-    const n = Math.max(1, Math.ceil(dt / 0.007)), h = dt / n;
+    // mudou de cara: fecha, troca com os olhos fechados e abre
+    if (s.cara !== this.cara && this.troca >= 1) this.troca = 0;
+    if (this.troca < 1) {
+      const era = this.troca; this.troca = Math.min(1, this.troca + dt / 0.17);
+      if (era < 0.4 && this.troca >= 0.4) { this.cara = s.cara; this.os = [{ ...os[0] }, { ...os[1] }]; this.dos = [{}, {}]; }
+      if (e !== 'dormindo') p.fecha = Math.min(p.fecha, this.troca < 0.4 ? 1 - this.troca / 0.4 : 0.06 + ((this.troca - 0.4) / 0.6) * 0.94);
+    }
+    const vale = s.cara === this.cara; // antes da troca, os olhos ficam como estavam
+    const n = Math.max(1, Math.ceil(dt / 0.007)), h = dt / n, cena = this.conduz ? this.conduz.nome : `${e}${this.desde}${this.mania?.desde ?? ''}`;
+    if (s.direto && (!this.eraDireto || cena !== this.cena)) this.resto = this.soltas.map((q, j) => ({ a: q.v.a - ps[j].a, x: q.v.x - ps[j].x, y: q.v.y - ps[j].y }));
+    if (s.direto && (!this.eraDireto || cena !== this.cena)) for (const k of CAMPOS) this.falta[k] = [this.v[k] - p[k], entre(this.d[k] ?? 0, -6, 6)];
+    this.cena = cena; this.eraDireto = s.direto;
+    const era = { ...this.v }, dera = { ...this.d };
+    if (s.direto) for (const k of CAMPOS) {
+      const q = this.falta[k];
+      if (q) { // a pose de antes some em um quarto de segundo, sem tranco
+        const w = k === 'fecha' || k === 'abre' ? 60 : 17;
+        for (let i = 0; i < n; i++) { q[1] += (-w * w * q[0] - 2 * w * q[1]) * h; q[0] += q[1] * h; }
+        if (Math.abs(q[0]) < 1e-4 && Math.abs(q[1]) < 1e-3) delete this.falta[k];
+      }
+      this.v[k] = p[k] + (q?.[0] ?? 0); this.d[k] = entre((this.v[k] - era[k]) / dt, -14, 14);
+    }
     for (let i = 0; i < n; i++) {
       const antes = { gira: this.d.gira ?? 0, x: this.d.x ?? 0, y: this.d.y ?? 0 };
-      for (const k of CAMPOS) {
+      if (s.direto) { const u = 1 / n; antes.gira -= ((this.d.gira ?? 0) - (dera.gira ?? 0)) * u; antes.x -= ((this.d.x ?? 0) - (dera.x ?? 0)) * u; antes.y -= ((this.d.y ?? 0) - (dera.y ?? 0)) * u; }
+      else for (const k of CAMPOS) {
         const [r, a] = MOLAS[k], q = f.pressa, b = k === 'fecha' ? 1 : f.molejo;
         const v = (this.d[k] ?? 0) + ((p[k] - this.v[k]) * r * q - (this.d[k] ?? 0) * a * b) * h;
         this.d[k] = v; this.v[k] += v * h;
       }
-      if (this.v.y < 0) { // bateu no chão: o peso vira achatamento
+      if (this.v.y < 0 && !s.direto) { // bateu no chão: o peso vira achatamento
         const cai = Math.max(0, -(this.d.y ?? 0));
         this.v.y = 0; this.d.y = 0; this.d.amassa = (this.d.amassa ?? 0) + cai * 0.55;
         for (const q of this.soltas) q.d.y -= cai * 0.16;
       }
+      if (s.direto) this.soltas.forEach((q, j) => { q.v = this.resto[j] ?? { a: 0, x: 0, y: 0 }; }); // a atuação põe a parte no lugar; a mola só cuida do balanço em volta
       this.soltas.forEach((q, j) => {
-        const { mola: [r, a], sente: [g, l, c] } = PARTES[this.quem][j], alvo = ps[j], b = f.molejo;
+        const { mola: [r, a], sente: [g, l, c] } = PARTES[this.quem][j], alvo = s.direto ? NO_LUGAR : ps[j], b = f.molejo;
         // o que o corpo acelerou neste passo empurra a parte para o lado contrário
         const mg = (this.d.gira ?? 0) - antes.gira, mx = (this.d.x ?? 0) - antes.x, my = (this.d.y ?? 0) - antes.y;
         q.d.a += (alvo.a - q.v.a) * r * h - q.d.a * a * b * h - mg * g - mx * l * 0.6;
         q.d.x += (alvo.x - q.v.x) * r * h - q.d.x * a * b * h + mg * g * 0.4 - mx * l * 0.35;
         q.d.y += (alvo.y - q.v.y) * r * h - q.d.y * a * b * h - my * c * 0.4;
-        q.v.a = entre(q.v.a + q.d.a * h, -1.2, 1.2); q.v.x = entre(q.v.x + q.d.x * h, -0.5, 0.5); q.v.y = entre(q.v.y + q.d.y * h, -0.3, 0.55);
+        q.v.a = entre(q.v.a + q.d.a * h, -1.6, 1.6); q.v.x = entre(q.v.x + q.d.x * h, -0.9, 0.9); q.v.y = entre(q.v.y + q.d.y * h, -0.6, 1.3);
       });
-      os.forEach((alvo, j) => { const o = this.os[j], d = this.dos[j]; for (const k of DO_OLHO) { const v = (d[k] ?? 0) + ((alvo[k] - o[k]) * 430 - (d[k] ?? 0) * 25) * h; d[k] = v; o[k] += v * h; } });
+      if (s.direto) this.soltas.forEach((q, j) => { this.resto[j] = q.v; q.v = { a: q.v.a + ps[j].a, x: q.v.x + ps[j].x, y: q.v.y + ps[j].y }; });
+      if (vale) os.forEach((alvo, j) => { const o = this.os[j], d = this.dos[j]; for (const k of DO_OLHO) { const v = (d[k] ?? 0) + ((alvo[k] - o[k]) * 430 - (d[k] ?? 0) * 25) * h; d[k] = v; o[k] += v * h; } });
       // a parte de cima atrasa um pouco em relação ao resto
       this.dt += ((entre(-(this.d.gira ?? 0) * 0.13 - (this.d.vira ?? 0) * 0.035, -0.24, 0.24) - this.topo) * 150 - this.dt * 9) * h; this.topo += this.dt * h;
-      if (this.de) { this.dm += ((1 - this.muda) * 190 - this.dm * 15) * h; this.muda += this.dm * h; if (Math.abs(1 - this.muda) < 0.001 && Math.abs(this.dm) < 0.01) { this.muda = 1; this.dm = 0; this.de = null; } }
+      if (this.de && !this.entreFormas) { this.dm += ((1 - this.muda) * 190 - this.dm * 15) * h; this.muda += this.dm * h; if (Math.abs(1 - this.muda) < 0.001 && Math.abs(this.dm) < 0.01) { this.muda = 1; this.dm = 0; this.de = null; } }
     }
-    const a = this.de, t = this.muda, para = corpoDe(f), listas = (x: number[], y: number[]) => y.map((c, i) => mix(x[i], c, t));
+    if (this.entreFormas) { const u = this.entreFormas.k, w = fichaDe(this.entreFormas.de).olhos; if (u < 1) this.os = this.os.map((o, j) => { const m = { ...o }; for (const k of DO_OLHO) m[k] = mix(w[j][k], f.olhos[j][k], u); return m; }) as [Olho, Olho]; }
+    if (this.tinta) { const w = this.tinta, alvo = w.cor ?? f.tinta; w.agora = w.agora.map((c, i) => c + (alvo[i] - c) * Math.min(1, dt * 9)); if (!w.cor && w.agora.every((c, i) => Math.abs(c - alvo[i]) < 1)) this.tinta = null; }
+    this.compor();
+  }
+
+  /** O corpo entre a forma de antes e a de agora. */
+  private compor() {
+    const a = this.de, t = this.muda, para = corpoDe(this.f), listas = (x: number[], y: number[]) => y.map((c, i) => mix(x[i], c, t));
     this.corpo = !a ? para : {
       ps: para.ps.map((q, i) => [mix(a.ps[i][0], q[0], t), mix(a.ps[i][1], q[1], t)]), tinta: para.tinta.map((c, i) => Math.round(entre(mix(a.tinta[i], c, entre(t, 0, 1)), 0, 255))),
       bola: listas(a.bola, para.bola), pe: listas(a.pe, para.pe), chao: mix(a.chao, para.chao, t), alto: mix(a.alto, para.alto, t), largo: mix(a.largo, para.largo, t),
@@ -287,36 +407,57 @@ export class Mascote {
     return { ...b, ps: b.ps.map(([x, y], i) => { const [u, v] = this.mexe(x, y, i, q); return [c * u - s * v, s * u + c * v]; }) };
   }
 
-  desenhar() {
-    const { canvas: cv, ctx, v, corpo: b, f, quem } = this;
-    if (!ctx) return;
-    const { folga = 1.24, sombra = true, sobra: [lados, cima] = [0, 0], salto = 1 } = this.op, vy = v.y * salto, am = v.amassa * (0.35 + 0.65 * salto);
+  /** Quanto do corpo está espelhado: virado para o outro lado ou de costas, no meio de um giro. */
+  private get espelho() { const g = (1 - Math.cos(this.v.roda * TAU)) / 2; return this.v.rumo + (1 - 2 * this.v.rumo) * g; }
+
+  /** Onde cada ponto do corpo está agora, em pontos da tela. */
+  private medir(): Medida {
+    const { canvas: cv, v, corpo: b, f } = this;
+    const { folga = 1.24, sombra = true, sobra: [lados, cima] = [0, 0], salto = 1 } = this.op, solto = this.conduz ? 1 : salto, vy = v.y * salto, am = v.amassa * (0.35 + 0.65 * solto);
     const dpr = Math.min(devicePixelRatio || 1, 3), W = Math.round((cv.clientWidth || 100) * dpr), H = Math.round((cv.clientHeight || 100) * dpr);
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    ctx.clearRect(0, 0, W, H);
     // o chão fica sempre na mesma altura do quadro; e = pontos da tela por unidade do corpo
     const L = W / (1 + 2 * lados), A = H / (1 + cima); // a caixa
     const e = Math.min((A * 0.5) / (1.05 * folga), (L * 0.5) / (1.1 * Math.min(folga, 1.2))), alto = b.alto - b.chao;
-    const chaoY = H - A + A * (sombra ? 0.9 : 0.5 + (0.5 * alto * e) / A), cx = W / 2 + v.x * salto * e;
-    const sn = Math.sin(v.gira), cs = Math.cos(v.gira), mu = v.murcha, semente = this.semente, quanto = 1 - this.novo, pr = this.proprioAgora * quanto;
+    const chaoY = H - A + A * (sombra ? 0.9 : 0.5 + (0.5 * alto * e) / A), cx = W / 2 + v.x * solto * e;
+    const sn = Math.sin(v.gira), cs = Math.cos(v.gira), mu = v.murcha, semente = this.semente, quanto = 1 - this.novo;
+    const cu = Math.abs(v.curva) < 0.004 ? 0 : v.curva, rs = Math.sin(v.rola), rc = Math.cos(v.rola), ch = v.chapa, meio = alto / 2;
+    const fino = 1 - 0.16 * Math.abs(Math.sin(v.roda * TAU)); // de lado ele é um pouco mais estreito
     let sobra = 0; // levanta o corpo inclinado até ele só encostar no chão
     const lugar = (x: number, y: number): Ponto => {
       let h = (y - b.chao) / alto;
       const u = entre(h, 0, 1.2);
-      x *= 1 + mu * (0.13 * (1 - u) * (1 - u) - 0.09 * u); h -= mu * 0.17 * h * (0.4 + 0.6 * u) + mu * 0.018 * u * Math.cos(x * 2.6);
+      x *= fino * (1 + mu * (0.13 * (1 - u) * (1 - u) - 0.09 * u)); h -= mu * 0.17 * h * (0.4 + 0.6 * u) + mu * 0.018 * u * Math.cos(x * 2.6);
+      if (ch) { const w = entre((h - 0.45) / 0.55, 0, 1.3); h -= ch * w * w * (0.2 - 0.09 * x * x); x *= 1 + ch * 0.12 * w; }
       y = h * alto; x += this.topo * u * u * 0.9 + 0.006 * Math.sin(relogio * 2.2 + y * 3 + semente);
+      if (cu) { const a = cu * h, q = Math.sin(a), w = Math.cos(a); [x, y] = [((1 - w) / cu) * alto + x * w, (q / cu) * alto - x * q]; }
+      if (rs || rc < 1) { const q = y - meio; [x, y] = [x * rc - q * rs, x * rs + q * rc + meio]; }
       x *= 1 + am * 0.75; y *= 1 - am;
       return [cx + (cs * x - sn * y) * e, chaoY - (sn * x + cs * y + vy) * e - sobra];
     };
-    const cor = `rgb(${b.tinta.join()})`;
     this.medirPartes();
-    // o corpo, que pode girar por baixo do rosto
-    const [gs, gc] = this.gira(), ps = b.ps.map(([x, y], i) => { const [u, w] = this.mexe(x, y, i, quanto); return lugar(gc * u - gs * w, gs * u + gc * w); });
+    // o corpo, que pode girar por baixo do rosto, enrolar e mostrar as costas
+    const [gs, gc] = this.gira(), vira = this.espelho, bo = v.bola, redonda = bo > 0.003 ? bolaDe(f) : null;
+    let cru = b.ps.map(([x, y], i): Ponto => { const [u, w] = this.mexe(x, y, i, quanto); return [gc * u - gs * w, gs * u + gc * w]; });
+    if (vira > 0.002) { const c = cru; cru = c.map(([x, y], i) => { const q = c[(PONTOS - i) % PONTOS]; return [mix(x, -q[0], vira), mix(y, q[1], vira)]; }); }
+    if (redonda) cru = cru.map(([x, y], i) => [mix(x, redonda[i][0], bo), mix(y, redonda[i][1], bo)]);
+    const ps = cru.map(([x, y]) => lugar(x, y));
     let baixo = -Infinity, cabeca = Infinity;
     for (const q of ps) { if (q[1] > baixo) baixo = q[1]; if (q[1] < cabeca) cabeca = q[1]; }
-    sobra = baixo - (chaoY - vy * e);
+    // no ar, rolando, ele gira em volta do próprio meio; no chão, encosta
+    sobra = (baixo - (chaoY - vy * e)) * (rc < 0.999 ? 1 - entre(vy * 5 - 0.2, 0, 1) * 0.75 : 1);
     for (const q of ps) q[1] -= sobra;
     baixo -= sobra; cabeca -= sobra;
+    return (this.medida = { ps, lugar, baixo, cabeca, e, dpr, W, H, cx, chaoY, sombra, quanto, vira });
+  }
+
+  desenhar() {
+    const { canvas: cv, ctx, v, corpo: b, f, quem } = this;
+    if (!ctx) return;
+    const m0 = this.medir(), { ps, lugar, baixo, e, dpr, W, H, cx, chaoY, sombra, quanto, vira } = m0, pr = this.proprioAgora * quanto;
+    let cabeca = m0.cabeca;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    ctx.clearRect(0, 0, W, H);
+    const cor = `rgb(${(this.tinta ? this.tinta.agora.map(Math.round) : b.tinta).join()})`;
     if (sombra) { // fica embaixo do que está mais perto do chão, e some conforme ele sobe
       let n = 0, m = 0, dd = 0; const perto = e * (0.1 + entre(v.y, 0, 0.6) * 1.1);
       for (const q of ps) { const w = Math.exp((q[1] - baixo) / perto); n += w; m += w * q[0]; }
@@ -326,10 +467,11 @@ export class Mascote {
       ctx.fillStyle = `rgba(0,0,0,${0.2 * s})`; ctx.beginPath(); ctx.ellipse(m, chaoY - e * 0.01, Math.max(1, larga), e * 0.075 * s, 0, 0, TAU); ctx.fill();
       this.quadro.sombra = [m, larga];
     }
-    const folha = quem === 'pasta' && pr > 0.02 ? ([[-0.62, 0.2], [-0.62, 0.5], [0.5, 0.42], [0.5, 0.2]] as Ponto[]).map(([x, y], i) => lugar(...proprio(quem, pr, x, y + (i === 1 || i === 2 ? Math.min(1.1, pr) * 0.52 : 0), f))) : null;
+    const virado = ([x, y]: Ponto): Ponto => [x * (1 - 2 * vira), y]; // um pedaço reto vira como um cartão
+    const folha = quem === 'pasta' && pr > 0.02 && v.bola < 0.4 ? ([[-0.62, 0.2], [-0.62, 0.5], [0.5, 0.42], [0.5, 0.2]] as Ponto[]).map(([x, y], i) => lugar(...virado(proprio(quem, pr, x, y + (i === 1 || i === 2 ? Math.min(1.1, pr) * 0.52 : 0), f)))) : null;
     if (folha) for (const q of folha) cabeca = Math.min(cabeca, q[1] - e * 0.06);
     // os discos da pilha se soltam de verdade
-    const pedacos = f.pedacos && !this.de ? f.pedacos.map((c, j) => { const { x: tx, y: ty } = this.soltas[j].v, a = this.angulos[j], [ex, ey] = PARTES[quem][j].em, sa = Math.sin(a), ca = Math.cos(a); return c.map(([x, y]) => lugar(ex + (x - ex) * ca - (y - ey) * sa + tx, ey + (x - ex) * sa + (y - ey) * ca + ty)); }) : null;
+    const pedacos = f.pedacos && !this.de ? f.pedacos.map((c, j) => { const { x: tx, y: ty } = this.soltas[j].v, a = this.angulos[j], [ex, ey] = PARTES[quem][j].em, sa = Math.sin(a), ca = Math.cos(a); return c.map(([x, y]) => lugar(...virado([ex + (x - ex) * ca - (y - ey) * sa + tx, ey + (x - ex) * sa + (y - ey) * ca + ty]))); }) : null;
     const borda = pedacos ? pedacos.flat() : folha ? [...ps, ...folha.flatMap((q, i): Ponto[] => { const r = folha[(i + 1) % 4]; return [0, 0.25, 0.5, 0.75].map((t) => [mix(q[0], r[0], t), mix(q[1], r[1], t)]); })] : ps;
     this.quadro.bolas = [];
     for (const q of this.bolinhas) if (q.r > 0.004 && q.o > 0.01) { // só aparece depois que se soltou do corpo, para não virar um caroço nele
@@ -353,13 +495,16 @@ export class Mascote {
     ctx.fillStyle = cor; ctx.fill();
     ctx.save(); ctx.clip(); ctx.fillStyle = '#fff';
     // o rosto vai junto com o corpo sem entortar; no zero, ele aperta com o corpo
-    const [bx, by] = [b.bola[0], b.bola[1]], [mx, my] = this.mexe(bx, by, PONTOS, quanto);
+    const [bx, by] = [b.bola[0], b.bola[1]], [mx0, my0] = this.mexe(bx, by, PONTOS, quanto), bo = v.bola, eixo = bolaDe(f)[60][1];
+    // virado, o rosto fica do outro lado; enrolado, no meio da bola
+    const mx = mix(mix(mx0, -mx0, vira), 0, bo), my = mix(my0, eixo, bo);
     const noOlho = quem === 'zero' ? (x: number, y: number) => { const [u, w] = proprio(quem, pr, x, y, f), [c, d] = proprio(quem, pr, bx, by, f); return lugar(u + mx - c, w + my - d); } : (x: number, y: number) => lugar(x + mx - bx, y + my - by);
     this.quadro.corpo = ps; this.quadro.olhos = [];
     const casa = pedacos ? pedacos[1] : ps, olhos = this.os.map((o) => this.olhoEm(o, noOlho, e / dpr));
     // os dois olhos andam juntos para dentro quando um chega perto da borda
     let rx = 0, ry = 0;
-    for (let vez = 0; vez < 7; vez++) {
+    const deFrente = entre(Math.cos(v.roda * TAU) * 1.6 - 0.2, 0, 1); // de lado, os olhos somem pela borda
+    for (let vez = 0; vez < 7 && deFrente > 0; vez++) {
       let anda = 0;
       for (const o of olhos) if (o) { const [x, y] = paraDentro(o, casa, MARGEM * e, rx, ry); rx += x * 0.7; ry += y * 0.7; anda += Math.abs(x) + Math.abs(y); }
       if (anda < 0.2) break;
@@ -367,7 +512,7 @@ export class Mascote {
     // aos poucos: sem isso, os olhos tremem quando a borda mais perto muda de lado
     const quanta = this.parado ? 1 : 0.38;
     this.recuo[0] += (rx / e - this.recuo[0]) * quanta; this.recuo[1] += (ry / e - this.recuo[1]) * quanta;
-    rx = this.recuo[0] * e; ry = this.recuo[1] * e;
+    rx = this.recuo[0] * e * deFrente; ry = this.recuo[1] * e * deFrente;
     for (const o of olhos) if (o) {
       for (const q of o) { q[0] += rx; q[1] += ry; }
       this.quadro.olhos.push(o);
@@ -382,7 +527,7 @@ export class Mascote {
     if (o.g < 0.03 && o.c < 0.03) return null; // a forma sem olhos, de onde um mascote nasce
     const { v, corpo: b } = this;
     const pequeno = escala < 24, z = pequeno ? 1.44 : escala < 36 ? 1.34 : 1.28, afasta = pequeno ? 1.26 : 1.16;
-    const vira = entre(v.vira, -1.05, 1.05), sobe = entre(v.sobe, -0.8, 0.8);
+    const volta = v.roda * TAU, vira = entre(v.vira, -1.05, 1.05) + volta, solta = Math.sin(volta) ** 2, sobe = entre(v.sobe, -0.8, 0.8);
     const sy = Math.sin(vira), cy = Math.cos(vira), sx = Math.sin(sobe), cx = Math.cos(sobe);
     const g = Math.max(0.02, o.g) * z * 0.5, c = Math.max(0, o.c) * z * 0.5, an = (o.a * Math.PI) / 180, ca = Math.cos(an), sa = Math.sin(an), pts: Ponto[] = [], n = 13;
     // olho gordo não faz curva, e a curva nunca fecha mais que a grossura do traço: o lado de dentro embolaria
@@ -406,14 +551,14 @@ export class Mascote {
     let frente = false;
     let meioX = 0, meioY = 0;
     // o olho em arco estreita por igual perto da borda: na bola, uma perna sairia mais comprida que a outra
-    const arco = Math.abs(o.a) < 45 ? entre(Math.abs(o.k) / 0.07, 0, 1) : 0, ox = o.x * afasta, oy = o.y, aperto = Math.max(0.42, Math.cos(ox + vira));
+    const arco = Math.abs(o.a) < 45 ? entre(Math.abs(o.k) / 0.07, 0, 1) : 0, ox = o.x * afasta, oy = o.y, aperto = Math.max(solta > 0.05 ? 0.1 : 0.42, Math.cos(ox + vira));
     const X0 = Math.sin(ox) * Math.cos(oy), W0 = Math.cos(ox) * Math.cos(oy) * cx - Math.sin(oy) * sx, meio = [X0 * cy + W0 * sy, Math.sin(oy) * cx + Math.cos(ox) * Math.cos(oy) * sx];
     const la = pts.map(([x, y]): Ponto => {
       const X = Math.sin(x) * Math.cos(y), Y0 = Math.sin(y), Z0 = Math.cos(x) * Math.cos(y), Z1 = Z0 * cx - Y0 * sx;
       let xx = X * cy + Z1 * sy, yy = Y0 * cx + Z0 * sx;
       if (Z1 * cy - X * sy < 0) { const r = Math.hypot(xx, yy) || 1; xx = (xx / r) * 1.02; yy = (yy / r) * 1.02; } else frente = true;
       if (arco) { xx = mix(xx, meio[0] + (x - ox) * aperto, arco); yy = mix(yy, meio[1] + (y - oy) * 0.94, arco); }
-      xx = b.bola[0] + xx * b.bola[2]; yy = b.bola[1] + yy * b.bola[3];
+      xx = b.bola[0] + xx * mix(b.bola[2], b.largo * 1.04, solta); yy = b.bola[1] + yy * b.bola[3];
       meioX += xx / pts.length; meioY += yy / pts.length;
       return [xx, yy];
     });
@@ -424,6 +569,11 @@ export class Mascote {
 
   /** Vai direto para o quadro em que a expressão está mais clara, sem animar. */
   posar(e: Expressao, t = (POSE_FIXA[e] ?? 1) / this.f.pressa) {
+    if (this.conduz) { // na ação, a pose já está pronta
+      for (let q = 0; q < 0.6; q += 1 / 60) { relogio += 1 / 60; this.pisca = 9; this.piscando = 0; this.falta = {}; this.andar(1 / 60); }
+      this.parado = true; this.desenhar(); this.parado = false;
+      return;
+    }
     if (ehGesto(e)) this.gestoAtual = e; else { this.gestoAtual = null; this.humorAtual = e; }
     this.desde = relogio; this.voltas = this.paraOnde();
     for (let q = 0; q < t; q += 1 / 60) { relogio += 1 / 60; this.pisca = 9; this.piscando = 0; this.proxima = relogio + 9; this.andar(1 / 60); }
