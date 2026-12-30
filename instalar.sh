@@ -29,7 +29,9 @@ diga() { printf '%s\n' "$*"; }
 erro() { printf '\nNão deu para continuar: %s\n' "$*" >&2; exit 1; }
 
 limpar() {
-  [ -z "$MONTADA" ] || hdiutil detach -quiet "$MONTADA" 2>/dev/null || true
+  # o macOS às vezes ainda está lendo o disco: na segunda vez, solta de todo jeito
+  [ -z "$MONTADA" ] || hdiutil detach -quiet "$MONTADA" 2>/dev/null ||
+    hdiutil detach -quiet -force "$MONTADA" 2>/dev/null || true
   [ -z "$TEMPORARIA" ] || rm -rf "$TEMPORARIA"
 }
 
@@ -94,8 +96,7 @@ instalar_app() {
     rm -rf "$novo"
     erro "não consegui gravar em $destino."
   fi
-  hdiutil detach -quiet "$MONTADA" || true
-  MONTADA=""
+  if hdiutil detach -quiet "$MONTADA" 2>/dev/null; then MONTADA=""; fi
 }
 
 # Antes de trocar qualquer coisa, vê se o comando novo roda neste sistema.
