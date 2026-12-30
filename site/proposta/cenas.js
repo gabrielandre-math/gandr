@@ -1961,20 +1961,20 @@ if (!calmo) $$('.quem h2, .quem li, .baixar h2, .sistemas label').forEach((el) =
     COMPANHIA.motor();
     const p = palco(), b = p.borda?.getBoundingClientRect();
     if (!b || !b.width) { pasta.por(null); nota.style.opacity = 0; return; }
-    const cel = estreita(), h = p.lado ? 46 : cel ? 54 : 88, x = p.lado ? b.right - r.left + h * 0.9 : b.left - r.left + b.width - h * (cel ? 0.9 : 1.15), chao = (p.lado ? b.bottom : b.top) - r.top + 1;
+    const cel = estreita(), h = p.lado ? 46 : cel ? 48 : 88, pulo = cel && !p.lado ? 0.06 : 0.34, x = p.lado ? b.right - r.left + h * 0.9 : b.left - r.left + b.width - h * (cel ? 0.9 : 1.15), chao = (p.lado ? b.bottom : b.top) - r.top + 1;
     if (!desde) { if (b.top < innerHeight * 0.82 && b.bottom > 0) { desde = agora; const q = p.nome?.getBoundingClientRect(); de = q?.width ? { x: q.left - r.left, y: q.top - r.top, t: (/Gandr[^\s,]+|gandr-[^\s,]+/.exec(p.nome.textContent) ?? [''])[0], fs: parseFloat(getComputedStyle(p.nome).fontSize) } : null; onde = p.borda; } else { pasta.por(null); nota.style.opacity = 0; return; } }
     const s = calmo ? 99 : (agora - desde) / 1000, ts = de ? { abre: 0.75, vai: 0.8, entra: 1.55, fecha: 1.75 } : null;
     let acao = null, y = chao;
     if (s < 0.6) acao = ['surgir', vai(s, 0, 0.6), {}];
     else if (ts && s < 2.05) acao = ['abrir', mole(vai(s, ts.abre, ts.abre + 0.3)) * (1 - mole(vai(s, ts.fecha, ts.fecha + 0.25))), { folhas: s > ts.entra ? 1 : 0 }];
-    else if (ts && s < 2.75) { const k = vai(s, 2.05, 2.75); acao = ['saltar', k, { cara: 'feliz', forca: 0.9 }]; y -= h * 0.34 * trajeto(k).y; }
-    else { const k = (agora - festa) / 700; if (!calmo && festa && k < 1) { acao = ['saltar', k, { cara: 'feliz' }]; y -= h * 0.5 * trajeto(k).y; } else if (calmo) acao = ['pousar', 1, { cara: 'feliz' }]; }
+    else if (ts && s < 2.75) { const k = vai(s, 2.05, 2.75); acao = ['saltar', k, { cara: 'feliz', forca: 0.9 }]; y -= h * pulo * trajeto(k).y; }
+    else { const k = (agora - festa) / 700; if (!calmo && festa && k < 1) { acao = ['saltar', k, { cara: 'feliz' }]; y -= h * pulo * 1.5 * trajeto(k).y; } else if (calmo) acao = ['pousar', 1, { cara: 'feliz' }]; }
     pasta.por({ x, chao: y, h, cabe: h, acao });
-    if (pasta.m && !acao) pasta.m.op.salto = 0.3;
+    if (pasta.m) pasta.m.op.salto = cel && !p.lado ? 0.08 : 0.3; // no celular há uma frase logo acima do terminal
     if (ts && !calmo && de.t && s > ts.vai && s < ts.entra) {
-      const k = vai(s, ts.vai, ts.entra), j = mole(k), rente = chao - h * 0.26, yn = entre(entre(entre(de.y, rente, mole(vai(k, 0, 0.42))), chao - h * 1.3, mole(vai(k, 0.66, 0.84))), chao - h * 0.75, vai(k, 0.86, 1)), larg = de.t.length * de.fs * 0.5, z = 1 - 0.72 * vai(k, 0.5, 1);
+      const k = vai(s, ts.vai, ts.entra), j = mole(k), rente = chao - (cel ? de.fs * 1.7 : h * 0.26), yn = entre(entre(entre(cel ? rente : de.y, rente, mole(vai(k, 0, 0.42))), chao - h * 1.3, mole(cel ? vai(k, 0.42, 0.68) : vai(k, 0.66, 0.84))), chao - h * 0.75, vai(k, 0.86, 1)), larg = de.t.length * de.fs * 0.5, z = 1 - 0.72 * vai(k, 0.5, 1);
       if (nota.textContent !== de.t) nota.textContent = de.t; nota.style.fontSize = `${de.fs}px`;
-      nota.style.opacity = Math.min(1, k * 10) * (1 - vai(k, 0.93, 1));
+      nota.style.opacity = Math.min(1, k * 10) * (1 - vai(k, 0.93, 1)); // no celular a lista fica no meio do caminho, e o nome já nasce na beira do terminal
       nota.style.transform = `translate(${entre(de.x + larg / 2, x, j).toFixed(1)}px,${yn.toFixed(1)}px) translate(-50%,0) scale(${z.toFixed(3)})`;
     } else nota.style.opacity = 0;
   });
