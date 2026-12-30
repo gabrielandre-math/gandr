@@ -1539,7 +1539,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   falar(tl, p('dica'), H.levanta - 0.02, H.pronto - 0.02);
   falar(tl, p('saida'), H.pronto + 0.01);
   // no celular a câmera chega mais perto da conta, e a linha inteira aparece antes e depois
-  const olhar = (coluna, z, cy) => (W) => { const l = lugarEm(cx, mundo), fs = parseFloat(getComputedStyle(cx).fontSize); return estreita() ? { x: l.x + coluna * fs * 0.6, y: l.y + fs * 2.85, z: Math.min(1.5, (W * 0.94) / (fs * 0.6 * 20)), em: [0.5, 0.52] } : { x: l.x, y: l.y + fs * 2.85, z, em: [l.x / W, cy] }; };
+  const olhar = (coluna, z, cy) => (W) => { const l = lugarEm(cx, mundo), fs = parseFloat(getComputedStyle(cx).fontSize); return estreita() ? { x: l.x + coluna * fs * 0.6, y: l.y + fs * 2.85, z: Math.min(1.5, (W * 0.94) / (fs * 0.6 * 20)), em: [0.5, 0.52] } : { x: l.x, y: l.y + fs * 2.85, z: Math.min(z, (W * 0.975 - l.x) / (fs * 0.6 * (l2.length + 5))), em: [l.x / W, cy] }; }; // com o fim da linha afastado, ela ainda cabe na janela
   viagem(sec, tl, [[0, 0], [0.4, 0.4, olhar(A.mais - 0.6, 1.42, 0.64)], [H.salta[0], 0.2, olhar(A.mais + 2.2, 1.42, 0.64)], [H.pronto - 0.16, 0.36]]);
   alvos.erro = () => {
     const t = tl.time(), r = cx.getBoundingClientRect(), fs = parseFloat(getComputedStyle(cx).fontSize), d = estreita() ? 11 : 16;
