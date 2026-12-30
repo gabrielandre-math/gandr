@@ -20,6 +20,7 @@ const entre = (a, b, t) => a + (b - a) * t;
 const suave = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 
 // as contas de tempo das cenas com mascotes: o quanto já passou de um trecho, a entrada macia, o arco de um salto, e por onde a página leva quem salta
+const pixel = (v) => Math.round(v * devicePixelRatio) / devicePixelRatio; // um canvas parado no meio de um pixel sai com a borda dentada
 const vai = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), mole = (k) => k * k * (3 - 2 * k), arco = (k) => 4 * k * (1 - k), trajeto = (k) => { const u = vai(k, 0.24, 0.76); return { x: u, y: arco(u) }; };
 
 /* ------------------------------------------------------------------ logo */
@@ -1210,7 +1211,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     a.m.op.folga = inteiro && H / (2.1 * e) <= 1.2 ? Math.min(H / 2.1, W / 2.2) / e : a.h / (2.1 * e);
     if (calmo && (mudou || a.ultimo !== e)) a.m.posar(a.m.expressao); else if (mudou) a.m.desenhar();
     a.ultimo = e;
-    a.cv.style.transform = `translate(${(x - a.w / 2).toFixed(2)}px,${(y - a.h / 2).toFixed(2)}px) rotate(${a.s.r.toFixed(4)}rad) scale(${(1 + am).toFixed(4)},${(1 - am).toFixed(4)})`;
+    a.cv.style.transform = `translate(${pixel(x - a.w / 2)}px,${pixel(y - a.h / 2)}px) rotate(${a.s.r.toFixed(4)}rad) scale(${(1 + am).toFixed(4)},${(1 - am).toFixed(4)})`;
     if (a.op !== opaco) { a.op = opaco; a.cv.style.opacity = opaco; a.cv.style.visibility = opaco ? 'visible' : 'hidden'; }
     const r = e * 1.7;
     a.el2.style.transform = `translate(${(x - r / 2).toFixed(1)}px,${(y - r / 2).toFixed(1)}px)`; a.el2.style.width = a.el2.style.height = `${r.toFixed(1)}px`;
