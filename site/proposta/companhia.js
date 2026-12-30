@@ -45,23 +45,32 @@ window.COMPANHIA = (() => {
         cv.style.transform = `translate(${(s.x - lado / 2).toFixed(2)}px,${(s.y - s.h / 2 - lado / 2).toFixed(2)}px) rotate(${s.r.toFixed(4)}rad) scale(${(1 + s.am).toFixed(4)},${(1 - s.am).toFixed(4)})`;
         cv.style.visibility = 'visible';
       },
-      /** Põe o ator direto numa pose, sem mola: { x, chao, h, r, sx, sy }. É a rolagem que manda, e a mesma hora dá sempre o mesmo desenho. */
+      /** Põe o ator direto numa pose, sem mola: { x, chao, h, r, cabe, acao: [nome, k, op] }. É a rolagem que manda, e a
+       *  mesma hora dá sempre o mesmo desenho. `cabe` é a maior altura que ele terá na cena, para o canvas não mudar de tamanho. */
       por(p) {
-        if (!p) { if (dentro) { dentro = false; cv.style.visibility = 'hidden'; } return; }
-        if (!M) { motor(); return; }
+        if (!p) { if (dentro) { dentro = false; cv.style.visibility = 'hidden'; if (m) { m.acao(null); eu.fazendo = null; } } return false; }
+        if (!M) { motor(); return false; }
         if (!m) m = M.criar(cv, { quem, seguir, sombra: false, folga: 1.6 });
         dentro = true;
-        const f = M.ficha(m.quem), quer = Math.ceil((p.cabe ?? p.h) * 2.5), { r = 0, sx = 1, sy = 1 } = p, mudou = quer !== lado;
+        const f = M.ficha(m.quem), alto = (p.cabe ?? p.h) * 1.6, quer = Math.ceil(alto * 2.6), mudou = quer !== lado, z = (eu.z = p.h / alto);
         if (mudou) { lado = quer; cv.style.width = cv.style.height = `${lado}px`; }
-        const e = Math.max(0.5, (p.cabe ?? p.h) / (f.alto - f.chao)), z = p.h / (p.cabe ?? p.h), alto = p.cabe ?? p.h;
-        m.op.folga = lado / (2.1 * e); m.op.salto = 0.25;
-        if (calmo) { const q = `${m.expressao} ${p.h}`; if (mudou || q !== posou) { posou = q; m.posar(m.expressao); } } else if (mudou) m.desenhar();
-        cv.style.transformOrigin = `50% ${lado / 2 + alto / 2}px`;
-        cv.style.transform = `translate(${(p.x - lado / 2).toFixed(2)}px,${(p.chao - alto / 2 - lado / 2).toFixed(2)}px) rotate(${r.toFixed(4)}rad) scale(${(z * sx).toFixed(4)},${(z * sy).toFixed(4)})`;
+        m.op.folga = lado / (2.1 * Math.max(0.5, alto / (f.alto - f.chao))); m.op.salto = 1;
+        eu.pe = [lado / 2, lado / 2 + alto / 2]; eu.em = p;
+        if (p.acao) { m.acao(...p.acao); eu.fazendo = p.acao[0]; } else if (eu.fazendo) { m.acao(null); eu.fazendo = null; }
+        if (calmo) { const q = `${m.expressao} ${p.acao} ${p.h}`; if (mudou || q !== posou) { posou = q; if (!p.acao) m.posar(m.expressao); else m.desenhar(); } } else if (mudou) m.desenhar();
+        cv.style.transformOrigin = `${eu.pe[0]}px ${eu.pe[1]}px`;
+        cv.style.transform = `translate(${(p.x - eu.pe[0]).toFixed(2)}px,${(p.chao - eu.pe[1]).toFixed(2)}px) rotate(${(p.r ?? 0).toFixed(4)}rad) scale(${z.toFixed(4)})`;
         cv.style.visibility = p.h > 1 ? 'visible' : 'hidden';
-        eu.altura = p.h * sy;
-        const ps = m.quadro?.corpo;
-        if (ps?.length) { let topo = Infinity; for (const q of ps) topo = Math.min(topo, q[1]); eu.altura = (lado / 2 + alto / 2 - topo * lado / cv.height) * z * sy; } // a altura desenhada, com o corpo esticado ou amassado
+        return true;
+      },
+      /** Onde estão o topo, a base e as mãos dele, em pixels de `pai`, na pose que `por` acabou de pôr ou na de uma ação qualquer. */
+      apoio(acao) {
+        if (!m || !eu.em) return null;
+        if (acao) m.acao(...acao);
+        const a = m.apoios(), o = {}, { x, chao, r = 0 } = eu.em, c = Math.cos(r), s = Math.sin(r);
+        for (const n in a) { const u = (a[n].x - eu.pe[0]) * eu.z, v = (a[n].y - eu.pe[1]) * eu.z; o[n] = { x: x + c * u - s * v, y: chao + s * u + c * v }; }
+        if (acao && eu.em.acao) m.acao(...eu.em.acao);
+        return o;
       },
       /** O humor de agora e, na primeira vez em que esse momento chega, um gesto. */
       papel(nome, humor, gesto) { if (!m || nome === papel) return; papel = nome; m.humor(humor); if (gesto) m.gesto(gesto); },
