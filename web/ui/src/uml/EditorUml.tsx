@@ -1124,7 +1124,8 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
             </g>
           </svg>
           {vazioDeVerdade && !gerando && (
-            <div className="uml-vazio">
+            // o aperto não chega ao quadro: ele prenderia o ponteiro, e o clique no botão se perderia
+            <div className="uml-vazio" onPointerDown={(e) => e.stopPropagation()}>
               <Shapes size={20} aria-hidden />
               <strong>{t.nome}</strong>
               <p>

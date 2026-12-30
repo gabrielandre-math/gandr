@@ -3715,7 +3715,7 @@ kbd,
   }
 }
 @container uml (max-width: 600px) {
-  #btGerarUml .bt-texto {
+  .cabeca-painel #btGerarUml .bt-texto {
     display: none;
   }
 }
