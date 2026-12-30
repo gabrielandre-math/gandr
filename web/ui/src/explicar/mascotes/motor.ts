@@ -14,7 +14,7 @@ const entre = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 /** O maior dos dois, com o encontro arredondado. */
 const maior = (a: number, b: number, r: number) => { const h = Math.max(r - Math.abs(a - b), 0) / r; return Math.max(a, b) + h * h * r * 0.25; };
 /** Força e freio da mola de cada parte da pose. */
-const MOLAS: Record<keyof Pose, [number, number]> = { x: [190, 19], y: [1500, 66], amassa: [460, 15], gira: [210, 15], vira: [260, 25], sobe: [260, 25], fecha: [1500, 64], abre: [620, 27], murcha: [90, 14], proprio: [230, 14], giro: [250, 27], curva: [230, 14], rola: [260, 24], roda: [260, 26], bola: [300, 26], chapa: [300, 22], rumo: [240, 28], papel: [260, 24], papelGira: [260, 24], papelX: [260, 24], fundo: [260, 28], barra: [260, 28], pecas: [260, 28] };
+const MOLAS: Record<keyof Pose, [number, number]> = { x: [190, 19], y: [1500, 66], amassa: [460, 15], gira: [210, 15], vira: [260, 25], sobe: [260, 25], fecha: [1500, 64], abre: [620, 27], murcha: [90, 14], proprio: [230, 14], giro: [250, 27], curva: [230, 14], rola: [260, 24], roda: [260, 26], bola: [300, 26], chapa: [300, 22], rumo: [240, 28], papel: [260, 24], papelGira: [260, 24], papelX: [260, 24], fundo: [260, 28], barra: [260, 28], pecas: [260, 28], nivel: [260, 24] };
 const CAMPOS = Object.keys(NEUTRA) as (keyof Pose)[];
 const DO_OLHO = ['x', 'y', 'c', 'g', 'a', 'k', 'baixo', 'cima', 'cai'] as const;
 /** Quanto dois braços vizinhos podem se aproximar. */
@@ -37,6 +37,26 @@ const paraDentro = (o: Ponto[], c: Ponto[], m: number, rx: number, ry: number): 
     if (falta > pior) { pior = falta; dx = ((s * qx) / d) * falta; dy = ((s * qy) / d) * falta; }
   }
   return [dx, dy];
+};
+
+/** O corpo gira e o rosto continua de pé, com um olho ao lado do outro. */
+const nivela = (o: Olho, a: number): Olho => { const w = Math.cos(a), q = Math.sin(a); return { ...o, x: o.x * w + o.y * q, y: -o.x * q + o.y * w, a: o.a - (a * 180) / Math.PI }; };
+/** O corpo visto de lado: em cada altura, a mesma largura de antes, com o meio no lugar. */
+const deLado = (c: Ponto[], quem: Quem): Ponto[] => {
+  const N = 40, e = new Array<number>(N + 1).fill(Infinity), d = new Array<number>(N + 1).fill(-Infinity); let y0 = Infinity, y1 = -Infinity;
+  for (const [, y] of c) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const h = (y1 - y0) / N || 1;
+  c.forEach(([ax, ay], i) => {
+    const [bx, by] = c[(i + 1) % c.length], a = (ay - y0) / h, b = (by - y0) / h;
+    for (let j = Math.ceil(Math.min(a, b)); j <= Math.max(a, b); j++) { const x = b === a ? ax : ax + ((bx - ax) * (j - a)) / (b - a); if (x < e[j]) e[j] = x; if (x > d[j]) d[j] = x; }
+  });
+  let m = e.map((x, j) => (d[j] > x ? (d[j] - x) / 2 : 0));
+  for (let vez = 0; vez < 2; vez++) m = m.map((x, j) => (j > 3 && j < N - 3 ? (m[j - 1] + 2 * x + m[j + 1]) / 4 : x));
+  if (quem === 'broto') { // a ponta dele é estreita vista de frente, e abre em curva até o corpo
+    m = m.map((x, j) => Math.min(x, 0.2 + 2.3 * (j / N) ** 1.8)); for (let vez = 0; vez < 14; vez++) m = m.map((x, j) => (j > 1 && j < N - 5 ? (m[j - 1] + 2 * x + m[j + 1]) / 4 : x));
+  }
+  if (quem === 'degrau') m = m.map((x, j) => Math.min(x, 0.42 + 0.18 * Math.sqrt(1 - (1 - Math.min(1, Math.min(j, N - j) / 7)) ** 2))); // e a escada é um bloco só, de cantos redondos
+  return c.map(([x, y]) => { const q = (y - y0) / h, j = Math.min(N - 1, Math.floor(q)), meio = mix(e[j] < Infinity ? (e[j] + d[j]) / 2 : 0, e[j + 1] < Infinity ? (e[j + 1] + d[j + 1]) / 2 : 0, q - j), u = q - j, larga = j === N - 1 ? m[j] * Math.sqrt(1 - Math.min(1, u)) : j === 0 ? m[1] * Math.sqrt(Math.max(0, u)) : mix(m[j], m[j + 1], u), abre = 1.02 + 30 * entre((Math.min(q, N - q) - 2) / 3, 0, 1); return [Math.max(-larga, Math.min(larga, (x - meio) * abre)), y]; }); // longe do topo e do pé, todo ponto vai para a beira: o vão do rabo se fecha
 };
 
 /** O círculo de mesma área, ponto a ponto com o contorno: é a bola em que ele se enrola. */
@@ -504,8 +524,37 @@ export class Mascote {
   /** Quanto do corpo está espelhado: virado para o outro lado ou de costas, no meio de um giro. */
   private get espelho() { const g = (1 - Math.cos(this.v.roda * TAU)) / 2; return this.v.rumo + (1 - 2 * this.v.rumo) * g; }
 
+  /** Quem está encostado nele, e onde fica o canvas do outro em relação ao dele, em pixels. */
+  private vizinho: { m: Mascote; onde: () => [number, number] } | null = null;
+  /** Os dois passam a ter corpo um para o outro: quando se encostam, amassam no ponto de contato e nenhum passa por cima. `null` desfaz. `onde` só é preciso quando os canvas não estão na página. */
+  encosta(outro: Mascote | null, onde?: () => [number, number]) {
+    const era = this.vizinho?.m; if (era?.vizinho?.m === this) era.vizinho = null;
+    this.vizinho = null; if (!outro) return;
+    const na = (a: Mascote, b: Mascote) => (): [number, number] => { const p = a.canvas.getBoundingClientRect(), q = b.canvas.getBoundingClientRect(); return [q.left - p.left, q.top - p.top]; };
+    this.vizinho = { m: outro, onde: onde ?? na(this, outro) }; outro.vizinho = { m: this, onde: onde ? () => { const [x, y] = onde(); return [-x, -y]; } : na(outro, this) };
+  }
+  /** Em cada altura, a divisa fica no meio do que os dois ocupariam juntos. */
+  private amassar(meus: Ponto[][], e: number, dpr: number) {
+    const { m: o, onde } = this.vizinho!, guarda = o.medida, dele = o.medir(true); o.medida = guarda;
+    const [ox, oy] = onde(), z = dpr / dele.dpr, seus = (dele.pedacos ?? [dele.ps]).map((c) => c.map(([x, y]): Ponto => [x * z + ox * dpr, y * z + oy * dpr]));
+    const centro = (g: Ponto[][]) => { let a = Infinity, b = -Infinity; for (const c of g) for (const [x] of c) { if (x < a) a = x; if (x > b) b = x; } return (a + b) / 2; };
+    const l = centro(seus) >= centro(meus) ? 1 : -1, passo = Math.max(1, e * 0.03), beira = (g: Ponto[][], q: number) => { // até onde o corpo vai em cada altura, no rumo q
+      const m = new Map<number, number>();
+      for (const c of g) for (let i = 0; i < c.length; i++) { const [ax, ay] = c[i], [bx, by] = c[(i + 1) % c.length], a = ay / passo, b = by / passo; for (let j = Math.ceil(Math.min(a, b)); j <= Math.max(a, b); j++) { const x = q * (b === a ? ax : ax + ((bx - ax) * (j - a)) / (b - a)), w = m.get(j); if (w === undefined || x > w) m.set(j, x); } }
+      return m;
+    };
+    const eu = beira(meus, l), ele = beira(seus, -l), divisa = new Map<number, number>(); let toca = false;
+    for (const [j, a] of eu) { const b = ele.get(j); if (b !== undefined) { divisa.set(j, (a - b) / 2); if (a > -b) toca = true; } }
+    if (!toca) return;
+    const macio = e * 0.022;
+    for (const c of meus) for (const p of c) {
+      const q = p[1] / passo, j = Math.floor(q), a = divisa.get(j), b = divisa.get(j + 1), d = a === undefined ? b : b === undefined ? a : mix(a, b, q - j); if (d === undefined) continue;
+      const x = l * p[0], k = (x - d) / macio; if (k > -6) p[0] = l * (d - macio * Math.log(1 + Math.exp(-Math.min(k, 40)))); // k grande: fica na divisa
+    }
+  }
+
   /** Onde cada ponto do corpo está agora, em pontos da tela. */
-  private medir(): Medida {
+  private medir(cru_ = false): Medida {
     const { canvas: cv, v, corpo: b, f } = this;
     const { folga = 1.24, sombra = true, sobra: [lados, cima] = [0, 0], salto = 1 } = this.op, solto = this.conduz ? 1 : salto, vy = v.y * salto, am = v.amassa * (0.35 + 0.65 * solto);
     const dpr = Math.min(devicePixelRatio || 1, 3), W = Math.round((cv.clientWidth || 100) * dpr), H = Math.round((cv.clientHeight || 100) * dpr);
@@ -532,7 +581,10 @@ export class Mascote {
     // o corpo, que pode girar por baixo do rosto, enrolar e mostrar as costas
     const [gs, gc] = this.gira(), vira = this.espelho, bo = v.bola, redonda = bo > 0.003 ? bolaDe(f) : null;
     let cru = b.ps.map(([x, y], i): Ponto => { const [u, w] = this.mexe(x, y, i, quanto); return [gc * u - gs * w, gs * u + gc * w]; });
-    if (vira > 0.002) { const c = cru; cru = c.map(([x, y], i) => { const q = c[(PONTOS - i) % PONTOS]; return [mix(x, -q[0], vira), mix(y, q[1], vira)]; }); }
+    if (vira > 0.002) { // vira passando pela vista de lado, que é igual dos dois lados: por isso ele nunca fica com duas pontas
+      const u = vira < 0.5 ? vira : 1 - vira, lado = u > 0.002 ? deLado(cru, this.quem) : cru, c = cru.map(([x, y], i): Ponto => [mix(x, lado[i][0], 2 * u), mix(y, lado[i][1], 2 * u)]);
+      cru = vira < 0.5 ? c : c.map((_, i): Ponto => { const q = c[(PONTOS - i) % PONTOS]; return [-q[0], q[1]]; });
+    }
     if (redonda) cru = cru.map(([x, y], i) => [mix(x, redonda[i][0], bo), mix(y, redonda[i][1], bo)]);
     if (v.barra > 0.003) { const q = barraDe(f); cru = cru.map(([x, y], i) => [mix(x, q[i][0], v.barra), mix(y, q[i][1], v.barra)]); }
     const ps = cru.map(([x, y]) => lugar(x, y)), virado = ([x, y]: Ponto): Ponto => [x * (1 - 2 * vira), y]; // um pedaço reto vira como um cartão
@@ -548,6 +600,7 @@ export class Mascote {
     for (const q of ps) q[1] -= sobra;
     if (pedacos) for (const c of pedacos) for (const q of c) q[1] -= sobra;
     baixo -= sobra; cabeca -= sobra;
+    if (this.vizinho && !cru_) this.amassar(pedacos ? pedacos : [ps], e, dpr);
     return (this.medida = { ps, lugar, baixo, cabeca, e, dpr, W, H, cx, chaoY, sombra, quanto, vira, pedacos });
   }
 
@@ -601,6 +654,7 @@ export class Mascote {
       for (const c of pedacos) { c.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); }
     }
     ctx.fillStyle = cor; ctx.fill();
+    if (vira > 0.02 && vira < 0.98 && !pedacos) { ctx.strokeStyle = cor; ctx.lineJoin = 'round'; ctx.lineWidth = e * 0.16 * vira * (1 - vira); ctx.stroke(); } // fecha a dobra do contorno
     ctx.save(); ctx.clip(); ctx.fillStyle = '#fff';
     // o rosto vai junto com o corpo sem entortar; no zero, ele aperta com o corpo
     const [bx, by] = [b.bola[0], b.bola[1]], [mx0, my0] = this.mexe(bx, by, PONTOS, quanto), bo = v.bola, eixo = bolaDe(f)[60][1];
@@ -608,7 +662,7 @@ export class Mascote {
     const mx = mix(mix(mx0, -mx0, vira), 0, Math.max(bo, v.barra)), my = mix(mix(my0, eixo, bo), b.chao + 0.32, v.barra);
     const noOlho = quem === 'zero' ? (x: number, y: number) => { const [u, w] = proprio(quem, pr, x, y, f), [c, d] = proprio(quem, pr, bx, by, f); return lugar(u + mx - c, w + my - d); } : (x: number, y: number) => lugar(x + mx - bx, y + my - by);
     this.quadro.corpo = ps; this.quadro.olhos = [];
-    const casa = pedacos?.[1].length ? pedacos[1] : ps, olhos = this.os.map((o) => v.pecas < 0.4 ? null : this.olhoEm(o, noOlho, e / dpr));
+    const casa = pedacos?.[1].length ? pedacos[1] : ps, olhos = this.os.map((o) => v.pecas < 0.4 ? null : this.olhoEm(v.nivel > 0.003 ? nivela(o, v.rola * v.nivel) : o, noOlho, e / dpr));
     // os dois olhos andam juntos para dentro quando um chega perto da borda
     let rx = 0, ry = 0;
     const deFrente = entre(Math.cos(v.roda * TAU) * 1.6 - 0.2, 0, 1); // de lado, os olhos somem pela borda
