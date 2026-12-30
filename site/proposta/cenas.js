@@ -1299,47 +1299,101 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const l = lugarEm(it.el, quadra), cs = getComputedStyle(it.el), fs = parseFloat(cs.fontSize), larga = it.el.textContent.length * fs * 0.6;
     return { x: l.x + (cs.textAlign === 'center' ? (l.w - larga) / 2 : 0), y: l.y + parseFloat(cs.paddingTop), h: l.h - 2 * parseFloat(cs.paddingTop), fs };
   };
-  let atual = null;
-  const passo = 0.25, t0 = 0.12;
+  /* O Broto leva cada membro da classe na cabeça: pega na linha do código, salta até a parede do diagrama, encosta, e o
+     membro entra no lugar dele. No celular o diagrama fica embaixo, e a parede é a da direita. O Degrau sai de `herda`, sobe
+     com a linha da herança e senta em cima da caixa. */
+  const passo = 0.3, t0 = 0.16, fimDosItens = t0 + passo * itens.length, daFilha = itens.findIndex((it) => it.filha), HERDA = t0 + passo * (daFilha + 0.62);
+  const PEGA = 0.24, BATE = 0.5, SOLTA = 0.62, VOLTA = 0.9;
+  const vai = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), mole = (k) => k * k * (3 - 2 * k), arco = (k) => 4 * k * (1 - k);
   const tl = linhaDoTempo(sec, () => {
     const i = Math.min(itens.length, Math.max(0, Math.floor((tl.time() - t0) / passo)));
-    atual = itens[i] ?? null;
-    spans.forEach((s, k) => s.classList.toggle('foi', itens.slice(0, i + 1).some((it) => it.n === k) ));
+    spans.forEach((s, k) => s.classList.toggle('foi', itens.slice(0, i + 1).some((it) => it.n === k) && tl.time() > t0));
   });
   for (const e of [...itens.flatMap((i) => [i.caixa ?? i.el, i.copia]), seta, ponta]) { e.ini = { o: 0 }; e.style.opacity = 0; }
   itens.forEach((it, i) => {
-    const t = t0 + i * passo, dur = calmo ? 0.01 : passo * 0.72;
-    tl.set(it.copia, { fontSize: () => doDestino(it).fs }, t);
-    mover(tl, it.copia, t, 0, { o: 1 });
-    tl.fromTo(it.copia, { x: () => daLinha(it).x, y: () => daLinha(it).y, scale: () => daLinha(it).fs / doDestino(it).fs }, { x: () => doDestino(it).x, y: () => doDestino(it).y, scale: 1, duration: dur, ease: 'power2.inOut', immediateRender: false }, t);
-    mover(tl, it.copia, t + dur, 0, { o: 0 });
-    mover(tl, it.caixa ?? it.el, t + dur - 0.02, 0.05, { o: 1 });
-    if (it.filha) {
-      mover(tl, seta, t + dur, 0, { o: 1 });
-      tl.fromTo(haste, { strokeDashoffset: () => porSeta() }, { strokeDashoffset: 0, duration: passo * 0.8 }, t + dur);
-      mover(tl, ponta, t + dur + passo * 0.75, 0.05, { o: 1 });
-    }
+    const t = t0 + (i + (calmo ? 0 : SOLTA)) * passo;
+    mover(tl, it.caixa ?? it.el, it.caixa && !calmo ? t - 0.02 : t, it.caixa ? 0.03 : 0, { o: 1 });
+    if (it.filha) mover(tl, seta, t, 0, { o: 1 });
   });
   const chega = (n, z, cy) => () => { const l = lugarEm(spans[n], quadra); return { x: 0.5 * quadra.offsetWidth, y: l.y, z: estreita() ? 1 : z, em: [0.5, estreita() ? l.y / quadra.offsetHeight : cy] }; };
   viagem(sec, tl, [
     [0, 0, chega(2, 1.05, 0.42)],
     [t0 + passo * 2.6, 0.5, chega(9, 1.05, 0.52)],
-    [t0 + passo * itens.length - 0.1, 0.45],
+    [fimDosItens - 0.1, 0.45],
   ]);
-  const BROTO = estreita() ? 0 : 34; // no celular a margem é estreita, e ele fica ponto
-  alvos.objetos = () => {
-    if (!atual || atual.copia.style.opacity === '0' || tl.time() < t0) {
-      if (!atual) {
-        // diagrama pronto: o Broto fica do lado da última caixa
-        if (!BROTO || tl.time() < 1) return null;
-        const u = itens.at(-1).el.closest('.classe').getBoundingClientRect();
-        return { x: u.left - BROTO, y: u.bottom - BROTO * 0.55, d: 11, cor: VERDE_ESCURO, broto: BROTO * 1.5, humor: 'parado comemora', olha: { x: u.left + u.width / 2, y: u.top } };
-      }
-      const r = atual.el.getBoundingClientRect();
-      return { x: r.left + (atual.caixa || BROTO ? 14 : -14) - BROTO * 0.6, y: r.top + r.height / 2, d: 11, cor: VERDE_ESCURO, broto: BROTO, olha: { x: r.left + r.width / 2, y: r.top + r.height / 2 } };
+
+  const broto = COMPANHIA.ator(quadra, 'broto', { z: 5 }), degrau = COMPANHIA.ator(quadra, 'degrau', { z: 4 });
+  let onde = null;
+  gsap.ticker.add(() => {
+    const t = tl.time();
+    if ($('.quadra', sec).classList.contains('longe')) { broto.por(null); degrau.por(null); onde = null; return; }
+    COMPANHIA.motor();
+    const cel = estreita(), fs = daLinha(itens[0]).fs, alto = cel ? 38 : Math.min(74, fs * 4), dir = cel ? -1 : 1, larg = quadra.offsetWidth;
+    const rua = (n) => { // o fim da linha n, sem encostar nas linhas de cima, que ele cobre com o corpo
+      const s = lugarEm(spans[n], quadra);
+      let letras = 0;
+      for (let k = Math.max(0, n - Math.ceil(alto / s.h)); k <= n; k++) letras = Math.max(letras, linhas[k].length);
+      return { x: cel ? larg - alto * 0.56 : Math.min(larg - alto * 0.55, s.x + letras * fs * 0.6 + alto * 0.62), y: s.y + s.h * 0.86 };
+    };
+    const parede = (it, i) => { const c = lugarEm(i < daFilha ? mae : filha, quadra), d = doDestino(it); return { x: dir > 0 ? c.x - alto * 0.5 : c.x + c.w + alto * 0.5, y: d.y + d.h / 2 + alto * 0.5 }; };
+    const c2 = lugarEm(filha, quadra), c1 = lugarEm(mae, quadra), chaoFilha = c2.y + 1, meio = c2.x + c2.w / 2, vao = c2.y - c1.y - c1.h, altoD = Math.min(cel ? 26 : 50, vao * 0.62);
+    const poltrona = { x: c2.x + c2.w * (cel ? 0.86 : 0.8), y: chaoFilha }, altoFim = Math.min(alto, vao * 0.9);
+
+    // o Broto e o que ele leva
+    const v = (t - t0) / passo, i = Math.min(itens.length - 1, Math.max(0, Math.floor(v))), u = Math.min(1, Math.max(0, v - i)), it = itens[i], acabou = v >= itens.length, ultimo = i === itens.length - 1;
+    let p = null, empurra = 0;
+    if (calmo) { if (acabou) p = { ...poltrona, h: altoFim, acao: ['sentar', 1, { cara: 'feliz' }] }; }
+    else if (acabou) p = { ...poltrona, h: altoFim, acao: ['sentar', vai(t, fimDosItens, fimDosItens + 0.12), { lado: -1, cara: 'feliz' }] };
+    else if (t > 0.02) {
+      const A = rua(it.n), W = parede(it, i), B = ultimo ? poltrona : rua(itens[i + 1].n);
+      if (u < PEGA) p = { ...A, acao: v < 0 ? ['pousar', 1, {}] : ['pegar', u / PEGA, { peso: 0.4 }] };
+      else if (u < BATE) { const k = (u - PEGA) / (BATE - PEGA), q = 1 - (1 - k) ** 1.4; p = { x: entre(A.x, W.x, q), y: entre(A.y, W.y, q) - alto * (cel ? 0.5 : 0.9) * arco(k), acao: ['saltar', 0.25 + 0.42 * k, { lado: dir }] }; }
+      else if (u < SOLTA) { const k = (u - BATE) / (SOLTA - BATE); empurra = Math.sin(k * Math.PI); p = { x: W.x + dir * alto * 0.05 * empurra, y: W.y, acao: ['empurrar', 0.2 + 0.25 * k, { lado: dir, forca: 0.9 }] }; }
+      else if (u < VOLTA) { const k = (u - SOLTA) / (VOLTA - SOLTA); p = { x: entre(W.x, B.x, ultimo && !cel ? k ** 2.4 : k), y: entre(W.y, B.y, ultimo ? 1 - (1 - k) ** 2 : k) - alto * (cel ? 0.6 : 0.8) * arco(k), acao: ['saltar', 0.27 + 0.48 * k, { lado: B.x < W.x ? -1 : 1, cara: 'feliz' }] }; }
+      else p = { ...B, acao: ['pousar', ((u - VOLTA) / (1 - VOLTA)) * 0.6, { forca: 0.8 }] };
+      p.h = alto * (0.25 + 0.75 * (1 - (1 - vai(t, 0.02, t0)) ** 3));
+      if (ultimo) p.h = entre(p.h, altoFim, vai(u, SOLTA, VOLTA));
     }
-    const r = atual.copia.getBoundingClientRect();
-    return { x: r.left - 14 - BROTO * 0.3, y: r.top + r.height / 2, d: 11, cor: VERDE_ESCURO, broto: BROTO, olha: { x: r.right, y: r.top + r.height / 2 } };
+    const ok = broto.por(p && { x: p.x, chao: p.y, h: p.h, cabe: alto, acao: p.acao });
+    onde = ok ? { x: p.x, y: p.y - p.h / 2 } : null;
+    broto.olha(!ok ? null : acabou ? mae : u < SOLTA ? it.el : null);
+    const topo = ok && !calmo ? broto.apoio().topo : null;
+    itens.forEach((o, n) => { // cada membro: na linha, na cabeça dele ou já no diagrama
+      const q = v - n;
+      if (!topo || q <= 0.02 || q >= SOLTA + (o.caixa ? 0.02 : 0)) { if (o.visto !== 0) o.copia.style.opacity = o.visto = 0; return; }
+      const a = daLinha(o), b = doDestino(o), w = o.copia.textContent.length * b.fs * 0.6, sobe = mole(vai(q, 0.04, PEGA - 0.04)), entra = mole(vai(q, BATE - 0.04, SOLTA - 0.01)), z = cel ? 1 : 0.92;
+      const cab = { x: Math.min(larg - w * z - 6, topo.x - (w * z) / 2), y: topo.y - b.h * 0.86 };
+      const x = entre(entre(a.x, cab.x, sobe), b.x, entra), y = entre(entre(a.y + (a.h - b.h) / 2, cab.y, sobe) - alto * 0.3 * arco(sobe), b.y, entra), e = entre(entre(a.fs / b.fs, z, sobe), 1, entra);
+      if (o.fonte !== b.fs) o.copia.style.fontSize = `${(o.fonte = b.fs)}px`;
+      o.copia.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${e.toFixed(4)})`;
+      o.copia.style.opacity = o.visto = 1;
+    });
+    // a caixa sente a batida, e a de cima sente a cabeça do Degrau
+    [mae, filha].forEach((c, n) => {
+      const minha = (i < daFilha ? 0 : 1) === n, m = minha && !calmo && !acabou && t > t0 ? empurra * alto * 0.07 * dir : 0, s = n === 0 && !calmo ? -Math.sin(vai(t, HERDA + 0.4, HERDA + 0.52) * Math.PI) * 5 : 0;
+      const css = m || s ? `translate(${m.toFixed(2)}px,${s.toFixed(2)}px)` : '';
+      if (c.dito !== css) c.style.transform = c.dito = css;
+    });
+
+    // o Degrau: do `herda` até a caixa, um salto com a linha, e senta
+    const T = [0, 0.2, 0.3, 0.44, 0.58, 0.7].map((x) => HERDA + x), h = porSeta(), sl = lugarEm(spans[itens[daFilha].n], quadra), coluna = linhas[itens[daFilha].n].indexOf('herda');
+    const de = cel ? { x: meio, y: chaoFilha } : { x: sl.x + (coluna + 2.5) * fs * 0.6, y: sl.y + sl.h * 0.86 }, lado = { x: meio - altoD * 1.15, y: chaoFilha }, sobeAte = Math.max(0, h - 16 - altoD * 0.86);
+    let g = null;
+    const puxa = calmo ? +(t >= T[1]) : vai(t, T[2] + 0.03, T[3]);
+    if (calmo) { if (t >= T[1]) g = { ...lado, h: altoD, acao: ['sentar', 1, { cara: 'feliz' }] }; }
+    else if (t >= T[0] && t < T[1]) { const k = vai(t, T[0], T[1]); g = { x: entre(de.x, meio, k), y: entre(de.y, chaoFilha, k) - alto * 0.22 * arco(k), h: altoD * (0.35 + 0.65 * mole(Math.min(1, k * 1.8))), acao: ['saltar', 0.24 + 0.52 * k, { lado: 1 }] }; }
+    else if (t >= T[1] && t < T[2]) g = { x: meio, y: chaoFilha, h: altoD, acao: ['pousar', vai(t, T[1], T[2]) * 0.8, {}] };
+    else if (t >= T[2] && t < T[3]) { const k = vai(t, T[2], T[3]); g = { x: meio, y: chaoFilha - sobeAte * (1 - (1 - vai(k, 0.24, 1)) ** 2), h: altoD, acao: ['saltar', 0.5 * k, { forca: 1.1 }] }; }
+    else if (t >= T[3] && t < T[4]) { const k = vai(t, T[3], T[4]); g = { x: entre(meio, lado.x, k), y: chaoFilha - sobeAte * (1 - k * k), h: altoD, acao: ['saltar', 0.5 + 0.5 * k, { lado: -1, cara: 'feliz' }] }; }
+    else if (t >= T[4]) g = { ...lado, h: altoD, acao: ['sentar', vai(t, T[4], T[5]), { lado: 1, cara: 'feliz' }] };
+    degrau.por(g && { x: g.x, chao: g.y, h: g.h, cabe: altoD, acao: g.acao });
+    haste.style.strokeDashoffset = (h * (1 - puxa)).toFixed(1); ponta.style.opacity = puxa >= 0.97 ? 1 : 0;
+    degrau.olha(g && t > T[4] && !acabou ? itens[i].el : null);
+  });
+  alvos.objetos = () => {
+    if (!onde) return null;
+    const m = quadra.getBoundingClientRect(), k = m.width / quadra.offsetWidth; // enquanto o Broto está de corpo inteiro na cena, o ponto fica escondido atrás dele
+    return { x: m.left + onde.x * k, y: m.top + onde.y * k, d: 0, cor: VERDE_ESCURO };
   };
 }
 
