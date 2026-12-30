@@ -128,7 +128,8 @@
       requestAnimationFrame(q);
       const t0 = performance.now();
       executarPronto().click();
-      await esperar(() => !executarPronto(), 5000, 'o começo da execução grande');
+      // numa máquina rápida ela termina entre uma olhada e outra: a última linha na tela também prova que rodou
+      await esperar(() => !executarPronto() || saida().includes('fim'), 5000, 'o começo da execução grande');
       await esperar(executarPronto, 180000, 'o fim da saída de 300 mil linhas');
       const ms = Math.round(performance.now() - t0);
       medir = false;
