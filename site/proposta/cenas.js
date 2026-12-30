@@ -1023,7 +1023,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const { n, u } = voltaEm(t), v = Math.max(0, n), fim = t >= DITA, [broto, astro, zero, mais, , , pilha, balao] = TURMA, tb = fs * 0.95;
     const noCodigo = (y, txt, i = 0) => { let x = -1; for (let j = 0; j <= i; j++) x = codigo[y].indexOf(txt[j], x + 1); return { x: cx0 + (x + txt[i].length / 2) * fs * 0.6, y: cy0 + (y + 0.5) * lh }; };
     // ao lado da mão, sem encostar no corpo; no celular, onde eles ficam juntos, por cima dos vizinhos
-    const perto = (a, lado, q = 1.25) => { const m = apoioDe(a)[lado], l = lado === 'direita' ? 1 : -1; return { x: m.x + l * tb * (estreita() ? 0.3 : q), y: estreita() ? a.casa.chao - a.casa.h * 1.42 : m.y }; };
+    const perto = (a, lado, q = 1.25) => { const m = apoioDe(a)[lado], l = lado === 'direita' ? 1 : -1; const cima = estreita() || a === astro; return { x: m.x + l * tb * (cima ? 0.3 : q), y: cima ? a.casa.chao - a.casa.h * 1.42 : m.y }; }; // o Broto ainda está ao lado do Astro: ali os números ficam por cima
     // a nota sai da lista para o lado, cai fora do programa na cabeça do Broto, atravessa com ele e vai para a mão do Astro
     if (n >= 0 && !fim && u < 0.7) {
       const cabeca = apoioDe(broto).topo, mao = perto(astro, 'esquerda'), gomo = TURMA[4].casa, passa = Math.sin(vai(broto.s.x, gomo.x - Math.min(gomo.h * 1.25, gomo.x - broto.casa.x), Math.min(gomo.x + gomo.h * 1.1, ENTREGA[+estreita()] * W)) * Math.PI) ** 0.5;
