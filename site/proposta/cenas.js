@@ -1077,7 +1077,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
       // o escolhido fica no meio do grupo, no lugar do Broto
       const g = a === escolhido ? TURMA[0] : a === TURMA[0] ? escolhido : a, [gx, chao, gh, gz] = em ? g.grupoCel : [g.grupo[0], 1.035, g.grupo[1], g.grupo[2]], hg = gh * H;
       a.grupo2 = { x: gx * W, y: H * chao - hg / 2, e: hg / altura(a), z: gz };
-      a.C = Math.ceil(Math.max(a.banco2.e, a.grupo2.e, ((a === TURMA[0] ? 0.42 : 0.2) * H) / altura(a)) * 4);
+      a.C = Math.ceil(Math.max(a.banco2.e, a.grupo2.e, ((a === TURMA[0] ? 0.42 : 0.2) * H) / altura(a)) * 5.2);
       a.modo = null;
     }
     risca.style.top = `${chaoDaCena()}px`;
@@ -1302,7 +1302,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
         }
         if (v0 > 420 && s.vy < v0 * 0.55) { s.da += 0.95 * Math.min(1.25, a.peso); if (a.peso > 1.2) tremer(a, v0); }
       }
-      a.m.op.salto = t < PAROU || t > VOLTA + 0.4 ? 1 : a !== escolhido || t > VOLTA ? 0.3 : t > ENTRA ? 0.14 : 0.12; // aqui há texto em cima deles
+      a.m.op.salto = t < PAROU ? 1 : t > VOLTA + 0.4 ? 0.5 : a !== escolhido || t > VOLTA ? 0.3 : t > ENTRA ? 0.14 : 0.12; // aqui há texto em cima deles
       reger(a, t, agora);
       if (!calmo || trocouAto) {
         const p = mira(a, t, agora);
