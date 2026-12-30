@@ -1024,12 +1024,12 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const noCodigo = (y, txt, i = 0) => { let x = -1; for (let j = 0; j <= i; j++) x = codigo[y].indexOf(txt[j], x + 1); return { x: cx0 + (x + txt[i].length / 2) * fs * 0.6, y: cy0 + (y + 0.5) * lh }; };
     // ao lado da mão, sem encostar no corpo; no celular, onde eles ficam juntos, por cima dos vizinhos
     const perto = (a, lado, q = 1.25) => { const m = apoioDe(a)[lado], l = lado === 'direita' ? 1 : -1; const cima = estreita() || a === astro; return { x: m.x + l * tb * (cima ? 0.3 : q), y: cima ? a.casa.chao - a.casa.h * 1.42 : m.y }; }; // o Broto ainda está ao lado do Astro: ali os números ficam por cima
-    // a nota sai da lista para o lado, cai fora do programa na cabeça do Broto, atravessa com ele e vai para a mão do Astro
+    // a nota sai da lista para o lado, desce entre o título e o programa e chega na cabeça do Broto, atravessa com ele e vai para a mão do Astro
     if (n >= 0 && !fim && u < 0.7) {
       const cabeca = apoioDe(broto).topo, mao = perto(astro, 'esquerda'), gomo = TURMA[4].casa, passa = Math.sin(vai(broto.s.x, gomo.x - Math.min(gomo.h * 1.25, gomo.x - broto.casa.x), Math.min(gomo.x + gomo.h * 1.1, ENTREGA[+estreita()] * W)) * Math.PI) ** 0.5;
       // enquanto ele passa por baixo do Gomo, a nota passa por cima
       const nota = { x: cabeca.x, y: Math.min(cabeca.y, broto.casa.chao - broto.casa.h * 1.02) - tb - passa * (gomo.h * 1.22 - broto.casa.h) };
-      const l = noCodigo(1, notas, n), p = u < 0.13 ? { x: entre(l.x, nota.x, mole(vai(u, 0, 0.06))), y: entre(l.y, nota.y, vai(u, 0.045, 0.13) ** 2) } : u < 0.44 ? nota : voa(nota, mao, mole(vai(u, 0.44, 0.56)), lh * 0.9);
+      const l = noCodigo(1, notas, n), vao = estreita() ? nota.x : cx0 - fs * 2, p = u < 0.13 ? { x: entre(entre(l.x, vao, mole(vai(u, 0, 0.05))), nota.x, mole(vai(u, 0.075, 0.13))), y: entre(l.y, nota.y, vai(u, 0.035, 0.13) ** 1.5) } : u < 0.44 ? nota : voa(nota, mao, mole(vai(u, 0.44, 0.56)), lh * 0.9);
       porFicha(fNota, notas[n], p, u > 0.58 ? 1 - vai(u, 0.6, 0.69) : 1); emJogo = p;
     } else porFicha(fNota, '', null);
     // o peso sai da Pilha e vai para a outra mão
