@@ -284,6 +284,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .erro-pe .erro-saida { font-family: var(--mono); font-size: clamp(24px, 3vw, 44px); }
 
 /* --------------------------------------------------------------- tempo */
+.tempo-numero i { font-style: normal; } .acordou i { opacity: 0; } .quem-roda { position: absolute; left: 0; top: 0; z-index: 6; opacity: 0; font: 560 15px/1.2 'Onest', sans-serif; color: var(--c-pal, #f4f2ee); pointer-events: none; }
 #pontos { position: absolute; left: 0; top: 72px; width: 100%; height: 62%; -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
 .tempo-texto { position: absolute; left: var(--lado); right: var(--lado); bottom: clamp(24px, 5.5vh, 56px); display: grid; grid-template-columns: auto 1fr; gap: 4vw; align-items: end; }
 .tempo-numero { font-weight: 620; font-size: clamp(76px, 13.5vw, 210px); line-height: 0.8; letter-spacing: -0.055em; font-variant-numeric: tabular-nums; width: 2.8em; }
@@ -296,6 +297,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .uso-parada { display: none; }
 /* a plataforma de turmas: o fundo da cena é a cor da turma */
 #turma .quadra { background: var(--turma, #0c0c0b); transition: background-color 0.35s; } .calmo #turma .quadra { transition: none; } #turma .falas { z-index: 3; }
+.folha-nota { position: absolute; left: 0; top: 0; z-index: 5; width: 40px; height: 50px; padding: 5px 7px; border-radius: 3px; background: #fff; color: #161614; opacity: 0; pointer-events: none; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22); } .folha-nota b { display: block; font: 640 20px/1 'Onest', sans-serif; } .folha-nota i { display: block; height: 3px; margin-top: 6px; background: #d9d6cd; border-radius: 2px; } .folha-nota i + i { width: 60%; margin-top: 4px; }
 #mesa { position: absolute; left: 50%; bottom: 3.5%; height: 72.5%; aspect-ratio: 8 / 5; max-width: calc(100% - 2 * var(--lado)); transform: translateX(-50%); border-radius: 14px; background: #f1eee7; box-shadow: 0 50px 90px -40px rgba(0, 0, 0, 0.7); }
 #editor .veu { height: 24%; background: linear-gradient(var(--fundo) 84%, transparent); }
 
@@ -308,7 +310,8 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 
 /* --------------------------------------------------------------- baixar */
 .baixar { position: relative; z-index: 14; background: var(--papel); color: var(--f); padding: clamp(90px, 15vh, 160px) var(--lado) clamp(90px, 15vh, 160px); }
-.baixar h2 { font-size: clamp(30px, 4.4vw, 72px); line-height: 1; max-width: 11em; } html:not(.simples) .baixar { padding-bottom: clamp(140px, 24vh, 250px); overflow: clip; }
+.baixar h2 { font-size: clamp(30px, 4.4vw, 72px); line-height: 1; max-width: 11em; } .baixar { overflow: clip; }
+.nome-arquivo { position: absolute; left: 0; top: 0; z-index: 6; white-space: nowrap; color: var(--f); opacity: 0; pointer-events: none; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sistemas { border: 0; margin: clamp(34px, 6vh, 64px) 0 0; padding: 0; display: flex; gap: clamp(28px, 4.6vw, 76px); border-bottom: 1px solid var(--linha); }
 .sistemas label { position: relative; cursor: pointer; } .sistemas input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -418,7 +421,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
   .lembra { left: var(--lado); right: var(--lado); width: auto; top: auto; bottom: 4svh; font-size: 14px; } .lembra pre { font-size: min(3vw, 1.9svh); margin-top: 8px; line-height: 1.6; }
   #pontos { top: 66px; height: 42%; } .tempo-texto h2 + p { font-size: 14px; }
   .tempo-texto { grid-template-columns: 1fr; gap: 16px; } .tempo-numero { font-size: 23vw; }
-  #uso, #mesa { height: auto; bottom: auto; top: 25%; width: min(calc(100% - 2 * var(--lado)), 41svh); max-width: none; aspect-ratio: 500 / 860; } #mesa { top: 21.5%; aspect-ratio: 447 / 860; width: min(calc(100% - 2 * var(--lado)), 38.5svh); } .falas-uso { top: 74px; } .falas-uso .fala { font-size: clamp(18px, 5.1vw, 29px); line-height: 1.14; }
+  #uso, #mesa { height: auto; bottom: auto; top: 25%; width: min(calc(100% - 2 * var(--lado)), 41svh); max-width: none; aspect-ratio: 500 / 860; } #mesa { top: 23.6%; aspect-ratio: 447 / 860; width: min(calc(100% - 2 * var(--lado)), 37.4svh); } .falas-uso { top: 74px; } .falas-uso .fala { font-size: clamp(18px, 5.1vw, 29px); line-height: 1.14; }
   .quem { grid-template-columns: 1fr; }
 }
 @media (max-width: 860px) {

@@ -19,6 +19,9 @@ const crases = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
 const entre = (a, b, t) => a + (b - a) * t;
 const suave = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 
+// as contas de tempo das cenas com mascotes: o quanto já passou de um trecho, a entrada macia, o arco de um salto, e por onde a página leva quem salta
+const vai = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), mole = (k) => k * k * (3 - 2 * k), arco = (k) => 4 * k * (1 - k), trajeto = (k) => { const u = vai(k, 0.24, 0.76); return { x: u, y: arco(u) }; };
+
 /* ------------------------------------------------------------------ logo */
 const logoParada = `<svg class="logo-svg" viewBox="${LOGO.caixa}" aria-hidden="true"><g class="letras">${LOGO.letras}</g><g class="bola">${LOGO.ponto}</g></svg>`;
 function porLogo(el, animada) {
@@ -1304,7 +1307,6 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
      com a linha da herança e senta em cima da caixa. */
   const passo = 0.3, t0 = 0.16, fimDosItens = t0 + passo * itens.length, daFilha = itens.findIndex((it) => it.filha), HERDA = t0 + passo * (daFilha + 0.62);
   const PEGA = 0.24, BATE = 0.5, SOLTA = 0.62, VOLTA = 0.9;
-  const vai = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), mole = (k) => k * k * (3 - 2 * k), arco = (k) => 4 * k * (1 - k);
   const tl = linhaDoTempo(sec, () => {
     const i = Math.min(itens.length, Math.max(0, Math.floor((tl.time() - t0) / passo)));
     spans.forEach((s, k) => s.classList.toggle('foi', itens.slice(0, i + 1).some((it) => it.n === k) && tl.time() > t0));
@@ -1423,7 +1425,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   /* as horas da cena */
   const H = { nasce: 0.58, junta: [0.84, 1.36], puxa: [1.42, 1.86], voa: 1.807, cai: 1.95, cansa: 2.03, levanta: 2.32, pega: [2.34, 2.48], abre: [2.48, 2.66], salta: [2.66, 2.92], empurra: [2.92, 3.24], volta: [3.24, 3.5], pronto: 3.47, senta: [3.72, 3.86] };
   const escapa = H.junta[0] + 0.6 * (H.junta[1] - H.junta[0]);
-  const trajeto = (k) => { const u = Math.min(1, Math.max(0, (k - 0.24) / 0.52)); return { x: u, y: 4 * u * (1 - u) }; }, vai = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), mole = (k) => k * k * (3 - 2 * k), arco = (k) => 4 * k * (1 - k), mola = (k, n = 4.4, w = 13) => (k <= 0 || k >= 1 ? 0 : Math.exp(-n * k) * Math.sin(w * k));
+  const mola = (k, n = 4.4, w = 13) => (k <= 0 || k >= 1 ? 0 : Math.exp(-n * k) * Math.sin(w * k));
   const tl = linhaDoTempo(sec);
   for (const [q, d] of [[escapa + 0.02, 1], [H.levanta, 0]]) tl.to($$('.risco', cx), { scaleX: d, duration: d ? 0.14 : 0.08, stagger: d ? 0.05 : 0, ease: 'power2.out' }, q);
   $$('.rotulo', cx).forEach((e, i) => { e.ini = { o: 0, y: 0 }; e.unidade = 'px'; mover(tl, e, escapa + 0.05 + i * 0.05, 0.12, { o: 1, y: 0 }, { o: 0, y: calmo ? 0 : -8 }); mover(tl, e, H.levanta, 0.06, { o: 0 }); });
@@ -1535,6 +1537,47 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const l = cod.linha(y);
     return { ...l, x: estreita() ? l.x : Math.max(26, cod.nums[y].getBoundingClientRect().left - 34), d, cor: VERDE_ESCURO, broto: estreita() ? 0 : 42, olha: { x: l.x + innerWidth * 0.2, y: l.y }, humor: t > 1.9 && t < 2.35 ? 'curioso' : t > 3.4 ? 'parado cumprimenta' : 'parado' };
   };
+  /* O Degrau é o recuo: sai do espaço que havia no começo da linha 4, empurra a conta para a direita quando o Java chega, e em
+     Python puxa tudo de volta e vira recuo de novo. O Zero é o último algarismo de `0.0`: desce, rola até a linha do laço e
+     bate nela na hora em que o `for` vira `foreach`. */
+  const mundo = $('.mundo', sec), degrau = COMPANHIA.ator(mundo, 'degrau', { z: 4 }), zero = COMPANHIA.ator(mundo, 'zero', { z: 4 });
+  const ponta = (linha) => { let c = 0; for (const { d } of Object.values(cod.pecas)) if (Math.abs(d.pos.y - linha) < 0.45 && +d.style.opacity > 0.4) { const s = [...d.children].find((e) => +e.style.opacity > 0.5) ?? d.children[0]; c = Math.max(c, d.pos.x + s.textContent.length + d.pos.r * recuo); } return c; };
+  let recuo = 4;
+  gsap.ticker.add(() => {
+    const t = tl.time();
+    if ($('.quadra', sec).classList.contains('longe')) { degrau.por(null); zero.por(null); return; }
+    COMPANHIA.motor();
+    const cs = getComputedStyle(cod.el), fs = parseFloat(cs.fontSize), ch = fs * 0.6, L = lugarEm(cod.el, mundo), base = (y) => L.y + (y * 1.72 + 1.2) * fs, col = (c) => L.x + c * ch;
+    recuo = parseFloat(cs.getPropertyValue('--rec')) || 4;
+    const c = cod.pecas.c.d.pos, h = fs * 1.56, esq = col(c.x + c.r * recuo), chao = base(c.y);
+    let g = null;
+    if (calmo) { if (t > 0.9 && t < 3.1) g = { x: esq - h * 0.85, y: chao, acao: ['sentar', 1, { cara: 'feliz' }] }; }
+    else if (t < 0.12) g = null;
+    else if (t < 0.4) g = { x: esq - h * 0.72, y: chao, acao: ['encaixar', 1 - mole(vai(t, 0.14, 0.38)), {}], h: h * (0.3 + 0.7 * mole(vai(t, 0.12, 0.24))) };
+    else if (t < 1.12) { const k = vai(t, 0.42, 1.12); g = { x: esq - h * (0.72 + 0.06 * Math.sin(k * 20)), y: chao, acao: ['empurrar', k, { lado: 1, forca: 1.15 }] }; }
+    else if (t < 2.86) { const k = vai(t, 1.14, 1.34); g = { x: esq - h * 0.85, y: chao, acao: t > 1.9 && t < 2.2 ? ['levar', vai(t, 1.92, 2.2), { lado: 1, forca: 0.7 }] : ['sentar', t < 1.9 ? k : 1, { lado: 1, cara: 'feliz' }] }; }
+    else if (t < 3.42) { const k = vai(t, 2.86, 3.42); g = { x: esq - h * 0.78, y: chao, acao: ['puxar', k, { lado: 1, forca: 1.1 }] }; }
+    else g = { x: esq - h * 0.72, y: chao, acao: ['encaixar', mole(vai(t, 3.46, 3.7)), { cara: 'feliz' }] };
+    degrau.por(g && { x: g.x, chao: g.y, h: g.h ?? h, cabe: h, acao: g.acao });
+    degrau.olha(t > 1.3 && t < 2.86 ? cod.pecas.para.d : null);
+
+    // o Zero
+    const b = cod.pecas.b.d.pos, laco = cod.pecas.para.d.pos.y, hz = fs * 1.9, raio = hz / 2, nasce = { x: col(b.x + b.r * recuo + 9.5), y: base(b.y) }, fim = () => col(ponta(Math.round(laco))) + raio * 1.25;
+    let z = null;
+    if (calmo) { if (t > 1.9) z = { x: fim(), y: base(laco), h: hz, acao: ['pousar', 1, { cara: 'feliz' }] }; }
+    else if (t >= 1.2) {
+      const longe = 5.2 * ch, x0 = fim();
+      if (t < 1.36) z = { ...nasce, h: hz * (0.42 + 0.2 * mole(vai(t, 1.2, 1.3))), acao: ['pousar', 0.3 + 0.7 * vai(t, 1.2, 1.36), {}] };
+      else if (t < 1.56) { const k = vai(t, 1.36, 1.56), j = trajeto(k); z = { x: entre(nasce.x, x0 + longe, j.x), y: entre(nasce.y, base(laco), j.x) - fs * 1.5 * j.y, h: hz * (0.62 + 0.38 * mole(k)), acao: ['saltar', k, { lado: 1 }] }; }
+      else if (t < 1.96) { const k = vai(t, 1.62, 1.96), q = k * k, x = x0 + longe * (1 - q); z = { x, y: base(laco), h: hz, acao: k > 0 ? ['rolar', q, { lado: -1 }] : ['pousar', vai(t, 1.56, 1.62), {}], gira: longe }; }
+      else if (t < 2.2) { const k = vai(t, 1.96, 2.2); z = { x: x0 + ch * 1.1 * arco(Math.min(1, k * 1.2)), y: base(laco) - fs * 0.5 * arco(Math.min(1, k * 1.6)), h: hz, acao: ['levar', k, { lado: -1, forca: 1.2 }] }; }
+      else if (t < 2.86 || t > 3.5) z = { x: x0, y: base(laco), h: hz, acao: t > 3.5 && t < 3.8 ? ['saltar', vai(t, 3.5, 3.8), { cara: 'feliz', forca: 0.8 }] : ['pousar', 1, { cara: 'feliz' }] };
+      else z = { x: x0, y: base(laco), h: hz, acao: ['rolar', (vai(t, 2.86, 3.5) * -1 + 1) % 1, { lado: -1, cara: 'feliz' }] };
+      if (t > 3.5 && t < 3.8) z.y -= fs * 0.8 * trajeto(vai(t, 3.5, 3.8)).y;
+    }
+    zero.por(z && { x: z.x, chao: z.y, h: z.h, cabe: hz, acao: z.acao });
+    zero.olha(z && t > 2.2 && t < 2.86 ? cod.pecas.para.d : null);
+  });
 }
 
 /* =================================================================== tempo */
@@ -1550,7 +1593,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     g = { w, h, dpr, lado, cols, c: larg / cols };
     pintar();
   }
-  const lugar = (i) => ({ x: g.lado + ((i % g.cols) + 0.5) * g.c, y: (Math.floor(i / g.cols) + 0.5) * g.c });
+  const lugar = (i) => { const y = Math.floor(i / g.cols), x = i % g.cols; return { x: g.lado + ((y % 2 ? g.cols - 1 - x : x) + 0.5) * g.c, y: (y + 0.5) * g.c }; }; // uma fileira para lá e a outra para cá, como quem corre por elas
   // a câmera começa em cima do primeiro ponto, que é a vez do VisuAlg, e se afasta até caberem todos
   const lente = () => {
     const z = calmo ? 1 : 15 ** (1 - est.k), l = calmo ? 1 : (15 - z) / 14, a = lugar(0);
@@ -1568,34 +1611,49 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
       for (let i = de; i < ate; i++) { const p = lugar(i); ct.moveTo(p.x + r, p.y); ct.arc(p.x, p.y, r, 0, 6.2832); }
       ct.fillStyle = cor; ct.fill();
     }
-    num.textContent = n.toLocaleString('pt-BR');
+    const texto = n.toLocaleString('pt-BR');
+    if (num.dito !== texto) { num.dito = texto; num.replaceChildren(texto.slice(0, -1), Object.assign(document.createElement('i'), { textContent: texto.slice(-1) })); }
   }
   const tl = linhaDoTempo(sec, () => g && pintar());
   tl.fromTo(est, { n: 1 }, { n: N, duration: 1.7, ease: 'power2.in' }, 0.15);
   tl.fromTo(est, { k: 0 }, { k: 1, duration: 1.7, ease: 'sine.inOut' }, 0.15);
   ScrollTrigger.addEventListener('refresh', medir);
   medir();
-  // três deles esperam o VisuAlg terminar, e o sono chega antes; quando o número ganha um algarismo, ele levanta quem está ali
-  const quadra = $('.quadra', sec), numero = $('.tempo-numero', sec);
-  const ESPERA = [['gomo', 0.13, 0.95, 0.75, 1], ['zero', 0.54, 1.22, 1.1, 40], ['astro', 0.82, 1.5, 1, 560]].map(([quem, x, dorme, h, sobe]) => ({ x, dorme, h, sobe, eu: COMPANHIA.ator(quadra.lente, quem, { z: 4 }) }));
+  /* O Gomo atravessa o número a pé: é o VisuAlg rodando o programa uma vez. No mesmo tempo a Seta corre pelas fileiras e acende
+     cada ponto: são as 3.410 vezes do Gandr. Quando os dois terminam, o último algarismo abre os olhos com o Gomo em cima. */
+  const quadra = $('.quadra', sec), numero = $('.tempo-numero', sec), lente1 = quadra.lente, INI = 0.15, FIM = 1.85;
+  const gomo = COMPANHIA.ator(lente1, 'gomo', { z: 5 }), seta = COMPANHIA.ator(lente1, 'seta', { z: 4 }), zero = COMPANHIA.ator(lente1, 'zero', { z: 4 });
+  const nome = (t) => { const e = document.createElement('span'); e.className = 'quem-roda'; e.textContent = t; e.setAttribute('aria-hidden', 'true'); lente1.append(e); return e; }, doGomo = nome('VisuAlg'), daSeta = nome('Gandr');
+  const poeNome = (e, x, y, o) => { e.style.opacity = o; if (o) e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; };
   gsap.ticker.add(() => {
-    const longe = quadra.classList.contains('longe'), agora = performance.now(), t = tl.time();
-    if (longe && !ESPERA[0].eu.dentro) return;
-    const l = lugarEm(numero, quadra.lente), alto = Math.min(l.h * 0.62, estreita() ? 58 : 110), r = cv.getBoundingClientRect(), p = lugar(Math.max(0, Math.round(est.n) - 1)), v = lente();
-    ESPERA.forEach((a, i) => {
-      const x = l.x + l.w * a.x, h = alto * a.h;
-      a.eu.andar(longe ? null : { x, chao: l.y + l.h * (est.n >= a.sobe ? 0.03 : 0.93), h }, agora, { x, y: l.y - 60 - i * 40, h });
-      if (t < 0.3) a.eu.papel('ve', 'curioso');
-      else if (t < a.dorme - 0.35) a.eu.papel('espera', 'parado');
-      else if (t < a.dorme) a.eu.papel('cansa', 'pensando');
-      else if (t < 1.88 + i * 0.05) a.eu.papel('dorme', 'dormindo');
-      else a.eu.papel('acabou', 'parado', i === 1 ? 'surpreso' : 'comemora');
-      a.eu.olha(t < a.dorme ? { x: r.left + v.x + p.x * v.z, y: r.top + v.y + p.y * v.z } : null);
-    });
+    const t = tl.time();
+    if (quadra.classList.contains('longe')) { gomo.por(null); seta.por(null); zero.por(null); poeNome(doGomo, 0, 0, 0); poeNome(daSeta, 0, 0, 0); return; }
+    COMPANHIA.motor();
+    const cel = estreita(), l = lugarEm(numero, lente1), fs = parseFloat(getComputedStyle(numero).fontSize), h = Math.min(fs * 0.34, 64) * (cel ? 1.05 : 1), alto = l.y + l.h * 0.055;
+    const andou = vai(t, INI, FIM), larg = fs * 2.44, x0 = l.x + larg * 0.07, x1 = l.x + larg * 0.905, chegou = t >= FIM;
+    if (!gomo.dentro) gomo.passo = 0;
+    const gx = entre(x0, x1, calmo ? 1 : andou), sobe = calmo ? 0 : fs * 0.035 * mole(vai(t, FIM, FIM + 0.12));
+    gomo.por({ x: gx, chao: alto - sobe, h, cabe: h, acao: calmo ? ['sentar', 1, {}] : chegou ? ['sentar', vai(t, FIM, FIM + 0.2), { lado: 1, cara: 'calmo' }] : andou > 0 ? ['andar', ((gx - x0) / (gomo.passada || h)) % 1, { lado: 1, pressa: 0 }] : ['virar', vai(t, 0, INI), { lado: 1 }] });
+    if (gomo.m) gomo.passada = gomo.m.passada * gomo.z;
+    poeNome(doGomo, gx, alto - sobe - h * 1.16, gomo.dentro ? +(t < FIM + 0.02 || calmo) : 0);
+    gomo.olha(chegou && !calmo ? cv : null);
+
+    // a Seta anda na frente de luz; quando ela já passa várias fileiras de uma vez, o corpo vai e volta mais devagar que os pontos
+    const n = Math.max(0, est.n - 1), v = lente(), linha = n / g.cols, cedo = 3, s = linha < cedo ? linha : cedo + (linha - cedo) / 6, f = s % 1, ida = Math.floor(s) % 2 === 0, px = (ida ? f : 1 - f) * (g.cols - 1) + 0.5, hs = cel ? 30 : 46;
+    const perto = Math.min(g.w - hs * 0.8, Math.max(hs * 0.8, v.x + (g.lado + px * g.c) * v.z)), sy = v.y + (Math.floor(linha) + 0.5) * g.c * v.z, cvl = lugarEm(cv, lente1), termina = vai(t, FIM, FIM + 0.16);
+    const ultimo = lugar(N - 1), sx = chegou || calmo ? ultimo.x + hs * 0.9 * (Math.floor((N - 1) / g.cols) % 2 ? -1 : 1) : perto, cy = chegou || calmo ? ultimo.y : sy;
+    seta.por({ x: cvl.x + sx, chao: cvl.y + Math.min(g.h * 1.06, cy + hs * 0.5), h: hs, cabe: hs, acao: calmo || chegou ? ['sentar', calmo ? 1 : termina, { cara: 'feliz' }] : t < INI ? ['virar', vai(t, 0, INI), { lado: 1 }] : ['disparar', 0.34 + 0.22 * (0.5 + 0.5 * Math.sin(s * 9)), { lado: ida ? 1 : -1 }] });
+    poeNome(daSeta, cvl.x + sx, cvl.y + cy - hs * 0.72, seta.dentro ? 1 : 0);
+
+    // o último zero do número acorda
+    const zp = { x: l.x + larg * 0.897, y: l.y + l.h * 0.94 }, hz = fs * 0.735, acorda = chegou || calmo;
+    zero.por(acorda ? { x: zp.x, chao: zp.y - 0, h: hz, cabe: hz, acao: calmo ? ['pousar', 1, { cara: 'feliz' }] : t < FIM + 0.3 ? ['carregar', vai(t, FIM, FIM + 0.3), { peso: 0.35 }] : ['pousar', 0.5 + 0.5 * vai(t, FIM + 0.3, FIM + 0.45), { cara: 'feliz' }] } : null);
+    const some = zero.dentro; if (some !== zero.some) { zero.some = some; num.classList.toggle('acordou', some); }
+    zero.olha(some && !calmo ? gomo.cv : null);
   });
   alvos.tempo = () => {
     const r = cv.getBoundingClientRect(), p = lugar(Math.min(N - 1, Math.max(0, Math.round(est.n) - 1))), v = lente();
-    return { x: r.left + v.x + p.x * v.z, y: r.top + v.y + p.y * v.z, d: Math.max(12, g.c * 0.72 * v.z), cor: VERDE };
+    return { x: r.left + v.x + p.x * v.z, y: r.top + v.y + p.y * v.z, d: tl.time() < 0.08 ? 12 : 0, cor: VERDE }; // dali em diante, quem vai na frente é a Seta
   };
 }
 
@@ -1728,27 +1786,36 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   falar(tl, f('turma1'), ATOS.c[0], ATOS.k[0]);
   falar(tl, f('turma2'), ATOS.k[0]);
   gsap.ticker.add(() => { if (antes) pintar(); });
-  // a Pasta traz a atividade, e o Balão aparece na hora do comentário; os dois ficam do lado de fora, à direita, se a janela tiver esse espaço
-  const pasta = COMPANHIA.ator(quadra.lente, 'pasta'), balao = COMPANHIA.ator(quadra.lente, 'balao');
-  const comenta = () => { const q = TURMA[tipo || 'd'].quadros, i = q.findIndex(([n, a], k) => k && n[0] === 'c' && a && q[k - 1][1] && q[k - 1][0][0] === 'c' && Math.abs(a[1] - q[k - 1][1][1]) < 6 && a[2] === q[k - 1][1][2]); return i < 0 ? 2.6 : horas[i]; };
-  let ultimoT = 0, mexeu = 0;
+  /* A Pasta fica em pé na beira de cima da tela da plataforma. Quando uma prova é corrigida, a folha com a nota sai da tela e
+     cai dentro dela; quando a turma troca de cor, ela troca junto. */
+  const NOTAS = [9, 0, 0, 6]; // as notas que a professora salva na gravação: Breno, Diego, Elisa e Fábio
+  const pasta = COMPANHIA.ator(quadra.lente, 'pasta', { z: 6 });
+  const folhas = NOTAS.map((n) => { const e = document.createElement('div'); e.className = 'acompanha folha-nota'; e.setAttribute('aria-hidden', 'true'); e.innerHTML = `<b>${n}</b><i></i><i></i>`; quadra.lente.append(e); return e; });
+  const salvas = () => { const q = TURMA[tipo || 'd'].quadros, r = []; q.forEach(([n], i) => { if (n[0] === 'c' && i && q[i - 1][0] !== n && !q[i][1] === (tipo === 'c') && (tipo === 'c' ? !q[i][1] : q[i][1]?.[1] === 122)) r.push(horas[i]); }); return r.slice(-4); };
+  let corAtual = null;
   gsap.ticker.add(() => {
-    const longe = quadra.classList.contains('longe'), agora = performance.now(), t = tl.time();
-    if (longe && !pasta.dentro && !balao.dentro) return;
-    const w = cv.clientWidth, direita = cv.offsetLeft + w / 2, sobra = quadra.clientWidth - direita, alto = Math.min(128, sobra * 0.62), px = direita + sobra * 0.5, y0 = cv.offsetTop + cv.clientHeight, by = cv.offsetTop + cv.clientHeight * 0.42, hora = comenta(), cabe = !longe && !estreita() && sobra > 105;
-    pasta.andar(cabe && t > 0.12 ? { x: px, chao: y0, h: alto * 0.92 } : null, agora, { x: px + sobra, y: y0, h: alto * 0.92 });
-    if (t < 0.7) pasta.papel('chega', 'parado', 'cumprimenta');
-    else if (t < ATOS.c[0]) pasta.papel('ve', 'curioso');
-    else if (t < hora) pasta.papel('entrega', 'ouvindo', 'orgulhoso');
-    else if (t < ATOS.k[0]) pasta.papel('ouve', 'ouvindo');
-    else pasta.papel('cor', 'parado', 'surpreso');
-    balao.andar(cabe && t > hora - 0.12 && t < ATOS.e[0] ? { x: px, chao: by + Math.sin(agora / 900) * 5, h: alto } : null, agora, { x: direita - 10, y: by, h: alto * 0.15 });
-    if (t < ATOS.k[0]) balao.papel('comenta', 'falando'); else balao.papel('cor', 'parado', 'comemora');
-    if (t !== ultimoT) { ultimoT = t; mexeu = agora; }
-    const som = agora - mexeu < 700 ? Math.max(0, Math.sin(agora / 70) * Math.sin(agora / 230)) * 0.24 : 0;
-    balao.m?.falar(som, som > 0.17);
-    const a = alvos.turma();
-    pasta.olha(a ?? { x: innerWidth / 2, y: innerHeight * 0.6 }); balao.olha(a);
+    const t = tl.time();
+    if (quadra.classList.contains('longe')) { pasta.por(null); folhas.forEach((e) => { e.style.opacity = 0; }); return; }
+    COMPANHIA.motor();
+    const cel = estreita(), c = lugarEm(cv, quadra.lente), x0 = cel ? c.x - c.w / 2 : c.x - c.w / 2, w = cv.clientWidth, h = cel ? 40 : 84, x = x0 + w - h * (cel ? 0.85 : 1), chao = c.y + 1, hs = salvas(), v = vista(t);
+    let abre = 0, dentro = 0, cai = 0;
+    hs.forEach((q, i) => {
+      const a = vai(t, q - 0.1, q), b = vai(t, q + 0.2, q + 0.27), k = vai(t, q - 0.02, q + 0.17), e = folhas[i];
+      abre = Math.max(abre, mole(a) * (1 - mole(b))); if (t >= q + 0.17) dentro = i + 1;
+      cai = Math.max(cai, Math.sin(vai(t, q + 0.16, q + 0.3) * Math.PI));
+      if (calmo || k <= 0 || k >= 1 || !pasta.dentro) { e.style.opacity = 0; return; }
+      const de = { x: x0 + ((((cel ? 60 : 1140) - v[0]) / v[2]) * w), y: c.y + ((((cel ? 540 : 240) - v[1]) / v[3]) * cv.clientHeight) }, para = { x: x + h * 0.02, y: chao - h * 0.72 }, j = 1 - (1 - k) ** 1.6;
+      const px = entre(de.x, para.x, j), py = entre(de.y, para.y, j) - h * 1.15 * arco(j), z = entre(0.7, cel ? 0.62 : 1, Math.min(1, k * 4)) * (1 - 0.35 * vai(k, 0.8, 1));
+      e.style.opacity = Math.min(1, k * 8); e.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-50%) rotate(${((1 - j) * -0.5 + 0.12 * Math.sin(k * 9)).toFixed(3)}rad) scale(${z.toFixed(3)})`;
+    });
+    if (calmo) dentro = t > ATOS.k[0] ? 4 : 0;
+    const troca = D?.quadros[qual(t)][3] ?? null, chega = vai(t, 0.1, 0.4), sai = vai(t, ATOS.e[0] + 0.05, ATOS.e[0] + 0.3);
+    if (pasta.m && troca !== corAtual) { corAtual = troca; pasta.m.cor(troca ? `#${[1, 3, 5].map((i) => Math.round(entre(parseInt(troca.slice(i, i + 2), 16), 255, 0.34)).toString(16).padStart(2, '0')).join('')}` : undefined); pasta.trocou = t; }
+    const pulo = troca && !calmo ? vai(t, pasta.trocou, pasta.trocou + 0.16) : 1;
+    const acao = calmo ? ['abrir', 0, { folhas: dentro }] : chega < 1 ? ['surgir', chega, {}] : sai > 0 ? ['sentar', sai, { lado: -1, cara: 'feliz' }] : abre > 0 || cai > 0 ? ['abrir', abre, { folhas: dentro }] : pulo < 1 ? ['saltar', pulo, { cara: 'feliz', forca: 0.8 }] : ['abrir', 0, { folhas: dentro }];
+    if (calmo || chega > 0) pasta.por({ x, chao: chao - (pulo < 1 && acao[0] === 'saltar' ? h * 0.3 * trajeto(pulo).y : 0), h: h * (1 - 0.06 * cai), cabe: h, acao }); else pasta.por(null);
+    const a = alvos.turma(), proxima = hs.findIndex((q) => t < q + 0.18 && t > q - 0.06);
+    pasta.olha(proxima >= 0 ? folhas[proxima] : a ?? cv);
   });
   alvos.turma = () => {
     const t = tl.time(), a = TURMA[tipo || 'd'].quadros[qual(t)][1];
@@ -1762,26 +1829,102 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
 /* =============================================================== para quem */
 if (!calmo) $$('.quem h2, .quem li, .baixar h2, .sistemas label').forEach((el) => gsap.from(el, { y: 34, opacity: 0, duration: 0.7, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } }));
 
-/* no fim da página, os outros nove sobem na beira, em cima da logo em que o Broto acorda, e se despedem; quem troca de sistema ou copia o comando ganha um pulo */
+/* Baixar: a Pasta fica em pé na beira do terminal ou da tela do instalador, e guarda o nome do arquivo do sistema escolhido */
 {
-  const sec = $('#baixar'), ALTO = { pilha: 1, astro: 0.98, balao: 1, zero: 1.16, gomo: 0.72, seta: 0.96, degrau: 0.86, mais: 0.84, pasta: 0.8 };
-  const turma = Object.keys(ALTO).map((quem, i) => ({ i, h: ALTO[quem], eu: COMPANHIA.ator(sec, quem, { seguir: true }) }));
-  let chegou = 0;
-  const pular = (gesto, passo) => { if (chegou) turma.forEach((a) => setTimeout(() => a.eu.m?.gesto(gesto), Math.abs(a.i - 4) * passo)); };
-  sec.addEventListener('change', () => pular('pulo', 45));
-  sec.addEventListener('click', (e) => { if (e.target.closest('.copiar')) pular('comemora', 70); });
+  const sec = $('#baixar'), pasta = COMPANHIA.ator(sec, 'pasta', { z: 5 }), nota = document.createElement('div');
+  nota.className = 'acompanha nome-arquivo'; nota.setAttribute('aria-hidden', 'true'); sec.append(nota);
+  let desde = 0, de = null, onde = null, festa = 0;
+  // a borda em que ela pisa, e o nome que ela guarda
+  const palco = () => {
+    if (sec.classList.contains('no-celular')) return { borda: $('.baixar-celular .botao', sec), nome: null, lado: true };
+    const s = $$('.sistema', sec).find((e) => !e.hidden), cola = $$('.cola', s).find((e) => e.classList.contains('mostra')), marcado = $('.opcoes input:checked', s);
+    return { borda: cola ? $('.janela', cola) : $('.telas-dele img', s), nome: (marcado ? marcado.closest('label') : s).querySelector('small') ?? (cola && $$('.ln', cola).find((l) => /\.dmg|\.tar/.test(l.textContent))) };
+  };
+  const recomecar = () => { desde = 0; };
+  sec.addEventListener('change', () => { recomecar(); });
+  sec.addEventListener('click', (e) => { if (e.target.closest('.copiar')) festa = performance.now(); });
   gsap.ticker.add(() => {
-    const r = sec.getBoundingClientRect(), H = innerHeight, agora = performance.now(), perto = r.bottom < H * 2.2 && r.bottom > -80;
-    if (perto) COMPANHIA.motor();
-    if (r.bottom > H * 1.15) chegou = 0;
-    else if (!chegou && r.bottom > -40 && r.bottom < H * 1.02) chegou = agora;
-    if (!perto && !turma[0].eu.dentro) return;
-    const W = sec.clientWidth, lado = parseFloat(getComputedStyle(sec).paddingLeft), util = W - lado * (estreita() ? 0.9 : 2), alto = Math.min(estreita() ? 46 : 112, util / 11.5);
-    for (const a of turma) {
-      const x = (W - util) / 2 + (util * (a.i + 0.5)) / 9, h = alto * a.h, foi = chegou && agora - chegou > Math.abs(a.i - 4) * 80;
-      a.eu.andar(foi ? { x, chao: sec.clientHeight + 1, h } : null, agora, { x, y: sec.clientHeight + alto, h });
-      if (foi) a.eu.papel(chegou, 'parado', 'cumprimenta');
+    const r = sec.getBoundingClientRect(), perto = r.top < innerHeight * 1.5 && r.bottom > -100, agora = performance.now();
+    if (!perto) { pasta.por(null); nota.style.opacity = 0; desde = 0; return; }
+    COMPANHIA.motor();
+    const p = palco(), b = p.borda?.getBoundingClientRect();
+    if (!b || !b.width) { pasta.por(null); nota.style.opacity = 0; return; }
+    const cel = estreita(), h = p.lado ? 46 : cel ? 54 : 88, x = p.lado ? b.right - r.left + h * 0.9 : b.left - r.left + b.width - h * (cel ? 0.9 : 1.15), chao = (p.lado ? b.bottom : b.top) - r.top + 1;
+    if (!desde) { if (b.top < innerHeight * 0.82 && b.bottom > 0) { desde = agora; const q = p.nome?.getBoundingClientRect(); de = q?.width ? { x: q.left - r.left, y: q.top - r.top, t: (/Gandr[^\s,]+|gandr-[^\s,]+/.exec(p.nome.textContent) ?? [''])[0], fs: parseFloat(getComputedStyle(p.nome).fontSize) } : null; onde = p.borda; } else { pasta.por(null); nota.style.opacity = 0; return; } }
+    const s = calmo ? 99 : (agora - desde) / 1000, ts = de ? { abre: 0.75, vai: 0.8, entra: 1.55, fecha: 1.75 } : null;
+    let acao = null, y = chao;
+    if (s < 0.6) acao = ['surgir', vai(s, 0, 0.6), {}];
+    else if (ts && s < 2.05) acao = ['abrir', mole(vai(s, ts.abre, ts.abre + 0.3)) * (1 - mole(vai(s, ts.fecha, ts.fecha + 0.25))), { folhas: s > ts.entra ? 1 : 0 }];
+    else if (ts && s < 2.75) { const k = vai(s, 2.05, 2.75); acao = ['saltar', k, { cara: 'feliz', forca: 0.9 }]; y -= h * 0.34 * trajeto(k).y; }
+    else { const k = (agora - festa) / 700; if (!calmo && festa && k < 1) { acao = ['saltar', k, { cara: 'feliz' }]; y -= h * 0.5 * trajeto(k).y; } else if (calmo) acao = ['pousar', 1, { cara: 'feliz' }]; }
+    pasta.por({ x, chao: y, h, cabe: h, acao });
+    if (pasta.m && !acao) pasta.m.op.salto = 0.3;
+    if (ts && !calmo && de.t && s > ts.vai && s < ts.entra) {
+      const k = vai(s, ts.vai, ts.entra), j = mole(k), larg = de.t.length * de.fs * 0.5, z = 1 - 0.72 * vai(k, 0.5, 1);
+      if (nota.textContent !== de.t) nota.textContent = de.t; nota.style.fontSize = `${de.fs}px`;
+      nota.style.opacity = Math.min(1, k * 10) * (1 - vai(k, 0.93, 1));
+      nota.style.transform = `translate(${entre(de.x + larg / 2, x, j).toFixed(1)}px,${(entre(de.y, chao - h * 0.8, j) - h * 1.1 * arco(j)).toFixed(1)}px) translate(-50%,0) scale(${z.toFixed(3)})`;
+    } else nota.style.opacity = 0;
+  });
+}
+
+/* No fim da página, a logo se monta, o Broto acorda, e os outros nove caem em cima das letras. Cada letra cede com o peso e volta
+   ao desenho exato. Um toque num deles faz ele pular, e os vizinhos sentem. */
+{
+  const sec = $('#fim'), svg = $('svg', fim), letras = $$('.letras path', svg), pe = $('footer', sec);
+  const QUEM = [['pilha', 0, 0.27, 1], ['astro', 0, 0.78, 0.98], ['balao', 1, 0.28, 1], ['zero', 1, 0.8, 1.1], ['gomo', 2, 0.24, 0.72], ['seta', 2, 0.8, 0.94], ['degrau', 3, 0.3, 0.84], ['mais', 3, 0.87, 0.86], ['pasta', 4, 0.5, 0.8]];
+  const NAS_LETRAS = { pilha: [0, 0.5], balao: [1, 0.5], gomo: [2, 0.5], degrau: [3, 0.3], pasta: [4, 0.55] }; // no celular, cinco nas letras e quatro na linha de baixo
+  const ORDEM = ['balao', 'mais', 'pilha', 'seta', 'gomo', 'pasta', 'astro', 'degrau', 'zero'];
+  const turma = QUEM.map(([quem, letra, em, alt]) => ({ quem, letra, em, alt, eu: COMPANHIA.ator(sec, quem, { z: 3 }), vez: ORDEM.indexOf(quem), pulo: 0, tranco: 0, lado: 1 }));
+  const topos = new Map(); // a altura do desenho da letra num ponto dela, em unidades da logo
+  const topo = (i, em) => {
+    const n = `${i} ${em}`;
+    if (!topos.has(n)) {
+      const b = letras[i].getBBox(), p = svg.createSVGPoint();
+      let y = b.y + b.height;
+      for (const d of [-0.06, 0, 0.06]) { p.x = b.x + b.width * (em + d); for (p.y = b.y; p.y < y; p.y += 6) if (letras[i].isPointInFill(p)) { y = p.y; break; } }
+      topos.set(n, { x: b.x + b.width * em, y });
     }
+    return topos.get(n);
+  };
+  let chegou = 0, vivo = false;
+  sec.addEventListener('click', (e) => {
+    const r = sec.getBoundingClientRect(), a = turma.find((q) => q.onde && Math.hypot(e.clientX - r.left - q.onde.x, e.clientY - r.top - q.onde.y + q.onde.h / 2) < q.onde.h * 0.7);
+    if (!a || e.target.closest('a')) return;
+    const agora = performance.now();
+    a.pulo = agora; turma.forEach((q) => { if (q !== a && q.onde && Math.abs(q.onde.x - a.onde.x) < a.onde.h * 2.2 && Math.abs(q.onde.y - a.onde.y) < a.onde.h * 2) { q.tranco = agora + 420; q.lado = a.onde.x < q.onde.x ? -1 : 1; } });
+  });
+  gsap.ticker.add(() => {
+    const r = sec.getBoundingClientRect(), agora = performance.now(), aqui = r.top < innerHeight && r.bottom > 0;
+    if (r.top < innerHeight * 1.6) COMPANHIA.motor();
+    if (!aqui) { if (vivo) { vivo = false; turma.forEach((a) => { a.eu.por(null); a.onde = null; a.solto = false; }); } chegou = 0; return; }
+    if (!chegou && (vivaFim?.acordado || calmo)) chegou = agora + (calmo ? 0 : 1150);
+    if (!chegou || agora < chegou) { if (!vivaFim?.acordado) chegou = calmo ? chegou : 0; if (vivaFim) vivaFim.peso = null; return; }
+    vivo = true;
+    const cel = estreita(), sr = svg.getBoundingClientRect(), u = sr.width / 2808, h0 = cel ? 40 : 232 * u, ox = sr.left - r.left, oy = sr.top - r.top, peso = [0, 0, 0, 0, 0], f = lugarEm(pe, sec);
+    let baixo = 0, ultimo = null;
+    for (const a of turma) {
+      const h = h0 * a.alt, em = cel ? NAS_LETRAS[a.quem] : [a.letra, a.em], q = em && topo(...em), s = calmo ? 99 : (agora - chegou) / 1000 - a.vez * 0.17;
+      const x = q ? ox + (q.x - 38) * u : f.x + f.w * (0.14 + 0.24 * baixo++), y = q ? oy + (q.y + 712) * u + 1 : f.y + 1;
+      a.onde = null;
+      if (s < 0) { a.eu.por(null); continue; }
+      const cai = 0.5, k = Math.min(1, s / cai), bate = s - cai;
+      if (q && bate > 0) peso[em[0]] += 26 * a.alt * Math.exp(-bate * 5) * Math.cos(bate * 15) * Math.min(1, bate * 30) + 0;
+      let acao = null, yy = y;
+      const pk = (agora - a.pulo) / 650, tk = (agora - a.tranco) / 600;
+      if (k < 1) { yy = entre(-h * 0.2, y, k * k); acao = ['saltar', 0.52 + 0.23 * k, { lado: 0 }]; }
+      else if (bate < 0.5 && !calmo) acao = ['pousar', bate / 0.5, { forca: 1.15 }];
+      else if (calmo) acao = ['pousar', 1, { cara: 'feliz' }];
+      else if (pk < 1) { acao = ['saltar', pk, { cara: 'feliz' }]; yy -= h * 0.7 * trajeto(pk).y; if (pk > 0.76 && q) peso[em[0]] += 16 * Math.sin(vai(pk, 0.76, 1) * Math.PI); }
+      else if (tk > 0 && tk < 1) acao = ['levar', tk, { lado: a.lado }];
+      else { const viz = turma.find((o) => o !== a && Math.abs(o.vez - a.vez) && o.letra === a.letra), sv = viz ? s + (a.vez - viz.vez) * 0.17 - cai : -1; if (viz && !cel && viz.vez > a.vez && sv > 0 && sv < 0.5) acao = ['levar', sv / 0.5, { lado: viz.em < a.em ? -1 : 1, forca: 0.9 }]; }
+      const dy = q ? peso[em[0]] * u : 0;
+      a.eu.por({ x, chao: yy + (k < 1 ? 0 : dy), h, cabe: h, acao });
+      if (a.eu.m && !acao) a.eu.m.op.salto = 0.25;
+      a.onde = { x, y: yy, h };
+      if (k < 1) ultimo = a; else if (!a.solto) { a.solto = true; setTimeout(() => { if (a.onde) a.eu.m?.gesto(a.vez % 3 ? 'comemora' : 'cumprimenta'); }, 700 + (8 - a.vez) * 170); }
+    }
+    if (vivaFim) { vivaFim.peso = peso; if (ultimo) vivaFim.olharPara(r.left + ultimo.onde.x, r.top + ultimo.onde.y - ultimo.onde.h / 2); }
   });
 }
 

@@ -81,7 +81,7 @@ window.LogoViva = (() => {
       cv.style.transform = `translate(${((c.x - 38) * u - lado / 2).toFixed(2)}px,${((c.y + 712) * u - lado / 2).toFixed(2)}px) rotate(${(c.r ?? 0).toFixed(3)}rad) scale(${(1 + c.a * 0.8).toFixed(4)},${(1 - c.a).toFixed(4)})`;
       // as letras sentem o pouso: a mais perto primeiro
       const q = modo === 'acorda' ? s - 0.98 : modo === 'deita' ? s - 2.08 : 9, forca = modo === 'acorda' ? 30 : 7;
-      letras.forEach((l, i) => { const t = q - (4 - i) * 0.045, y = t > 0 && t < 0.9 ? -forca * Math.exp(-t * 6) * Math.sin(t * 19) * (0.45 + i * 0.14) : 0, r = i === 4 && modo === 'acorda' && t > 0 && t < 0.9 ? -2.4 * Math.exp(-t * 6) * Math.sin(t * 15) : 0; l.style.transform = y || r ? `translateY(${y.toFixed(2)}px) rotate(${r.toFixed(2)}deg)` : ''; l.style.transformOrigin = '2330px 0px'; });
+      letras.forEach((l, i) => { const t = q - (4 - i) * 0.045, y = t > 0 && t < 0.9 ? -forca * Math.exp(-t * 6) * Math.sin(t * 19) * (0.45 + i * 0.14) : eu.peso?.[i] ?? 0, r = i === 4 && modo === 'acorda' && t > 0 && t < 0.9 ? -2.4 * Math.exp(-t * 6) * Math.sin(t * 15) : 0; l.style.transform = y || r ? `translateY(${y.toFixed(2)}px) rotate(${r.toFixed(2)}deg)` : ''; l.style.transformOrigin = '2330px 0px'; });
       if (modo === 'vivo' && fase === 'broto') { if (s < 1.1) m.olhar(-0.7, 0.05); else if (lx !== null) m.olharPara({ left: lx, top: ly, width: 0, height: 0 }); else m.olhar(); }
       return true;
     };
