@@ -360,6 +360,8 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .masc-saida { position: absolute; top: calc(100% + var(--ml) * 0.35); left: 0; font-weight: 700; color: var(--verde); opacity: 0; transition: opacity 0.2s; } .masc-saida.saiu { opacity: 1; }
 .masc-turma { position: absolute; inset: 0; z-index: 3; pointer-events: none; } .masc-turma canvas { position: absolute; left: 0; top: 0; }
 .ator { position: absolute; left: 0; top: 0; z-index: 7; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; pointer-events: auto; }
+.masc-chao { position: absolute; z-index: 2; left: var(--lado); right: var(--lado); height: 2px; background: var(--acesa); opacity: 0; transform-origin: 0 50%; }
+.masc-ficha { position: absolute; left: 0; top: 0; z-index: 7; font: 700 calc(var(--mfx, 20px) * 1.45)/1 var(--mono); color: var(--c-num); visibility: hidden; white-space: pre; } .masc-ficha.verde { color: var(--verde); }
 .masc-cor { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .masc-falas { position: absolute; z-index: 5; left: var(--lado); right: var(--lado); top: clamp(84px, 13vh, 150px); pointer-events: none; } .masc-falas .fala { max-width: 9.5em; } .masc-falas [data-fala='m0'], .masc-falas [data-fala='m3'] { left: 0; right: 0; max-width: none; text-align: center; }
 .masc-ditos .tampa { background: var(--mc); } .masc-falas .tampa { background: var(--papel); } .colorida .masc-falas .tampa { display: none; }
