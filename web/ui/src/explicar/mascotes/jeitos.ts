@@ -45,8 +45,10 @@ export interface Pose {
   barra: number;
   /** Quantas peças da pilha aparecem. */
   pecas: number;
+  /** 1: o corpo rola e o rosto continua de pé. */
+  nivel: number;
 }
-export const NEUTRA: Pose = { x: 0, y: 0, amassa: 0, gira: 0, vira: 0, sobe: 0, fecha: 1, abre: 1, murcha: 0, proprio: 0, giro: 0, curva: 0, rola: 0, roda: 0, bola: 0, chapa: 0, rumo: 0, papel: 0, papelGira: 0, papelX: 0, fundo: 0, barra: 0, pecas: 3 };
+export const NEUTRA: Pose = { x: 0, y: 0, amassa: 0, gira: 0, vira: 0, sobe: 0, fecha: 1, abre: 1, murcha: 0, proprio: 0, giro: 0, curva: 0, rola: 0, roda: 0, bola: 0, chapa: 0, rumo: 0, papel: 0, papelGira: 0, papelX: 0, fundo: 0, barra: 0, pecas: 3, nivel: 0 };
 /** Onde uma parte solta deve estar: ângulo e deslocamento. */
 export interface Solta { a: number; x: number; y: number }
 /** Uma bolinha solta em volta dele: a ideia, o sono, a festa. */

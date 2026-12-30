@@ -310,6 +310,21 @@ try {
       confere(antes > 60 && depois < 24, 'o texto ocupa o lugar dele', [antes, depois]);
     });
 
+    await cenario('dois mascotes encostam e nenhum passa por cima', async () => {
+      await LUGARES.busca({ pref });
+      const r = await no(`async (j, d) => {
+        if (!j.Mascotes) await new Promise((ok, nao) => { const s = d.createElement('script'); s.src = 'mascotes.js'; s.onload = ok; s.onerror = nao; d.body.append(s); });
+        const nasce = (quem, x) => { const c = d.createElement('canvas'); c.style.cssText = 'position:fixed;top:0;width:240px;height:220px;left:' + x + 'px'; d.body.append(c); return j.Mascotes.criar(c, { quem, quieto: true }); };
+        const a = nasce('broto', 0), b = nasce('gomo', 130), passa = () => { a.m.desenhar(); b.m.desenhar(); const dpr = Math.min(j.devicePixelRatio || 1, 3), A = a.m.quadro.corpo, B = b.m.quadro.corpo; let pior = 0;
+          for (const [x, y] of A) { let e = Infinity; for (let i = 0; i < B.length; i++) { const p = B[i], q = B[(i + 1) % B.length]; if ((p[1] - y) * (q[1] - y) <= 0 && p[1] !== q[1]) e = Math.min(e, p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1]) + 130 * dpr); } if (e < Infinity) pior = Math.max(pior, (x - e) / dpr); } return pior; };
+        const solto = passa(); a.encosta(b); const junto = passa(); a.encosta(null); const depois = passa();
+        for (const m of [a, b]) { m.destruir(); m.canvas.remove(); }
+        return { solto, junto, depois };
+      }`);
+      confere(r.solto > 8 && r.depois > 8, 'sem encostar, os canvas se cruzam', r);
+      confere(r.junto < 1.5, 'encostados, um amassa no outro e para ali', r);
+    });
+
     await cenario('o de trás volta quando a janela fecha', async () => {
       await LUGARES.busca({ pref });
       await esperar(500);

@@ -155,7 +155,7 @@ export const ACOES: Record<Acao, Cena> = {
     p.gira = -l * 0.32 * f * n; p.curva = -l * 0.3 * Math.max(0, f) * n; p.x = -l * 0.1 * Math.max(0, f);
     p.amassa = (f > 0 ? 0.1 : -0.12) * f * n + forcando(s, 0.012 * dura(k, 0.26, 0.9) * n) + dura(k, 0.18, 0.4) * 0.08;
     agarra(s, l, Math.max(0, f) * n);
-    olhaPara(s, l * 0.75, -0.1 + forcando(s, 0.01));
+    olhaPara(s, l * 0.75, -0.1 + forcando(s, 0.01)); p.vira = entre(p.vira, -0.14, 0.14); // perto do contato, os dois olhos continuam inteiros
     if (k > 0.2 && k < 0.92) aperto(s, 0.75 * n); else rosto(s, op);
   },
 
@@ -273,10 +273,12 @@ export const ACOES: Record<Acao, Cena> = {
     p.amassa = c(k, [0, 0], [0.18, 0.24], [0.32, -0.14, 'o'], [0.6, 0], [0.7, 0.18, 'o'], [0.84, -0.05], [1, 0]); olhaPara(s, (op.lado ?? 1) * c(k, [0, 0.2], [0.3, 0.6], [1, 0.3]), c(k, [0, 0], [0.4, 0.4], [1, 0.05])); if (!para && k > 0.26) p.fecha = 0.05; else if (k > 0.24 && k < 0.7) arregala(s, 0.5); rosto(s, op);
   },
   apontar(s, k, op) { // vira a ponta para o ângulo, passa um pouco e firma
-    const { p, ps } = s, a = (((op.angulo ?? 90) - 135) * PI) / 180, r = Math.atan2(seno(a), cosseno(a)), u = c(k, [0, 0], [0.18, -0.08], [0.7, 1, 'b'], [1, 1]); if (s.quem === 'seta') p.rola = r * u; else p.gira = -r * 0.2 * u; p.amassa = c(k, [0, 0], [0.18, 0.12], [0.5, -0.08], [0.8, 0], [1, 0]); if (s.quem === 'seta') { ps[1].a = c(k, [0, 0], [0.4, -Math.sign(r) * 0.2], [0.9, 0]); ps[2].a = ps[1].a; } p.vira = c(k, [0, 0.1], [0.4, 0]); p.sobe = 0.1; folego(s, 0.6); rosto(s, op);
+    const { p, ps } = s, a = (((op.angulo ?? 90) - 135) * PI) / 180, r = Math.atan2(seno(a), cosseno(a)), u = c(k, [0, 0], [0.18, -0.08], [0.7, 1, 'b'], [1, 1]); if (s.quem === 'seta') p.rola = r * u; else p.gira = -r * 0.2 * u; p.amassa = c(k, [0, 0], [0.18, 0.12], [0.5, -0.08], [0.8, 0], [1, 0]); if (s.quem === 'seta') { ps[1].a = c(k, [0, 0], [0.4, -Math.sign(r) * 0.2], [0.9, 0]); ps[2].a = ps[1].a; } p.vira = c(k, [0, 0.1], [0.4, 0]); p.sobe = 0.1; folego(s, 0.6); rosto(s, op); if (s.quem === 'seta') p.nivel = 1;
   },
   disparar(s, k, op) { // recua na direção do tiro, estica e freia; a página faz o caminho
-    ACOES.apontar(s, 1, op); const { p, ps } = s, f = c(k, [0, 0], [0.22, -0.7], [0.34, 1.2, 'o'], [0.7, 0.9], [0.8, -0.4, 'o'], [0.92, 0.12], [1, 0]), a = ((op.angulo ?? 90) * PI) / 180; p.x = cosseno(a) * Math.min(0, f) * 0.2; if (s.quem === 'seta') { ps[0].x = -f * 0.2; ps[0].y = f * 0.2; ps[1].a = -f * 0.34; ps[2].a = f * 0.34; } p.amassa += -Math.abs(cosseno(a)) * -Math.max(0, f) * 0.12 - Math.abs(seno(a)) * Math.max(0, f) * 0.14; if (k > 0.22 && k < 0.82) aperto(s, 0.5); else rosto(s, op);
+    ACOES.apontar(s, 1, op); const { p, ps } = s, f = c(k, [0, 0], [0.24, -0.75], [0.36, 1.25, 'o'], [0.5, 0.62], [0.6, -0.5], [0.72, 0.3], [0.84, -0.12], [1, 0]), a = ((op.angulo ?? 90) * PI) / 180; p.x = cosseno(a) * Math.min(0, f) * 0.2; if (s.quem === 'seta') { ps[0].x = -f * 0.2; ps[0].y = f * 0.2; ps[1].a = -f * 0.34; ps[2].a = f * 0.34; } p.amassa += -Math.abs(cosseno(a)) * -Math.max(0, f) * 0.12 - Math.abs(seno(a)) * Math.max(0, f) * 0.14; if (s.quem !== 'seta') { if (k > 0.22 && k < 0.66) aperto(s, 0.5); else rosto(s, op); return; }
+    // os dois olhos se deitam no rumo do tiro, sempre um ao lado do outro
+    const w = c(k, [0, 0], [0.2, 0.55], [0.32, 1, 'o'], [0.52, 1], [0.74, 0]), reta = op.angulo ?? 90, falta = ((((reta - s.os[0].a) % 180) + 270) % 180) - 90; s.os.forEach((o) => { o.a += falta * w; o.x *= 1 + 0.5 * w * Math.abs(cosseno(a)); o.g *= 1 - 0.25 * w; });
   },
   subir(s, k, op) { // um lance: o bloco da frente sobe, puxa o outro, e ele se firma. A página o leva com `trajeto`
     const { p, ps } = s; ACOES.saltar(s, k, { ...op, lado: op.lado ?? -1 }); if (s.quem !== 'degrau') return; ps.forEach((w) => { w.a = w.x = w.y = 0; }); ps[0].y = c(k, [0, 0], [0.16, -0.14], [0.36, 0.4, 'o'], [0.62, 0.3], [0.82, -0.1, 'i'], [0.92, 0.03], [1, 0]); ps[1].y = c(k, [0, 0], [0.18, 0.1], [0.4, -0.16], [0.64, 0.12], [0.82, 0.05], [1, 0]); p.gira *= 0.6; p.amassa *= 0.7;

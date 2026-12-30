@@ -21,12 +21,13 @@ export async function seCumprimentam(a: Mascote, b: Mascote) {
 export async function empurra(a: Mascote, b: Mascote, px = 26) {
   const l = rumo(a, b), solta = seOlham(a, b);
   const ra = a.canvas.getBoundingClientRect(), rb = b.canvas.getBoundingClientRect(), pa = a.apoios(), pb = b.apoios(), vao = l > 0 ? rb.left + pb.esquerda.x - ra.left - pa.direita.x : ra.left + pa.esquerda.x - rb.left - pb.direita.x;
+  a.encosta(b);
   if (vao > 6) await a.ir(l * vao); // chega até encostar
   await a.fazer('empurrar', 0.5, { lado: l, forca: 0.5 });
   void b.fazer('levar', 0.8, { lado: -l }, { x: l * px, y: 0 });
   await a.fazer('empurrar', 1, { lado: l }, { x: l * px * 0.6, y: 0 });
   b.gesto('confuso'); a.gesto('orgulhoso'); await espera(1.4);
-  await Promise.all([b.ir(-l * px), a.ir(-l * (px * 0.6 + Math.max(0, vao)))]); solta();
+  await Promise.all([b.ir(-l * px), a.ir(-l * (px * 0.6 + Math.max(0, vao)))]); a.encosta(null); solta();
 }
 /** A bolinha sai de um, faz um arco e cai no outro, que a manda de volta. */
 export async function jogaBolinha(a: Mascote, b: Mascote, vezes = 2) {
@@ -47,8 +48,8 @@ export async function jogaBolinha(a: Mascote, b: Mascote, vezes = 2) {
 }
 /** Pulam juntos e se encostam lá em cima. */
 export async function seBatem(a: Mascote, b: Mascote) {
-  const l = rumo(a, b), vao = Math.max(0, Math.abs(meio(b).x - meio(a).x) - (a.canvas.clientWidth + b.canvas.clientWidth) * 0.28) / 2, solta = seOlham(a, b);
+  const l = rumo(a, b), vao = Math.max(0, Math.abs(meio(b).x - meio(a).x) - (a.canvas.clientWidth + b.canvas.clientWidth) * 0.28) / 2, solta = seOlham(a, b); a.encosta(b);
   await Promise.all([a.fazer('saltar', 0.8, { lado: l }, { x: l * vao, y: 0, alto: 34 }), b.fazer('saltar', 0.8, { lado: -l }, { x: -l * vao, y: 0, alto: 34 })]);
   a.gesto('comemora'); b.gesto('comemora'); await espera(2.4);
-  await Promise.all([a.ir(-l * vao), b.ir(l * vao)]); solta();
+  await Promise.all([a.ir(-l * vao), b.ir(l * vao)]); a.encosta(null); solta();
 }

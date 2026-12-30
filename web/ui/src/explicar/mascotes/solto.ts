@@ -25,6 +25,7 @@ function criar(canvas: HTMLCanvasElement, { estado, ...op }: Partial<Opcoes> & {
     espiar: (op?: OpcoesDaAcao) => m.espiar(op),
     forma(de: string, para: string, k: number) { m.forma(de as Quem, para as Quem, k); return eu; },
     cor(hex?: string) { m.cor(hex); return eu; },
+    encosta(outro: { m: Mascote } | null) { m.encosta(outro && outro.m); return eu; },
     apoios: () => m.apoios(),
     toque() { m.toque(); return eu; },
     destruir: () => m.destruir(),
