@@ -1545,7 +1545,8 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const t = tl.time(), r = cx.getBoundingClientRect(), fs = parseFloat(getComputedStyle(cx).fontSize), d = estreita() ? 11 : 16;
     if (t > H.pronto) { const s = p('saida').getBoundingClientRect(); return { x: s.left + Math.min(s.width, p('saida').textContent.length * 0.6 * parseFloat(getComputedStyle(p('saida')).fontSize)) + d * 1.6, y: s.top + s.height / 2, d, cor: VERDE }; }
     if (estreita() && t > 0.44) return null;
-    return { x: r.left - (estreita() ? 6.5 : 26), y: r.top + r.height * (t < 0.25 ? 0.25 : 0.75), d: estreita() ? 8 : d, cor: VERDE };
+    const aperta = t > H.junta[0] && t < H.cai + 0.1 && !calmo; // com a linha puxada não sobra lugar entre o número e ela: o ponto some e volta depois
+    return { x: r.left - (estreita() ? 6.5 : 26), y: r.top + r.height * (t < 0.25 ? 0.25 : 0.75), d: aperta ? 0 : estreita() ? 8 : d, cor: VERDE };
   };
 
   const quem = COMPANHIA.ator(mundo, 'mais', { z: 6 }); // no mesmo plano do código, para a câmera levar os dois; o código fica por cima (z-index 7)
