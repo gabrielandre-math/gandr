@@ -5,6 +5,10 @@
 //   node assets/telas/gravar.mjs claro /tmp/quadros-claro
 //   python3 assets/telas/montar.py /tmp/quadros-claro assets/telas/editor-claro.webp
 //
+// Com "telas" no fim, em vez da animação ele tira as fotos paradas do README:
+//   node assets/telas/gravar.mjs claro /tmp/fotos-claro telas
+// Elas saem em PNG, e aqui ficam em WebP sem perda. Do Assistir saem catorze, uma por segundo, para escolher.
+//
 // Usa o Chrome instalado (ou o da variável CHROME) e o Node 22, sem outros pacotes.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -17,10 +21,11 @@ import { fileURLToPath } from 'node:url';
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(raiz, 'web/dist');
 const { fragmentoDoProjeto } = createRequire(import.meta.url)(join(raiz, 'web/compartilhar.js'));
-const [tema = 'claro', saida = join(tmpdir(), `quadros-${tema}`)] = process.argv.slice(2);
-const LARGURA = 1180;
-const ALTURA = 720;
-const ESCALA = 1.25;
+const [tema = 'claro', saida = join(tmpdir(), `quadros-${tema}`), modo = 'animacao'] = process.argv.slice(2);
+const FOTOS = modo === 'telas';
+const LARGURA = FOTOS ? 1400 : 1300;
+const ALTURA = FOTOS ? 700 : 780;
+const ESCALA = FOTOS ? 2 : 1.15;
 const POR_LETRA = 30; // ms de cada letra na animação
 
 // ===== os programas das cenas ================================================
@@ -83,6 +88,40 @@ para x em [50, 30, 70, 20, 40, 60, 80, 65] {
 
 escreva("Em ordem:", arvore.emOrdem());
 desenhar(arvore);
+`;
+
+// as fotos paradas usam programas um pouco maiores
+const BANCO = `#nivel poo
+
+interface Tributavel {
+    imposto(): real;
+}
+
+classe abstrata Conta {
+    titular: texto;
+    protegido saldo: real = 0.0;
+    construtor(titular: texto) { isto.titular = titular; }
+    depositar(valor: real) { isto.saldo += valor; }
+    abstrato rendimento(): real;
+}
+
+classe Corrente herda Conta implementa Tributavel {
+    construtor(titular: texto) { super.construtor(titular); }
+    rendimento(): real { retorna 0.0; }
+    imposto(): real { retorna isto.saldo * 0.01; }
+}
+
+classe Poupanca herda Conta {
+    construtor(titular: texto) { super.construtor(titular); }
+    rendimento(): real { retorna isto.saldo * 0.005; }
+}
+
+classe Banco {
+    nome: texto;
+    contas: Conta[] = [];
+    construtor(nome: texto) { isto.nome = nome; }
+    abrir(conta: Conta) { isto.contas.adicionar(conta); }
+}
 `;
 
 // ===== servidor e navegador ==================================================
@@ -237,16 +276,58 @@ async function conferir(esperado) {
   if (limpo(tela) !== limpo(esperado)) throw new Error(`o editor ficou com outro texto:\n${tela}`);
 }
 
-// ===== cenas =================================================================
+/** Abre o Assistir e espera a cena começar. */
+async function assistir() {
+  await clicar('#btAssistir');
+  await tirarMouse();
+  await ate(`!!document.querySelector('.palco.aberto')`, 'o Assistir abrir');
+}
+/** Uma foto parada, da janela toda ou só do painel da direita. */
+async function retrato(nome, seletor) {
+  await tirarMouse();
+  await pausa(700);
+  const clip = seletor ? await avaliar(`(() => { const r = document.querySelector(${JSON.stringify(seletor)}).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, scale: 1 }; })()`) : undefined;
+  const { data } = await cdp('Page.captureScreenshot', { format: 'png', clip });
+  writeFileSync(join(saida, `${nome}.png`), Buffer.from(data, 'base64'));
+}
+const PAINEL = '.paineis';
+async function fotos() {
+  await abrir('Notas', 'notas.gandr', `#nivel algoritmos2\n\n${ALGORITMO}`, 'Saida');
+  await clicar('#btPasso');
+  await ate(`!!document.querySelector('[id$="Avancar"]')`, 'o passo a passo');
+  for (let i = 0; i < 9; i++) { await clicar('[id$="Avancar"]'); await pausa(300); }
+  await retrato('memoria');
 
-try {
-  await cdp('Page.enable');
-  await cdp('Emulation.setDeviceMetricsOverride', { width: LARGURA, height: ALTURA, deviceScaleFactor: ESCALA, mobile: false });
-  const preferencias = { guiaVisto: true, mostrarEntrada: false, tamanhoFonte: 15, dicasNoCodigo: false, animarDigitacao: false, ligaduras: false };
-  await cdp('Page.addScriptToEvaluateOnNewDocument', {
-    source: `if (location.port === '${new URL(site).port}' && !localStorage.getItem('gandr.preferencias')) { localStorage.setItem('gandr.tema', '${tema}'); localStorage.setItem('gandr.preferencias', ${JSON.stringify(JSON.stringify(preferencias))}); }`,
-  });
+  await abrir('Ordenação', 'ordenar.gandr', ORDENACAO, 'Saida');
+  await clicar('#btPasso');
+  await ate(`!!document.querySelector('[id$="Avancar"]')`, 'o passo a passo');
+  await clicar('#abaMesa');
+  await ate(`!!document.querySelector('#mesaProxima')`, 'o teste de mesa');
+  for (let i = 0; i < 16; i++) { await clicar('#mesaProxima'); await pausa(120); }
+  await retrato('teste-de-mesa', PAINEL);
+  await clicar('#abaComplexidade');
+  await clicar('#btMedirBigO');
+  await ate(`!!document.querySelector('[aria-label^="Operações por tamanho"]')`, 'o gráfico');
+  await ate(`!!document.querySelector('#btMedirBigO:not(:disabled)') && !document.querySelector('#btParar')`, 'a medida acabar');
+  await retrato('big-o', PAINEL);
 
+  await abrir('Banco', 'banco.gandr', BANCO, 'Diagramas');
+  await clicar('#btGerarUml');
+  await pausa(800);
+  await clicar('#painelDiagramas [aria-label="Caber no painel"]');
+  await retrato('diagrama', PAINEL);
+
+  await abrir('Árvore', 'arvore.gandr', `${ARVORE.replace('desenhar(arvore);', 'escreva("Altura:", arvore.altura());\ndesenhar(arvore);')}`, 'Saida');
+  await clicar('#btExecutar');
+  await pausa(1200);
+  await retrato('arvore', PAINEL);
+
+  await abrir('Ordenação', 'ordenar.gandr', ORDENACAO, 'Saida');
+  await assistir();
+  for (let i = 0; i < 14; i++) { await pausa(1000); await retrato(`assistir-${String(i).padStart(2, '0')}`); }
+}
+
+async function animacao() {
   // 1. algoritmo: digitar e executar
   await abrir('Notas', 'notas.gandr', '#nivel algoritmos2\n\n', 'Saida');
   await foto(500);
@@ -265,7 +346,7 @@ try {
   await filmar(400);
   await foto(1000);
 
-  // 2. passo a passo: a memória e o fluxograma
+  // 2. passo a passo: a memória
   await clicar('#btPasso');
   await tirarMouse();
   await ate(`!!document.querySelector('[id$="Avancar"]')`, 'o passo a passo');
@@ -274,15 +355,7 @@ try {
     await clicar('[id$="Avancar"]');
     await filmar(330);
   }
-  await foto(300);
-  await clicar('#abaFluxo');
-  await tirarMouse();
-  await filmar(700);
-  for (let i = 0; i < 6; i++) {
-    await clicar('[id$="Avancar"]');
-    await filmar(330);
-  }
-  await foto(700);
+  await foto(500);
 
   // 3. orientação a objetos: o diagrama de classes sai do código
   await abrir('Banco', 'banco.gandr', '#nivel poo\n\n', 'Diagramas');
@@ -301,9 +374,16 @@ try {
     await avaliar(`document.querySelector('.cm-content').focus()`);
   }
 
-  // 4. Big O medido
-  await abrir('Ordenação', 'ordenar.gandr', ORDENACAO, 'Complexidade');
+  // 4. Assistir: a mesma ordenação acontecendo na tela inteira, e depois o Big O dela
+  await abrir('Ordenação', 'ordenar.gandr', ORDENACAO, 'Saida');
   await foto(400);
+  await assistir();
+  await filmar(7000);
+  await tecla('Escape', 'Escape', 27);
+  await ate(`!document.querySelector('.palco')`, 'o Assistir fechar');
+  await clicar('#abaComplexidade');
+  await tirarMouse();
+  await filmar(400);
   await clicar('#btMedirBigO');
   await tirarMouse();
   await ate(`!!document.querySelector('[aria-label^="Operações por tamanho"]')`, 'o gráfico');
@@ -325,6 +405,20 @@ try {
   await tirarMouse();
   await filmar(500);
   await foto(1900);
+}
+
+// ===== cenas =================================================================
+
+try {
+  await cdp('Page.enable');
+  await cdp('Emulation.setDeviceMetricsOverride', { width: LARGURA, height: ALTURA, deviceScaleFactor: ESCALA, mobile: false });
+  const preferencias = { guiaVisto: true, mostrarEntrada: false, tamanhoFonte: 15, dicasNoCodigo: false, animarDigitacao: false, ligaduras: false, mascote: 'broto' };
+  await cdp('Page.addScriptToEvaluateOnNewDocument', {
+    source: `if (location.port === '${new URL(site).port}' && !localStorage.getItem('gandr.preferencias')) { localStorage.setItem('gandr.tema', '${tema}'); localStorage.setItem('gandr.preferencias', ${JSON.stringify(JSON.stringify(preferencias))}); }`,
+  });
+
+  if (FOTOS) await fotos();
+  else await animacao();
 } catch (e) {
   const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(saida, 'erro.png'), Buffer.from(data, 'base64'));

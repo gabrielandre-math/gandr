@@ -1,9 +1,5 @@
-<br>
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-escuro.png">
-    <img src="assets/logo-claro.png" alt="Gandr" height="84">
-  </picture>
+  <a href="https://gabrielandre-math.github.io/gandr/"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/abertura/celular-escuro-parada.svg"><source media="(prefers-reduced-motion: reduce) and (max-width: 640px)" srcset="assets/abertura/celular-claro-parada.svg"><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/abertura/computador-escuro-parada.svg"><source media="(prefers-reduced-motion: reduce)" srcset="assets/abertura/computador-claro-parada.svg"><source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/abertura/celular-escuro.svg"><source media="(max-width: 640px)" srcset="assets/abertura/celular-claro.svg"><source media="(prefers-color-scheme: dark)" srcset="assets/abertura/computador-escuro.svg"><img src="assets/abertura/computador-claro.svg" alt="A logo do Gandr com os dez mascotes: Gomo, Astro, Degrau, Seta e Zero em cima das letras, o Broto no lugar do ponto, e Pasta, Pilha, Balão e Mais em volta. Cada um pula na sua vez, o Broto cai com força e as letras balançam" width="100%"></picture></a>
 </p>
 
 <p align="center">
@@ -12,6 +8,7 @@
 
 <p align="center">
   <a href="https://gabrielandre-math.github.io/gandr/editor/"><b>Abrir o editor no navegador</b></a>
+  &nbsp;&nbsp;&nbsp;<a href="https://gabrielandre-math.github.io/gandr/">Site</a>
   &nbsp;&nbsp;&nbsp;<a href="docs/livro/LEIA-ME.md">Livro</a>
   &nbsp;&nbsp;&nbsp;<a href="exercicios/LEIA-ME.md">Exercícios</a>
   &nbsp;&nbsp;&nbsp;<a href="#documentação">Documentação</a>
@@ -20,16 +17,19 @@
 <br>
 
 <p align="center">
-  <a href="https://gabrielandre-math.github.io/gandr/editor/"><picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/telas/memoria-escuro.png"><source media="(prefers-reduced-motion: reduce)" srcset="assets/telas/memoria-claro.png"><source media="(prefers-color-scheme: dark)" srcset="assets/telas/editor-escuro.webp"><img src="assets/telas/editor-claro.webp" alt="Animação do editor do Gandr: um algoritmo é digitado e executado, a memória e o fluxograma avançam passo a passo, o diagrama de classes se monta a partir do código, a aba Big O mede uma ordenação e uma árvore binária é desenhada" width="100%"></picture></a>
+  <a href="https://gabrielandre-math.github.io/gandr/editor/"><picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/telas/memoria-escuro.webp"><source media="(prefers-reduced-motion: reduce)" srcset="assets/telas/memoria-claro.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/telas/editor-escuro.webp"><img src="assets/telas/editor-claro.webp" alt="Animação do editor do Gandr: um algoritmo é digitado e executado, a memória avança passo a passo, o diagrama de classes se monta a partir do código, uma ordenação acontece na tela inteira, a aba Big O mede essa ordenação e uma árvore binária é desenhada" width="100%"></picture></a>
 </p>
 
-O Gandr confere os tipos antes de rodar, explica cada erro e mostra a memória do programa linha por linha. A sintaxe é parecida com a de C# e Java, o que ajuda quem vai estudar essas linguagens depois. Foi escrito do zero em Rust.
+O Gandr confere os tipos antes de rodar, explica cada erro e mostra a memória do programa linha por linha. A sintaxe é parecida com a de C# e Java, o que ajuda quem vai estudar essas linguagens depois. Foi escrito do zero em Rust, o código é aberto e usar é de graça.
 
 ## Começar
 
-**No navegador.** Abra o [editor](https://gabrielandre-math.github.io/gandr/editor/) e aperte Executar. Não precisa instalar nem criar conta: o programa roda no próprio navegador, e o projeto fica guardado nele. O botão Exemplos tem programas prontos, e o Aprender ensina a linguagem desde o começo.
+**No navegador.** Abra o [editor](https://gabrielandre-math.github.io/gandr/editor/) e aperte Executar. Não precisa instalar nem criar conta: o programa roda no próprio navegador, no computador ou no celular, e o projeto fica guardado nele. Depois da primeira visita, o editor abre também sem internet. O botão Exemplos tem programas prontos, o Exercícios corrige na hora, e o Aprender ensina a linguagem desde o começo.
 
-**No computador.** Os executáveis de cada versão, para Linux, macOS e Windows, ficam na [página de lançamentos](https://github.com/gabrielandre-math/gandr/releases). Para ter a versão mais recente, instale o [Rust](https://www.rust-lang.org/pt-BR/tools/install) e compile:
+<!-- Instalação: quando a 1.0 sair, troque o parágrafo abaixo e o bloco de comandos por este:
+**No computador.** Baixe o instalador do seu sistema na [página de lançamentos](https://github.com/gabrielandre-math/gandr/releases). No Windows, avance até o fim e o editor abre pronto, sem senha de administrador. No Mac, siga o [passo a passo](docs/instalar-no-mac.md). O Gandr não coleta dados, e um programa que roda na 1.0 [roda em toda versão 1.x](docs/compatibilidade.md). Quem prefere compilar instala o Rust e roda `cargo install --path crates/gandr_cli` na pasta do repositório.
+-->
+**No computador.** Os instaladores da 1.0 para Windows, macOS e Linux ainda não saíram. Até lá, dá para instalar o [Rust](https://www.rust-lang.org/pt-BR/tools/install) e compilar o comando `gandr`:
 
 ```sh
 git clone https://github.com/gabrielandre-math/gandr.git
@@ -77,18 +77,28 @@ São 212 códigos de erro, aviso e dica, e `gandr explicar` mostra a explicaçã
 
 ## O que dá para ver no editor
 
+**Assistir.** O botão Assistir roda o seu programa devagar, em tela cheia: os valores entram na conta, as casas do vetor trocam de lugar e as chamadas de função esperam a resposta. Funciona com qualquer código que você escrever, e dá para pausar, voltar e mudar a velocidade.
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/telas/assistir-escuro.webp"><img src="assets/telas/assistir-claro.webp" alt="O Assistir em tela cheia, no meio de uma ordenação: a conta 9 &gt; 4 dá Sim, a barra do 9 está em destaque e a frase embaixo diz que o laço continua" width="100%"></picture>
+</p>
+
+**Os mascotes.** São dez, e cada um saiu de um pedaço do código ou da tela: o Broto é uma vírgula, o Astro é um asterisco, o Zero é um zero, o Degrau é o recuo de um bloco. Você escolhe um e dá um nome a ele. Ele aparece quando o programa para com erro, quando você acerta um exercício e nas telas vazias, e dá para desligar nas Preferências.
+
+No Assistir, o mascote também explica o programa e responde perguntas, em texto ou em voz alta. Para isso você conecta uma IA: uma chave de API, o Ollama no seu computador, ou a sua conta do ChatGPT ou do Claude, que precisa do app do Gandr aberto. Essa ajuda vem desligada e some durante a prova.
+
 **Algoritmos.** O teste de mesa mostra o que mudou em cada linha, e no modo Conferir o aluno preenche a tabela. A aba Big O roda a função com entradas cada vez maiores, conta as operações e compara o resultado com a estimativa feita pelo código.
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/telas/teste-de-mesa-escuro.png"><img src="assets/telas/teste-de-mesa-claro.png" alt="Teste de mesa do editor, com uma linha para cada mudança e a casa do vetor que mudou em destaque" width="410"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/telas/big-o-escuro.png"><img src="assets/telas/big-o-claro.png" alt="Aba Big O do editor, com o gráfico de operações de uma ordenação: quadrática com a entrada aleatória ou invertida e linear com a entrada já ordenada" width="410"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/telas/teste-de-mesa-escuro.webp"><img src="assets/telas/teste-de-mesa-claro.webp" alt="Teste de mesa do editor, com uma linha para cada mudança e a casa do vetor que mudou em destaque" width="410"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/telas/big-o-escuro.webp"><img src="assets/telas/big-o-claro.webp" alt="Aba Big O do editor, com o gráfico de operações de uma ordenação: quadrática com a entrada aleatória ou invertida e linear com a entrada já ordenada" width="410"></picture>
 </p>
 
 **Orientação a Objetos e Estruturas de Dados.** O editor gera o diagrama de classes a partir do código, e também os outros 13 diagramas da UML 2.5. Pilhas, filas, listas, árvores e grafos são desenhados na tela com `desenhar(valor)`.
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/telas/diagrama-escuro.png"><img src="assets/telas/diagrama-claro.png" alt="Diagrama de classes gerado do código, com uma interface, uma classe abstrata, duas classes que herdam dela e uma agregação" width="410"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/telas/arvore-escuro.png"><img src="assets/telas/arvore-claro.png" alt="Saída do editor com o desenho de uma árvore binária de busca de oito valores" width="410"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/telas/diagrama-escuro.webp"><img src="assets/telas/diagrama-claro.webp" alt="Diagrama de classes gerado do código, com uma interface, uma classe abstrata, duas classes que herdam dela e uma agregação" width="410"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/telas/arvore-escuro.webp"><img src="assets/telas/arvore-claro.webp" alt="Saída do editor com o desenho de uma árvore binária de busca de oito valores" width="410"></picture>
 </p>
 
 ## Na sala de aula
@@ -105,7 +115,7 @@ O professor escreve o nível da disciplina no topo do arquivo. Se o aluno usar a
 - **Livro-texto:** [29 capítulos](docs/livro/LEIA-ME.md), de Algoritmos 1 a Estruturas de Dados, com 355 exemplos testados.
 - **Exercícios:** [123 exercícios](exercicios/LEIA-ME.md) por disciplina e assunto, prontos para o corretor.
 - **Corretor:** [`gandr corrigir`](docs/testes-e-corretor.md) corrige as respostas da turma com um comando, e há modo prova e aviso de respostas parecidas.
-- **Turmas:** a [plataforma de turmas](docs/turmas.md) reúne contas, atividades e notas, e o [painel do professor](docs/painel-do-professor.md) mostra em quais exercícios a turma tem mais dificuldade.
+- **Turmas:** na [plataforma de turmas](docs/turmas.md), o professor publica exercícios com prazo e provas, manda avisos e exporta as notas para Excel, CSV ou PDF. O aluno entrega pelo editor e recebe a nota na hora. O [painel do professor](docs/painel-do-professor.md) mostra em quais exercícios a turma tem mais dificuldade, e os dados ficam no computador que roda a plataforma, na escola ou na faculdade.
 
 Quem já tem material em outra linguagem pode abrir programas de VisuAlg, Portugol Studio, outra linguagem e [mais nove](docs/dialetos.md). Quando a turma for para outra linguagem, o Gandr [traduz o programa](docs/traducao.md) para Python, JavaScript ou Java.
 
@@ -125,8 +135,8 @@ Os 11 programas de [`benchmarks/`](benchmarks) fazem a mesma coisa nas três lin
 - **Para aprender:** [livro-texto](docs/livro/LEIA-ME.md), [exemplos](exemplos) e [banco de exercícios](exercicios/LEIA-ME.md).
 - **Para ensinar:** [testes e corretor](docs/testes-e-corretor.md), [turmas](docs/turmas.md) e [painel do professor](docs/painel-do-professor.md).
 - **A linguagem:** [recursos](docs/recursos.md), [especificação](docs/especificacao.md), [gramática](gramatica/gandr.ebnf), [dialetos](docs/dialetos.md) e [tradução](docs/traducao.md).
-- **As ferramentas:** [linha de comando](docs/linha-de-comando.md), [compilação](docs/compilacao.md), [pacotes](docs/pacotes.md), [editor web](web/LEIA-ME.md), [app de computador](desktop/LEIA-ME.md), [outros editores](editores/LEIA-ME.md) e [Linguist](docs/linguist.md).
-- **O projeto:** [mudanças de cada versão](CHANGELOG.md), [o que cada fase entregou](docs/recursos.md#o-que-cada-fase-entregou) e [conformidade](conformidade), com 773 programas que fixam o comportamento da linguagem.
+- **As ferramentas:** [linha de comando](docs/linha-de-comando.md), [compilação](docs/compilacao.md), [pacotes](docs/pacotes.md), [editor web](web/LEIA-ME.md), [app de computador](desktop/LEIA-ME.md), [Assistir e mascotes em outra página](web/imersivo/LEIA-ME.md), [outros editores](editores/LEIA-ME.md) e [Linguist](docs/linguist.md).
+- **O projeto:** [mudanças de cada versão](CHANGELOG.md), [compatibilidade entre versões](docs/compatibilidade.md), [o que cada fase entregou](docs/recursos.md#o-que-cada-fase-entregou) e [conformidade](conformidade), com 773 programas que fixam o comportamento da linguagem.
 
 <details>
 <summary><b>Comandos mais usados</b></summary>
@@ -179,28 +189,34 @@ gandr/
 │  ├─ gandr_semantica/      nomes, tipos, níveis por disciplina e assinaturas da biblioteca
 │  ├─ gandr_bytecode/       instruções da máquina virtual e o desmontador
 │  ├─ gandr_compilador/     árvore verificada para bytecode
-│  ├─ gandr_vm/             máquina virtual de pilha
+│  ├─ gandr_vm/             máquina virtual
+│  ├─ gandr_nativo/         código de máquina para as funções e os laços que rodam muitas vezes
 │  ├─ gandr_padrao/         funções e métodos embutidos, módulos padrão e o módulo testes
+│  ├─ gandr_padrao_gandr/   os módulos estruturas e algoritmos, escritos em Gandr
 │  ├─ gandr_dialetos/       tradução de VisuAlg, Portugol Studio, outra linguagem e mais nove dialetos
 │  ├─ gandr_tradutores/     tradução do Gandr para Python, JavaScript e Java
+│  ├─ gandr_c/              tradução do Gandr para C, usada pelo gandr compilar --para c
 │  ├─ gandr_formatador/     o formatador
 │  ├─ gandr_diagramas/      diagramas de classes, fluxogramas e UML 2.5
 │  ├─ gandr_pacotes/        manifesto, versões, resolução, trava, registro e tar.gz dos pacotes
+│  ├─ gandr_turmas/         a plataforma de turmas: contas, atividades, notas e painel do professor
 │  ├─ gandr_cli/            o comando `gandr`: rastreio, testes, corretor, LSP e DAP
 │  ├─ gandr_web/            o núcleo do editor: WebAssembly no navegador, nativo no app
 │  └─ gandr_ponte/          o núcleo nativo por linhas JSON (testes de paridade com o WebAssembly)
 ├─ desktop/                 o app de computador (Tauri 2), com o próprio workspace
-├─ web/                     o editor web (site estático; a interface fica em web/ui, montada com Vite)
+├─ web/                     o editor web (site estático; a interface, o Assistir e os mascotes ficam em web/ui)
+├─ site/proposta/           a página do Gandr na internet
 ├─ editores/                gramática tree-sitter e pacotes para VS Code, Neovim, Helix, Zed, JetBrains, Sublime Text e Emacs
 ├─ terceiros/compat/       testes da outra linguagem e dos seus dialetos, com a licença MIT original
 ├─ conformidade/            programas com a saída e as mensagens esperadas
+├─ compatibilidade/         programas da 1.0 que precisam dar o mesmo resultado em toda versão 1.x
 ├─ exemplos/                programas de exemplo, testados
 ├─ gramatica/gandr.ebnf     gramática formal completa (EBNF)
 ├─ docs/especificacao.md    especificação completa da linguagem
-└─ assets/                  logo e o script que a gera
+└─ assets/                  logo, a abertura com os mascotes, as telas deste README e os scripts que geram tudo
 ```
 
-Um programa passa por texto, tokens, árvore sintática, árvore verificada (com tipos e escopos resolvidos), bytecode e execução na máquina virtual. Cada etapa produz diagnósticos no mesmo formato, e a execução só começa quando não há erros. Como o projeto não usa bibliotecas externas, a compilação é rápida e o mesmo código roda no navegador via WebAssembly. Só o app de computador usa bibliotecas de terceiros (o Tauri, e para a ajuda da IA o reqwest e o keyring), e por isso fica num workspace à parte.
+Um programa passa por texto, tokens, árvore sintática, árvore verificada (com tipos e escopos resolvidos), bytecode e execução na máquina virtual. Cada etapa produz diagnósticos no mesmo formato, e a execução só começa quando não há erros. A linguagem inteira, do texto à máquina virtual, não usa bibliotecas externas, e o mesmo código roda no navegador via WebAssembly. Três partes usam: o código nativo (Cranelift), a plataforma de turmas (SQLite e Argon2) e o app de computador (Tauri e outras), que fica num workspace à parte.
 
 </details>
 

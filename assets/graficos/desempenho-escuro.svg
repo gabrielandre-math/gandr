@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="594" viewBox="0 0 880 594" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<style>text{paint-order:stroke;stroke:#0d1117;stroke-width:3px;stroke-linejoin:round}</style>
 <rect x="132" y="18" width="14" height="8" rx="2" fill="#4a4843"/>
 <text x="152" y="26" font-size="13" fill="#a19e95">Python 3.13</text>
 <rect x="252" y="18" width="14" height="8" rx="2" fill="#8f8c84"/>
