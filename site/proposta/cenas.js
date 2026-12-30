@@ -1023,12 +1023,12 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const noCodigo = (y, txt, i = 0) => { let x = -1; for (let j = 0; j <= i; j++) x = codigo[y].indexOf(txt[j], x + 1); return { x: cx0 + (x + txt[i].length / 2) * fs * 0.6, y: cy0 + (y + 0.5) * lh }; };
     // ao lado da mão, sem encostar no corpo; no celular, onde eles ficam juntos, por cima dos vizinhos
     const perto = (a, lado, q = 1.25) => { const m = apoioDe(a)[lado], l = lado === 'direita' ? 1 : -1; return { x: m.x + l * tb * (estreita() ? 0.3 : q), y: estreita() ? a.casa.chao - a.casa.h * 1.42 : m.y }; };
-    // a nota sai da lista, cai na cabeça do Broto, atravessa com ele e vai para a mão do Astro
+    // a nota sai da lista para o lado, cai fora do programa na cabeça do Broto, atravessa com ele e vai para a mão do Astro
     if (n >= 0 && !fim && u < 0.7) {
       const cabeca = apoioDe(broto).topo, mao = perto(astro, 'esquerda'), gomo = TURMA[4].casa, passa = Math.sin(vai(broto.s.x, gomo.x - Math.min(gomo.h * 1.25, gomo.x - broto.casa.x), Math.min(gomo.x + gomo.h * 1.1, ENTREGA[+estreita()] * W)) * Math.PI) ** 0.5;
       // enquanto ele passa por baixo do Gomo, a nota passa por cima
       const nota = { x: cabeca.x, y: Math.min(cabeca.y, broto.casa.chao - broto.casa.h * 1.02) - tb - passa * (gomo.h * 1.22 - broto.casa.h) };
-      const p = u < 0.13 ? voa(noCodigo(1, notas, n), nota, mole(vai(u, 0, 0.13)) , lh * 0.3) : u < 0.44 ? nota : voa(nota, mao, mole(vai(u, 0.44, 0.56)), lh * 0.9);
+      const l = noCodigo(1, notas, n), p = u < 0.13 ? { x: entre(l.x, nota.x, mole(vai(u, 0, 0.06))), y: entre(l.y, nota.y, vai(u, 0.045, 0.13) ** 2) } : u < 0.44 ? nota : voa(nota, mao, mole(vai(u, 0.44, 0.56)), lh * 0.9);
       porFicha(fNota, notas[n], p, u > 0.58 ? 1 - vai(u, 0.6, 0.69) : 1); emJogo = p;
     } else porFicha(fNota, '', null);
     // o peso sai da Pilha e vai para a outra mão
@@ -1090,7 +1090,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     fora.forEach((a, i) => {
       a.vaga = i;
       const linha2 = em && i > 4, n = em ? (linha2 ? 4 : 5) : 9, j = linha2 ? i - 5 : i, h = em ? W * 0.155 : H * 0.17;
-      a.fila = { x: em ? W * ((j + 0.5 + (linha2 ? 0.5 : 0)) / 5) : W * (0.5 + ((j - (n - 1) / 2) / n) * 0.92), y: em ? H * (linha2 ? 0.945 : 0.845) : H * 0.955 - Math.abs(j - 4) * -H * 0.004, e: h / altura(a) };
+      a.fila = { x: em ? W * ((j + 0.5 + (linha2 ? 0.5 : 0)) / 5) : W * (0.5 + ((j - (n - 1) / 2) / n) * 0.92), y: em ? H * (linha2 ? 0.945 : 0.845) : H * (Math.abs(j - 4) < 2 ? 1 : 0.955 + Math.abs(j - 4) * 0.004), e: h / altura(a) };
     });
   }
   const camera = (t) => {
@@ -1673,7 +1673,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     else if (t >= 1.2) {
       const longe = 5.2 * ch, x0 = fim();
       if (t < 1.36) z = { ...nasce, h: hz * (0.42 + 0.2 * mole(vai(t, 1.2, 1.3))), acao: ['pousar', 0.3 + 0.7 * vai(t, 1.2, 1.36), {}] };
-      else if (t < 1.56) { const k = vai(t, 1.36, 1.56), j = trajeto(k); z = { x: entre(nasce.x, x0 + longe, j.x), y: entre(nasce.y, base(laco), j.x) - fs * 0.7 * j.y, h: hz * (0.62 + 0.38 * mole(k)), acao: ['saltar', k, { lado: 1 }] }; }
+      else if (t < 1.56) { const k = vai(t, 1.36, 1.56), j = trajeto(k); z = { x: entre(nasce.x, x0 + longe, j.x), y: entre(nasce.y, base(laco), mole(vai(j.x, 0.3, 1))) - fs * 0.25 * j.y, h: hz * (0.62 + 0.38 * mole(vai(k, 0.62, 1))), acao: ['saltar', k, { lado: 1 }] }; }
       else if (t < 1.96) { const k = vai(t, 1.62, 1.96), q = k * k, x = x0 + longe * (1 - q); z = { x, y: base(laco), h: hz, acao: k > 0 ? ['rolar', q, { lado: -1 }] : ['pousar', vai(t, 1.56, 1.62), {}], gira: longe }; }
       else if (t < 2.2) { const k = vai(t, 1.96, 2.2); z = { x: x0 + ch * 1.1 * arco(Math.min(1, k * 1.2)), y: base(laco) - fs * 0.5 * arco(Math.min(1, k * 1.6)), h: hz, acao: ['levar', k, { lado: -1, forca: 1.2 }] }; }
       else if (t < 2.86 || t > 3.5) z = { x: x0, y: base(laco), h: hz, acao: t > 3.5 && t < 3.8 ? ['saltar', vai(t, 3.5, 3.8), { cara: 'feliz', forca: 0.8 }] : ['pousar', 1, { cara: 'feliz' }] };
