@@ -1340,51 +1340,102 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   };
 }
 
-/* ==================================================================== erro */
+/* ==================================================================== erro
+   O Mais fica no lugar do sinal de + e tenta juntar o texto com o número. Os dois encostam nele e se soltam, duas vezes.
+   Depois ele faz o que o Gandr sugere: puxa `idade` para dentro das aspas, leva a aspa que fechava o texto para o fim da
+   linha e vai sentar no fim da linha de cima. Tudo sai da hora da cena: rolar para trás desfaz na ordem contrária. */
 {
-  const sec = $('#erro'), cx = $('#erro-codigo');
+  const sec = $('#erro'), quadra = $('.quadra', sec), cx = $('#erro-codigo'), mundo = $('.mundo', sec);
   const [l1, l2] = DADOS.idade.split('\n'), certa = DADOS.idadeCerta.split('\n')[1];
   const m = /^(escreva\()("[^"]*")( )(\+)( )(\w+)(\);)$/.exec(l2);
   const isto = [...DADOS.idadeErro.matchAll(/isto é \w+/g)].map((x) => x[0]); // na ordem em que o Gandr escreve: o da direita, o da esquerda
-  cx.innerHTML = `<div class="erro-linha" data-l="1"><b>1</b>${colorir(l1)}</div><div class="erro-linha" data-l="2"><b>2</b><span class="errada">${colorir(m[1])}<span class="pedaco">${colorir(m[2])}<i class="risco"></i><i class="rotulo">${isto[1]}</i></span> <span class="mais">+</span> <span class="pedaco">${esc(m[6])}<i class="risco"></i><i class="rotulo">${isto[0]}</i></span>${esc(m[7])}</span></div><div class="erro-certa">${colorir(certa)}</div>`;
+  const sob = (i) => `<i class="risco"></i><i class="rotulo">${i}</i>`;
+  cx.innerHTML = `<div class="erro-linha" data-l="1"><b>1</b><span class="erro-l1">${colorir(l1)}</span></div><div class="erro-linha" data-l="2"><b>2</b><span class="errada">${colorir(m[1])}<span class="pedaco texto">${colorir(m[2])}${sob(isto[1])}</span> <span class="mais">+</span> <span class="pedaco numero">${esc(m[6])}${sob(isto[0])}</span>${esc(m[7])}</span></div><div class="erro-certa" aria-hidden="true">${colorir(certa)}</div>`;
   $$('.rotulo, .risco', cx).forEach((e) => { e.style.fontStyle = 'normal'; });
+  // a aspa que fecha o texto se solta dele; ${ e } entram quando `idade` já está no lugar
+  const texto = $('.texto', cx), numero = $('.numero', cx), sinal = $('.mais', cx), errada = $('.errada', cx), arrumada = $('.erro-certa', cx);
+  { const e = [...texto.childNodes].find((n) => /"$/.test(n.textContent)); let n = e; while (n.nodeType !== 3) n = n.lastChild; n.data = n.data.slice(0, -1); const a = document.createElement('span'); a.className = 'aspa'; a.textContent = '"'; n.after(a); }
+  const partida = [...arrumada.childNodes].find((n) => /"$/.test(n.textContent)), pousada = document.createElement('span');
+  { let n = partida; while (n.nodeType !== 3) n = n.lastChild; n.data = n.data.slice(0, -1); pousada.textContent = '"'; n.after(pousada); }
+  const aspa = $('.aspa', cx), letras = l1.length, daAspa = m[1].length + m[2].length - 1, doMais = daAspa + 2, doNumero = doMais + 2, daFim = m[1].length + certa.slice(m[1].length).lastIndexOf('"');
   const p = (n) => $(`[data-erro="${n}"]`, sec);
   p('msg').innerHTML = `${crases(/erro\[E2001\]: (.+)/.exec(DADOS.idadeErro)[1]).replace(/^o/, 'O')}. O programa não foi executado.`;
   p('dica').innerHTML = `Sugestão do Gandr: ${crases(/sugestão: (.+)/.exec(DADOS.idadeErro)[1])}.`;
   p('saida').textContent = DADOS.idadeSaida;
-  const tl = linhaDoTempo(sec, () => cx.classList.toggle('arrumado', tl.time() > 1.66));
-  tl.to($$('.risco', cx), { scaleX: 1, duration: 0.22, stagger: 0.08, ease: 'power2.out' }, 0.72);
-  $$('.rotulo', cx).forEach((e, i) => { e.ini = { o: 0, y: 0 }; e.unidade = 'px'; mover(tl, e, 0.82 + i * 0.1, 0.18, { o: 1, y: 0 }, { o: 0, y: calmo ? 0 : -8 }); });
-  falar(tl, p('msg'), 0.85, 1.4);
-  falar(tl, p('dica'), 1.4, 2.0);
-  falar(tl, p('saida'), 2.1);
-  const mais = $('.mais', cx), mundo = $('.mundo', sec), perto = (z, cy) => (W) => { const l = lugarEm(cx, mundo), fs = parseFloat(getComputedStyle(cx).fontSize); return { x: l.x, y: l.y + fs * 2.85, z: estreita() ? 1 : z, em: [l.x / W, cy] }; };
-  viagem(sec, tl, [[0, 0], [0.45, 0.5, perto(1.42, 0.56)], [2.0, 0.5]]);
+
+  /* as horas da cena */
+  const NASCE = 0.6, T1 = [0.84, 1.2], T2 = [1.28, 1.68], CANSA = 1.7, LEVANTA = 2.12, PUXA = 2.2, SOBE = 2.36, LARGA = 2.62, PRONTO = 2.76, SENTA = 3.02;
+  const vai = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), mole = (k) => k * k * (3 - 2 * k), volta = (k) => (k <= 0 || k >= 1 ? 0 : Math.exp(-4.2 * k) * Math.cos(k * 15)), arco = (k) => 4 * k * (1 - k);
+  // uma tentativa: ele puxa os dois lados, segura tremendo, e os dois escapam. Dá quanto os pedaços chegaram perto (1) ou foram jogados para fora (menos que 0)
+  const tenta = (t, [a, b], f) => { const k = vai(t, a, b); return k <= 0 || k >= 1 ? 0 : (k < 0.42 ? mole(k / 0.42) : k < 0.6 ? 1 + 0.05 * Math.sin(k * 210) : -volta((k - 0.6) / 0.4) * 0.8) * f; };
+  const tl = linhaDoTempo(sec);
+  for (const [q, d] of [[T1[0] + 0.216, 1], [LEVANTA, 0]]) tl.to($$('.risco', cx), { scaleX: d, duration: d ? 0.14 : 0.1, stagger: d ? 0.05 : 0, ease: 'power2.out' }, q);
+  $$('.rotulo', cx).forEach((e, i) => { e.ini = { o: 0, y: 0 }; e.unidade = 'px'; mover(tl, e, T1[0] + 0.24 + i * 0.05, 0.14, { o: 1, y: 0 }, { o: 0, y: calmo ? 0 : -8 }); mover(tl, e, LEVANTA, 0.08, { o: 0 }); });
+  falar(tl, p('msg'), T2[0] + 0.24, LEVANTA - 0.05);
+  falar(tl, p('dica'), LEVANTA - 0.05, PRONTO + 0.12);
+  falar(tl, p('saida'), PRONTO + 0.18);
+  const perto = (z, cy) => (W) => { const l = lugarEm(cx, mundo), fs = parseFloat(getComputedStyle(cx).fontSize); return { x: l.x, y: l.y + fs * 2.85, z: estreita() ? 1 : z, em: [l.x / W, estreita() ? 0.58 : cy] }; };
+  viagem(sec, tl, [[0, 0], [0.4, 0.45, perto(1.42, 0.66)], [PRONTO + 0.1, 0.5]]);
   alvos.erro = () => {
     const t = tl.time(), r = cx.getBoundingClientRect(), fs = parseFloat(getComputedStyle(cx).fontSize), d = estreita() ? 11 : 16;
-    if (t > 2.1) { const s = p('saida').getBoundingClientRect(); return { x: s.left + Math.min(s.width, p('saida').textContent.length * 0.6 * parseFloat(getComputedStyle(p('saida')).fontSize)) + d * 1.6, y: s.top + s.height / 2, d, cor: VERDE }; }
-    if (t > 0.5 && t < 0.72) { const a = mais.getBoundingClientRect(); return { x: a.left + a.width / 2, y: a.top + a.height * (estreita() ? 0.02 : 0.16), d, cor: t > 0.68 ? CORAL : VERDE }; }
+    if (t > PRONTO + 0.18) { const s = p('saida').getBoundingClientRect(); return { x: s.left + Math.min(s.width, p('saida').textContent.length * 0.6 * parseFloat(getComputedStyle(p('saida')).fontSize)) + d * 1.6, y: s.top + s.height / 2, d, cor: VERDE }; }
     return { x: r.left - (estreita() ? 6.5 : 26), y: r.top + r.height * (t < 0.25 ? 0.25 : 0.75), d: estreita() ? 8 : d, cor: VERDE };
   };
-}
 
-/* o sinal de + é quem não funciona ali: o Mais sai dele, olha para o texto e para o número, e só sossega com o conserto */
-{
-  const sec = $('#erro'), quadra = $('.quadra', sec), cx = $('#erro-codigo'), lente = quadra.lente, tl = ScrollTrigger.getAll().find((s) => s.trigger === sec).animation, quem = COMPANHIA.ator(lente, 'mais', { z: 6 });
-  const sinal = $('.mais', cx), pedacos = $$('.pedaco', cx), saida = $('[data-erro="saida"]', sec);
+  const quem = COMPANHIA.ator(mundo, 'mais', { z: 6 }); // no mesmo plano do código, para a câmera levar os dois
+  const poe = (e, css) => { if (e.dito !== css) e.style.transform = e.dito = css; };
   gsap.ticker.add(() => {
-    const t = tl.time(), agora = performance.now();
-    if (quadra.classList.contains('longe')) { if (quem.dentro) quem.andar(null, agora); return; }
+    const t = tl.time();
+    if (quadra.classList.contains('longe')) { quem.por(null); return; }
     COMPANHIA.motor();
-    if (t < 0.7) { quem.andar(null, agora); return; }
-    const b = lente.getBoundingClientRect(), k = b.width / lente.offsetWidth || 1, r = sinal.getBoundingClientRect(), z = r.height / (sinal.offsetHeight || 1) / k, fs = parseFloat(getComputedStyle(cx).fontSize) * z;
-    const x = (r.left + r.width / 2 - b.left) / k, y = (r.top - b.top) / k, h = r.height / k;
-    quem.andar({ x, chao: y - fs * (estreita() ? 0.42 : 0.2), h: fs * 1.36 }, agora, { x, y: y + h * 0.72, h: fs * 0.5 });
-    if (t < 0.86) quem.papel('sai', 'preocupado', 'surpreso');
-    else if (t < 1.68) quem.papel('erro', 'preocupado');
-    else if (t < 2.14) quem.papel('certo', 'parado', 'comemora');
-    else quem.papel('fim', 'parado', 'orgulhoso');
-    quem.olha(t < 0.95 ? null : t < 1.68 ? pedacos[Math.floor(t * 3.2) % 2] ?? sinal : t > 2.2 ? saida : cx);
+    const fs = parseFloat(getComputedStyle(cx).fontSize), ch = fs * 0.6, L = lugarEm(cx, mundo), base = (n) => L.y + fs * (1.9 * n + 1.29), col = (c) => L.x + c * ch;
+    const lig = !!quem.m, H = fs * (estreita() ? 2.3 : 2.2);
+
+    // os pedaços da linha
+    const pu = calmo ? 0 : tenta(t, T1, 1) + tenta(t, T2, 1.15), perto = pu * 0.3 * fs;
+    const desliza = calmo ? 0 : mole(vai(t, PUXA, SOBE)), nLugar = daAspa + 2 - doNumero; // `idade` anda duas letras para a esquerda
+    const pronto = t >= (calmo ? LEVANTA : PRONTO);
+    errada.style.opacity = pronto ? 0 : 1; pousada.style.opacity = +pronto; arrumada.style.opacity = calmo ? +pronto : vai(t, LARGA + 0.02, LARGA + 0.08);
+    // na linha certa, só `${` e `}` ainda não estavam na tela: o resto está exatamente por baixo do que já se vê
+    poe(texto, perto ? `translateX(${perto.toFixed(2)}px)` : '');
+    poe(numero, perto || desliza ? `translateX(${(-perto + nLugar * desliza * ch).toFixed(2)}px)` : '');
+    sinal.style.opacity = t >= NASCE && lig ? 0 : 1;
+
+    if (t < NASCE) { quem.por(null); poe(aspa, ''); return; }
+    // o corpo
+    const casa = { x: col(doMais + 0.5), y: base(1) - fs * 0.2 }, topo = { x: col(daAspa + 4.5), y: base(1) - fs * 0.94 }, banco = { x: col(letras) + H * 0.62, y: base(0) };
+    let x = casa.x, y = casa.y, sx = 1, sy = 1, r = 0, h = H;
+    if (!calmo) {
+      const n = vai(t, NASCE, NASCE + 0.2);
+      h = H * (0.28 + 0.72 * (1 - Math.exp(-5 * n) * Math.cos(n * 9)));
+      if (pu > 0) { sx = 1 - 0.13 * pu; sy = 1 + 0.1 * pu; } else { sx = 1 - 0.24 * pu; sy = 1 + 0.2 * pu; }
+      const solta = (T) => { const k = vai(t, T[0] + (T[1] - T[0]) * 0.6, T[1]); return k > 0 && k < 1 ? arco(Math.min(1, k * 1.7)) * 0.34 : 0; };
+      y -= fs * (solta(T1) + solta(T2) * 1.3);
+      const c = mole(vai(t, CANSA, CANSA + 0.1)) * (1 - mole(vai(t, LEVANTA, LEVANTA + 0.07)));
+      sy *= 1 - 0.08 * c; sx *= 1 - 0.03 * c; y -= 0.18 * fs * c; x -= 0.16 * fs * c;
+      // puxa `idade`: o corpo vai para trás com o peso
+      const q = vai(t, PUXA - 0.04, SOBE), forca = q > 0 && q < 1 ? Math.sin(q * Math.PI) : 0;
+      r -= 0.2 * forca; x += -0.4 * fs * desliza;
+      // sobe em `idade` com a aspa e salta para o fim da linha
+      const a = vai(t, SOBE - 0.07, SOBE + 0.08), b = vai(t, SOBE + 0.13, LARGA), s = vai(t, PRONTO + 0.02, SENTA);
+      const salto = (de, ate, k, alto) => { const u = Math.min(1, k / 0.86); x = entre(de.x, ate.x, u); y = entre(de.y, ate.y, u) - alto * arco(u); const v = 1 - 2 * u; if (k > 0 && k < 0.86) { sy = 1 + 0.16 * Math.abs(v); sx = 1 - 0.12 * Math.abs(v); r = 0.16 * v * Math.sign(ate.x - de.x) * -1; } else if (k >= 0.86) { const w = Math.sin(((k - 0.86) / 0.14) * Math.PI); sy = 1 - 0.2 * w; sx = 1 + 0.16 * w; r = 0; } };
+      const meio = { x: topo.x - ch, y: topo.y }, fim = { x: topo.x + ch * 0.7, y: topo.y };
+      if (a > 0) salto({ x: casa.x - 0.36 * fs, y: casa.y }, meio, a, fs * 0.4);
+      if (b > 0) salto(meio, fim, b, fs * 0.3);
+      if (s > 0) salto(fim, banco, s, fs * 0.45);
+      const j = mole(vai(t, SENTA, SENTA + 0.1)); if (j) { sy = 1 - 0.07 * j; sx = 1 + 0.05 * j; }
+    } else if (pronto) { x = banco.x; y = banco.y; } else { x -= 0.1 * fs; y -= 0.2 * fs; }
+    quem.por({ x, chao: y, h, cabe: H * 1.45, sx, sy, r });
+    // a aspa vai na cabeça dele e desce no fim da linha
+    if (calmo) poe(aspa, ''); else {
+      const pega = mole(vai(t, SOBE - 0.1, SOBE)), solta = vai(t, LARGA - 0.02, PRONTO - 0.04), de = { x: col(daAspa + 0.5), y: 0 }, cab = { x: x + Math.sin(r) * h, y: y - quem.altura - fs * 0.1 - (base(1) - fs * 0.45) }, fim = { x: col(daFim + 0.5), y: 0 };
+      const ax = entre(entre(de.x, cab.x, pega * pega), fim.x, 1 - (1 - solta) ** 2), ay = entre(entre(de.y, cab.y, 1 - (1 - pega) ** 2), fim.y, solta * solta);
+      poe(aspa, pega ? `translate(${(ax - de.x).toFixed(2)}px,${ay.toFixed(2)}px)` : '');
+    }
+    // a cara
+    const [nome, humor, gesto] = t < T1[0] ? ['nasce', 'parado', 'surpreso'] : t < T1[0] + 0.21 ? ['forca', 'preocupado'] : t < T2[0] ? ['solta', 'preocupado', 'surpreso'] : t < T2[0] + 0.24 ? ['forca2', 'preocupado'] : t < LEVANTA ? ['cansa', 'preocupado'] : t < PRONTO ? ['faz', 'parado', 'surpreso'] : t < SENTA ? ['vai', 'parado'] : ['fim', 'parado', 'orgulhoso'];
+    quem.papel(nome, humor, gesto);
+    quem.olha(t < T1[0] ? cx : t < CANSA ? (Math.floor(t * 9) % 2 ? texto : numero) : t < LEVANTA ? p('msg') : t < LARGA ? numero : t < SENTA ? arrumada : p('saida'));
   });
 }
 

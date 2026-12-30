@@ -45,6 +45,24 @@ window.COMPANHIA = (() => {
         cv.style.transform = `translate(${(s.x - lado / 2).toFixed(2)}px,${(s.y - s.h / 2 - lado / 2).toFixed(2)}px) rotate(${s.r.toFixed(4)}rad) scale(${(1 + s.am).toFixed(4)},${(1 - s.am).toFixed(4)})`;
         cv.style.visibility = 'visible';
       },
+      /** Põe o ator direto numa pose, sem mola: { x, chao, h, r, sx, sy }. É a rolagem que manda, e a mesma hora dá sempre o mesmo desenho. */
+      por(p) {
+        if (!p) { if (dentro) { dentro = false; cv.style.visibility = 'hidden'; } return; }
+        if (!M) { motor(); return; }
+        if (!m) m = M.criar(cv, { quem, seguir, sombra: false, folga: 1.6 });
+        dentro = true;
+        const f = M.ficha(m.quem), quer = Math.ceil((p.cabe ?? p.h) * 2.5), { r = 0, sx = 1, sy = 1 } = p, mudou = quer !== lado;
+        if (mudou) { lado = quer; cv.style.width = cv.style.height = `${lado}px`; }
+        const e = Math.max(0.5, (p.cabe ?? p.h) / (f.alto - f.chao)), z = p.h / (p.cabe ?? p.h), alto = p.cabe ?? p.h;
+        m.op.folga = lado / (2.1 * e); m.op.salto = 0.25;
+        if (calmo) { const q = `${m.expressao} ${p.h}`; if (mudou || q !== posou) { posou = q; m.posar(m.expressao); } } else if (mudou) m.desenhar();
+        cv.style.transformOrigin = `50% ${lado / 2 + alto / 2}px`;
+        cv.style.transform = `translate(${(p.x - lado / 2).toFixed(2)}px,${(p.chao - alto / 2 - lado / 2).toFixed(2)}px) rotate(${r.toFixed(4)}rad) scale(${(z * sx).toFixed(4)},${(z * sy).toFixed(4)})`;
+        cv.style.visibility = p.h > 1 ? 'visible' : 'hidden';
+        eu.altura = p.h * sy;
+        const ps = m.quadro?.corpo;
+        if (ps?.length) { let topo = Infinity; for (const q of ps) topo = Math.min(topo, q[1]); eu.altura = (lado / 2 + alto / 2 - topo * lado / cv.height) * z * sy; } // a altura desenhada, com o corpo esticado ou amassado
+      },
       /** O humor de agora e, na primeira vez em que esse momento chega, um gesto. */
       papel(nome, humor, gesto) { if (!m || nome === papel) return; papel = nome; m.humor(humor); if (gesto) m.gesto(gesto); },
       olha(alvo) { if (!m) return; if (!alvo) { if (eu.preso) m.olhar(); eu.preso = false; return; } eu.preso = true; m.olharPara(alvo.getBoundingClientRect?.() ?? { left: alvo.x, top: alvo.y, width: 0, height: 0 }); },
