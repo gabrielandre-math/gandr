@@ -2,6 +2,7 @@
 // página, sem depender de mais nada.
 import { fichaDe, porForma, QUEM, type Ficha, type Quem } from './formas';
 import { ACOES, SALTO, trajeto, type Acao, type OpcoesDaAcao } from './acoes';
+import { empurra, jogaBolinha, seBatem, seCumprimentam, seOlham } from './dupla';
 import { ehGesto, EXPRESSOES, type Expressao } from './jeitos';
 import { Mascote, reduzirMascotes, rostoDe, type Opcoes } from './motor';
 import { TURMA } from './turma';
@@ -17,6 +18,11 @@ function criar(canvas: HTMLCanvasElement, { estado, ...op }: Partial<Opcoes> & {
     trocar(q: string) { m.trocar(q as Quem); return eu; },
     falar(a: number, forte = false) { m.falar(a, forte); return eu; },
     acao(nome: Acao | null, k = 0, op: OpcoesDaAcao = {}) { m.acao(nome, k, op); return eu; },
+    fazer: (nome: Acao, segundos?: number, op?: OpcoesDaAcao) => m.fazer(nome, segundos, op),
+    ir: (x: number, y?: number, op?: Parameters<Mascote['ir']>[2]) => m.ir(x, y, op),
+    entrar: (op?: OpcoesDaAcao) => m.entrar(op),
+    sair: (op?: OpcoesDaAcao) => m.sair(op),
+    espiar: (op?: OpcoesDaAcao) => m.espiar(op),
     forma(de: string, para: string, k: number) { m.forma(de as Quem, para as Quem, k); return eu; },
     cor(hex?: string) { m.cor(hex); return eu; },
     apoios: () => m.apoios(),
@@ -38,4 +44,14 @@ const FICHAS = new Proxy({} as Record<string, Ficha>, {
   getOwnPropertyDescriptor: (_, q) => (QUEM.includes(q as Quem) ? { enumerable: true, configurable: true, value: fichaDe(q as Quem) } : undefined),
 });
 
-(globalThis as unknown as { Mascotes: unknown }).Mascotes = { criar, foto: rostoDe, FICHAS, TURMA, ESTADOS: EXPRESSOES, ACOES: Object.keys(ACOES), SALTO, trajeto, parar: reduzirMascotes };
+type Par = { m: Mascote };
+/** Cenas de dois. Cada uma avisa quando termina. */
+const dupla = {
+  olhar: (a: Par, b: Par) => seOlham(a.m, b.m),
+  cumprimentar: (a: Par, b: Par) => seCumprimentam(a.m, b.m),
+  empurrar: (a: Par, b: Par, px?: number) => empurra(a.m, b.m, px),
+  jogar: (a: Par, b: Par, vezes?: number) => jogaBolinha(a.m, b.m, vezes),
+  bater: (a: Par, b: Par) => seBatem(a.m, b.m),
+};
+
+(globalThis as unknown as { Mascotes: unknown }).Mascotes = { criar, foto: rostoDe, FICHAS, TURMA, ESTADOS: EXPRESSOES, ACOES: Object.keys(ACOES), SALTO, trajeto, dupla, parar: reduzirMascotes };

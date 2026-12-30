@@ -79,7 +79,7 @@
           else { lugar.classList.add('acordada'); lugar.querySelector('.ponto').appendChild(tela); }
         }
         if (p.reduzirAnimacoes) Mascotes.parar(true);
-        if (falhou) Mascotes.criar(tela, { quem: p.mascote in Mascotes.FICHAS ? p.mascote : 'broto', estado: estado, seguir: false, sobra: [0.22, 0.4] });
+        if (falhou) Mascotes.criar(tela, { quem: p.mascote in Mascotes.FICHAS ? p.mascote : 'broto', estado: estado, seguir: false, sobra: [0.34, 0.7] });
         else {
           // no escuro ele tem o verde claro do ponto da logo
           if (document.documentElement.dataset.tema === 'escuro') Mascotes.FICHAS['broto-da-logo'] = Object.assign({}, Mascotes.FICHAS.broto, { tinta: [52, 194, 127] });
