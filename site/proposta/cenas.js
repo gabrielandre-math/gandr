@@ -1024,13 +1024,14 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const noCodigo = (y, txt, i = 0) => { let x = -1; for (let j = 0; j <= i; j++) x = codigo[y].indexOf(txt[j], x + 1); return { x: cx0 + (x + txt[i].length / 2) * fs * 0.6, y: cy0 + (y + 0.5) * lh }; };
     // ao lado da mão, sem encostar no corpo; no celular, onde eles ficam juntos, por cima dos vizinhos
     const perto = (a, lado, q = 1.25) => { const m = apoioDe(a)[lado], l = lado === 'direita' ? 1 : -1; const cima = estreita() || a === astro; return { x: m.x + l * tb * (cima ? 0.3 : q), y: cima ? a.casa.chao - a.casa.h * 1.42 : m.y }; }; // o Broto ainda está ao lado do Astro: ali os números ficam por cima
-    // a nota sai da lista para o lado, desce entre o título e o programa e chega na cabeça do Broto, atravessa com ele e vai para a mão do Astro
+    const embaixo = cy0 + (codigo.length + 0.9) * lh; // onde nasce o número que não tem por onde passar ao lado do programa: assim ele não cruza as linhas
+    // a nota sai da lista para o lado, desce entre o título e o programa e chega na cabeça do Broto (no celular ela nasce embaixo do programa), atravessa com ele e vai para a mão do Astro
     if (n >= 0 && !fim && u < 0.7) {
       const cabeca = apoioDe(broto).topo, mao = perto(astro, 'esquerda'), gomo = TURMA[4].casa, passa = Math.sin(vai(broto.s.x, gomo.x - Math.min(gomo.h * 1.25, gomo.x - broto.casa.x), Math.min(gomo.x + gomo.h * 1.1, ENTREGA[+estreita()] * W)) * Math.PI) ** 0.5;
       // enquanto ele passa por baixo do Gomo, a nota passa por cima
       const nota = { x: cabeca.x, y: Math.min(cabeca.y, broto.casa.chao - broto.casa.h * 1.02) - tb - passa * (gomo.h * 1.22 - broto.casa.h) };
-      const l = noCodigo(1, notas, n), vao = estreita() ? nota.x : cx0 - fs * 2, p = u < 0.13 ? { x: entre(entre(l.x, vao, mole(vai(u, 0, 0.05))), nota.x, mole(vai(u, 0.075, 0.13))), y: entre(l.y, nota.y, vai(u, 0.035, 0.13) ** 1.5) } : u < 0.44 ? nota : voa(nota, mao, mole(vai(u, 0.44, 0.56)), lh * 0.9);
-      porFicha(fNota, notas[n], p, u > 0.58 ? 1 - vai(u, 0.6, 0.69) : 1); emJogo = p;
+      const l = noCodigo(1, notas, n), vao = cx0 - fs * 2, p = u < 0.13 ? estreita() ? { x: nota.x, y: entre(embaixo, nota.y, vai(u, 0.045, 0.13) ** 1.6) } : { x: entre(entre(l.x, vao, mole(vai(u, 0, 0.05))), nota.x, mole(vai(u, 0.075, 0.13))), y: entre(l.y, nota.y, vai(u, 0.035, 0.13) ** 1.5) } : u < 0.44 ? nota : voa(nota, mao, mole(vai(u, 0.44, 0.56)), lh * 0.9);
+      porFicha(fNota, notas[n], p, u > 0.58 ? 1 - vai(u, 0.6, 0.69) : estreita() ? vai(u, 0, 0.045) : 1); emJogo = p;
     } else porFicha(fNota, '', null);
     // o peso sai da Pilha e vai para a outra mão
     if (n >= 0 && !fim && u > 0.36 && u < 0.7) {
@@ -1047,7 +1048,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     {
       const am = apoioDe(mais), casa = { x: mais.casa.x, y: mais.casa.chao - mais.casa.h * 1.02 - tb }, mao = perto(mais, 'direita'), junto = { x: am.topo.x, y: am.topo.y - tb };
       let p = casa, z = 1, txt = n < 0 ? '0.0' : u < JUNTOU ? (n ? soma[n - 1] : '0.0') : soma[n];
-      if (n < 0) { const k = vai(t, RODA + 0.15, VOLTAS[0][0]); p = voa(noCodigo(3, ['0.0']), casa, mole(k), 0); z = vai(k, 0, 0.1); }
+      if (n < 0) { const k = vai(t, RODA + 0.15, VOLTAS[0][0]); p = { x: casa.x, y: entre(embaixo, casa.y, vai(k, 0.3, 1) ** 1.6) }; z = vai(k, 0, 0.3); }
       else if (fim) { const k = vai(t, DITA, DITA + 0.14); p = voa(casa, { x: balao.casa.x, y: balao.casa.chao - balao.casa.h * 1.25 }, mole(k), lh * 0.6); z = 1 - vai(k, 0.6, 1); }
       else if (u > 0.76) p = u < JUNTOU ? voa(casa, mao, mole(vai(u, 0.76, 0.825)), 0) : voa(junto, casa, vai(u, JUNTOU + 0.06, 1), 0);
       if (u >= JUNTOU && !fim) z = 1 + 0.45 * Math.sin(vai(u, JUNTOU, JUNTOU + 0.06) * Math.PI);
