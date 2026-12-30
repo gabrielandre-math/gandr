@@ -191,7 +191,7 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .em-pe .assiste-frase { font-size: clamp(19px, 1.7vw, 28px); min-height: 3.6em; }
 
 /* árvore: a cena ocupa a largura toda, e o título e a frase ficam embaixo */
-.no-alto .assiste-fala { position: absolute; left: var(--lado); right: var(--lado); bottom: calc(76px + 0.5vh); display: grid; grid-template: 'titulo linha' auto 'titulo frase' auto / minmax(0, 11fr) minmax(0, 9fr); gap: 0.6em 5vw; align-items: start; }
+.no-alto .assiste-fala { position: absolute; left: var(--lado); right: var(--lado); bottom: calc(76px + 3vh); display: grid; grid-template: 'titulo linha' auto 'titulo frase' auto / minmax(0, 11fr) minmax(0, 9fr); gap: 0.6em 5vw; align-items: start; }
 .no-alto h2 { grid-area: titulo; align-self: end; max-width: 13em; } .no-alto .assiste-linha { grid-area: linha; } .no-alto .assiste-frase { grid-area: frase; }
 
 /* grafo: o texto em cima e o bairro embaixo, na largura toda */
