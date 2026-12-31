@@ -117,7 +117,7 @@ O professor escreve o nível da disciplina no topo do arquivo. Se o aluno usar a
 - **Corretor:** [`gandr corrigir`](docs/testes-e-corretor.md) corrige as respostas da turma com um comando, e há modo prova e aviso de respostas parecidas.
 - **Turmas:** na [plataforma de turmas](docs/turmas.md), o professor publica exercícios com prazo e provas, manda avisos e exporta as notas para Excel, CSV ou PDF. O aluno entrega pelo editor e recebe a nota na hora. O [painel do professor](docs/painel-do-professor.md) mostra em quais exercícios a turma tem mais dificuldade, e os dados ficam no computador que roda a plataforma, na escola ou na faculdade.
 
-Quem já tem material em outra linguagem pode abrir programas de VisuAlg, Portugol Studio, outra linguagem e [mais nove](docs/dialetos.md). Quando a turma for para outra linguagem, o Gandr [traduz o programa](docs/traducao.md) para Python, JavaScript ou Java.
+Quem já tem material em outra linguagem pode abrir programas de VisuAlg, Portugol Studio e [mais dez](docs/dialetos.md). Quando a turma for para outra linguagem, o Gandr [traduz o programa](docs/traducao.md) para Python, JavaScript ou Java.
 
 ## Desempenho
 
@@ -193,7 +193,7 @@ gandr/
 │  ├─ gandr_nativo/         código de máquina para as funções e os laços que rodam muitas vezes
 │  ├─ gandr_padrao/         funções e métodos embutidos, módulos padrão e o módulo testes
 │  ├─ gandr_padrao_gandr/   os módulos estruturas e algoritmos, escritos em Gandr
-│  ├─ gandr_dialetos/       tradução de VisuAlg, Portugol Studio, outra linguagem e mais nove dialetos
+│  ├─ gandr_dialetos/       tradução de VisuAlg, Portugol Studio e mais dez dialetos
 │  ├─ gandr_tradutores/     tradução do Gandr para Python, JavaScript e Java
 │  ├─ gandr_c/              tradução do Gandr para C, usada pelo gandr compilar --para c
 │  ├─ gandr_formatador/     o formatador
@@ -207,7 +207,7 @@ gandr/
 ├─ web/                     o editor web (site estático; a interface, o Assistir e os mascotes ficam em web/ui)
 ├─ site/proposta/           a página do Gandr na internet
 ├─ editores/                gramática tree-sitter e pacotes para VS Code, Neovim, Helix, Zed, JetBrains, Sublime Text e Emacs
-├─ terceiros/compat/       testes da outra linguagem e dos seus dialetos, com a licença MIT original
+├─ terceiros/               programas de teste de outros projetos, com a licença original de cada um
 ├─ conformidade/            programas com a saída e as mensagens esperadas
 ├─ compatibilidade/         programas da 1.0 que precisam dar o mesmo resultado em toda versão 1.x
 ├─ exemplos/                programas de exemplo, testados
@@ -246,12 +246,6 @@ GANDR_ATUALIZAR=1 cargo test -p gandr_cli --test conformidade
 
 </details>
 
-## Relação com a outra linguagem
-
-A [outra linguagem](https://github.com/gabrielandre-math/gandr) é outra linguagem de programação em português, e a especificação do Gandr foi escrita depois de comparar as duas recurso por recurso, para cobrir tudo o que ela tem.
-
-O código do Gandr foi escrito do zero, em Rust, e funciona de outro jeito: confere os tipos antes de rodar e usa uma máquina virtual de bytecode, em vez de interpretar a árvore. Da outra linguagem só vieram programas de teste (dos dialetos VisuAlg e Portugol Studio e uma amostra dos testes do interpretador da própria outra linguagem), usados para conferir os tradutores: eles ficam em [`terceiros/compat`](terceiros/compat) com a licença MIT original e o aviso de direitos autorais da outros autores, registrados em [`NOTICE`](NOTICE).
-
 ## Licença
 
 Copyright (c) 2026 Gabriel André de Lima Silva.
@@ -265,7 +259,7 @@ Copyright (c) 2026 Gabriel André de Lima Silva.
 
 O nome Gandr e a logo não entram nessas licenças: uma versão modificada precisa usar outro nome.
 
-Partes de outros autores continuam com a licença delas: os programas de teste da outra linguagem (MIT) e as fontes (OFL). Elas estão no [NOTICE](NOTICE).
+Partes de outros autores, como programas de teste e fontes, continuam com a licença delas e estão no [NOTICE](NOTICE).
 
 A logo foi desenhada para o projeto e é gerada por [`assets/fonte/gerar_logo.py`](assets/fonte/gerar_logo.py). O nome usa a fonte Onest, distribuída sob a SIL Open Font License.
 
