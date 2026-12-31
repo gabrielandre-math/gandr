@@ -62,7 +62,7 @@ pub fn para_o_original(diags: &[Diagnostico]) -> Option<(Vec<Diagnostico>, Fonte
 }
 
 /// Se o arquivo é de um dialeto (pela diretiva `#dialeto` ou pela extensão:
-/// `.alg`, `.por`, `.compat`, `.pitu`, `.poti`...), devolve o código Gandr
+/// `.alg`, `.por`, `.pitu`, `.poti`...), devolve o código Gandr
 /// traduzido; senão, o próprio texto. Erros de tradução são
 /// mostrados no arquivo original, e os erros seguintes (de tipos e de
 /// execução) também, por [`no_dialeto`].
@@ -80,7 +80,7 @@ pub fn texto_gandr_no(
     let diretiva_ruim = gandr_dialetos::erro_da_diretiva(&texto);
     let Some(d) = escolhido
         .or_else(|| dialeto_do_arquivo(arquivo, &texto))
-        .or(diretiva_ruim.as_ref().map(|_| Dialeto::Compat))
+        .or(diretiva_ruim.as_ref().map(|_| Dialeto::VisuAlg))
     else {
         return Ok(texto);
     };

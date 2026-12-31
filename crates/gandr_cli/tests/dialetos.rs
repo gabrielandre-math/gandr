@@ -1,4 +1,4 @@
-//! Programas em VisuAlg, Portugol Studio e outra linguagem: os erros apontam para a
+//! Programas em VisuAlg e Portugol Studio: os erros apontam para a
 //! linha e o texto do arquivo original, não para o código traduzido.
 
 use std::path::PathBuf;
@@ -51,22 +51,12 @@ const PORTUGOL: &str = "programa
 }
 ";
 
-const COMPAT: &str = "// primeiro
-var a = 1
-
-
-var b = 0
-escreva(\"antes\")
-escreva(a \\ b)
-";
-
 #[test]
 fn erro_de_execucao_aponta_para_o_original() {
     let dir = pasta("execucao");
     for (arquivo, codigo, posicao, linha) in [
         ("c.alg", VISUALG, "c.alg:10:4", "c <- a \\ b"),
         ("d.por", PORTUGOL, "d.por:8:11", "escreva(a / b)"),
-        ("e.compat", COMPAT, "e.compat:7:", "escreva(a \\ b)"),
     ] {
         std::fs::write(dir.join(arquivo), codigo).unwrap();
         let s = gandr(&dir, &[arquivo]);

@@ -1,9 +1,9 @@
-//! Tradutor do Pituguês (`.pitu`, `.pitugues`): a outra linguagem com a sintaxe do
+//! Tradutor do Pituguês (`.pitu`, `.pitugues`): uma linguagem dinâmica com a sintaxe do
 //! Python, em que a indentação marca os blocos.
 //!
 //! O analisador léxico é o comum (com `#` como comentário) e os blocos vêm
 //! das marcas de recuo de [`crate::recuo`]. As expressões e as atribuições
-//! são as da outra linguagem, então a árvore é a mesma da outra linguagem e o emissor também.
+//! são as do [`crate::nucleo`], então a árvore e o emissor também.
 //!
 //! Como no Python, `x = 1` declara a variável na primeira atribuição. O
 //! tradutor descobre essas declarações depois da análise (veja
@@ -12,8 +12,8 @@
 //! desse bloco, porque no Gandr a variável de um bloco não existe fora dele.
 
 use crate::cursor::{Cursor, Falha, R};
-use crate::compat::{emitir, ex, juntar, Analisador, Classe, Ex, ExK, Metodo, ParamD, St, StK};
 use crate::lexico::{self, Config, Tok, TokK, FIM_RECUO, RECUO};
+use crate::nucleo::{emitir, ex, juntar, Analisador, Classe, Ex, ExK, Metodo, ParamD, St, StK};
 use crate::{recuo, Dialeto, Traducao};
 use gandr_diagnosticos::Span;
 use std::collections::HashSet;
@@ -835,7 +835,7 @@ fn blocos_mut(s: &mut St) -> Vec<&mut Vec<St>> {
 ///
 /// `conhecidos` são os nomes já declarados neste corpo; `de_fora`, os nomes
 /// visíveis de fora (globais, vistos de dentro de uma função): atribuir a
-/// eles muda a variável de fora, como na outra linguagem.
+/// eles muda a variável de fora.
 pub(crate) fn declarar_corpo(
     corpo: &mut Vec<St>,
     conhecidos: &mut HashSet<String>,

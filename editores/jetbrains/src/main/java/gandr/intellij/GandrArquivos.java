@@ -6,8 +6,8 @@ import org.jetbrains.annotations.Nullable;
 
 /** Extensões dos arquivos que o executável `gandr` entende. */
 public final class GandrArquivos {
-    /** O Gandr e os dialetos que ele traduz (VisuAlg, Portugol e outra linguagem). */
-    public static final Set<String> EXTENSOES = Set.of("gandr", "alg", "por", "compat");
+    /** O Gandr e os dialetos que ele traduz (VisuAlg e Portugol). */
+    public static final Set<String> EXTENSOES = Set.of("gandr", "alg", "por");
 
     private GandrArquivos() {}
 

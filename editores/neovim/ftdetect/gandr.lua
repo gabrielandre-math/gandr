@@ -4,6 +4,5 @@ vim.filetype.add({
     gandr = 'gandr',
     alg = 'visualg',
     por = 'portugol',
-    compat = 'compat',
   },
 })

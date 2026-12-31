@@ -2415,10 +2415,10 @@ export async function abrirTrechoNoEditor(titulo: string, arquivos: Arquivo[], e
 
 // ===== abrir e baixar arquivos ===============================================================
 
-const DIALETOS: Record<string, string> = { alg: 'visualg', por: 'portugol', compat: 'compat', egua: 'compat' };
+const DIALETOS: Record<string, string> = { alg: 'visualg', por: 'portugol' };
 
 export async function abrirArquivoDoComputador() {
-  const f = await escolherArquivo('.gandr,.txt,.csv,.tsv,.json,.md,.alg,.por,.compat,.egua');
+  const f = await escolherArquivo('.gandr,.txt,.csv,.tsv,.json,.md,.alg,.por');
   if (!f) return;
   try {
     if (exercicioAtual) fecharExercicio(true);
@@ -2429,7 +2429,7 @@ export async function abrirArquivoDoComputador() {
   }
 }
 
-/** O arquivo como Gandr: dialetos (VisuAlg, Portugol, outra linguagem) são traduzidos. */
+/** O arquivo como Gandr: dialetos (VisuAlg, Portugol) são traduzidos. */
 async function paraGandr(nomeArquivo: string, texto: string): Promise<{ nome: string; texto: string; aviso: string } | null> {
   const ext = (nomeArquivo.split('.').pop() || '').toLowerCase();
   const dialeto = DIALETOS[ext];

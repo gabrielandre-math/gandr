@@ -1,7 +1,6 @@
-//! Dialetos do Gandr: tradutores do VisuAlg, do Portugol Studio, da outra linguagem
-//! (e do Égua clássico), do Pituguês, do Potigol, do Calango, do Mapler, do
-//! Portugol IPT, do BIRL, do Prisma, do Tenda e do Guarani para código Gandr
-//! equivalente. O guia de cada um está em `docs/dialetos.md`.
+//! Dialetos do Gandr: tradutores do VisuAlg, do Portugol Studio, do
+//! Pituguês, do Potigol, do Calango, do Mapler, do Portugol IPT, do BIRL, do
+//! Prisma, do Tenda e do Guarani para código Gandr equivalente. O guia de cada um está em `docs/dialetos.md`.
 //!
 //! Cada tradutor lê o programa no dialeto original, aponta erros de sintaxe
 //! no próprio arquivo do aluno e, se estiver tudo certo, produz um programa
@@ -29,13 +28,13 @@ mod birl;
 mod calango;
 mod classico;
 mod cursor;
-mod compat;
 mod dinamica;
 mod emissor;
 mod guarani;
 mod ipt;
 mod lexico;
 mod mapler;
+mod nucleo;
 mod pitugues;
 mod portugol;
 mod potigol;
@@ -55,9 +54,7 @@ pub enum Dialeto {
     VisuAlg,
     /// Portugol Studio (`.por`).
     PortugolStudio,
-    /// outra linguagem (`.compat`) e Égua clássico (`.egua`).
-    Compat,
-    /// Pituguês, a outra linguagem com indentação no estilo do Python (`.pitu`, `.pitugues`).
+    /// Pituguês, com indentação no estilo do Python (`.pitu`, `.pitugues`).
     Pitugues,
     /// Potigol (`.poti`, `.potigol`).
     Potigol,
@@ -79,10 +76,9 @@ pub enum Dialeto {
 
 impl Dialeto {
     /// Todos os dialetos, na ordem em que aparecem na documentação.
-    pub const TODOS: [Dialeto; 12] = [
+    pub const TODOS: [Dialeto; 11] = [
         Dialeto::VisuAlg,
         Dialeto::PortugolStudio,
-        Dialeto::Compat,
         Dialeto::Pitugues,
         Dialeto::Potigol,
         Dialeto::Mapler,
@@ -99,7 +95,6 @@ impl Dialeto {
         match self {
             Dialeto::VisuAlg => "VisuAlg",
             Dialeto::PortugolStudio => "Portugol Studio",
-            Dialeto::Compat => "outra linguagem",
             Dialeto::Pitugues => "Pituguês",
             Dialeto::Potigol => "Potigol",
             Dialeto::Mapler => "Mapler",
@@ -117,7 +112,6 @@ impl Dialeto {
         match self {
             Dialeto::VisuAlg => "visualg",
             Dialeto::PortugolStudio => "portugol",
-            Dialeto::Compat => "compat",
             Dialeto::Pitugues => "pitugues",
             Dialeto::Potigol => "potigol",
             Dialeto::Mapler => "mapler",
@@ -135,7 +129,6 @@ impl Dialeto {
         match self {
             Dialeto::VisuAlg => &["alg"],
             Dialeto::PortugolStudio => &["por"],
-            Dialeto::Compat => &["compat", "egua"],
             Dialeto::Pitugues => &["pitu", "pitugues"],
             Dialeto::Potigol => &["poti", "potigol"],
             Dialeto::Mapler => &["mapler"],
@@ -159,7 +152,6 @@ impl Dialeto {
             .collect();
         let apelido = match n.as_str() {
             "portugolstudio" => Some(Dialeto::PortugolStudio),
-            "egua" | "eguaclassico" => Some(Dialeto::Compat),
             "portugolipt" | "portugolide" => Some(Dialeto::PortugolIpt),
             _ => None,
         };
@@ -346,7 +338,6 @@ fn traduzir_sem_ponto_e_virgula(d: Dialeto, nome: &str, texto: &str) -> Traducao
             let (p, diags) = portugol::analisar(texto);
             emitir(Sabor::Portugol, d, nome, &p, diags)
         }
-        Dialeto::Compat => compat::traduzir(nome, texto),
         Dialeto::Pitugues => pitugues::traduzir(nome, texto),
         Dialeto::Potigol => potigol::traduzir(nome, texto),
         Dialeto::Prisma => prisma::traduzir(nome, texto),

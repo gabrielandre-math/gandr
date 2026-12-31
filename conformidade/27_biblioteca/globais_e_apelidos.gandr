@@ -1,4 +1,4 @@
-// Funções globais da seção 11.1 e os apelidos da outra linguagem.
+// Funções globais da seção 11.1 e os apelidos.
 escreva(logico(1), logico(0), logico("sim"), logico("Não"), logico("verdadeiro"));
 escreva(tupla([1, 2, 3]), tupla([]).tamanho());
 var d = dicionario([("um", 1), ("dois", 2)]);
@@ -17,7 +17,7 @@ escreva(encontrar(v, x => x > 100), encontrarIndice(v, x => x > 100));
 paraCada(["a", "b"], funcao(x: texto) { escreva("item", x); });
 escreva(inverter([1, 2, 3]), inverter("roma"), inverter((1, "a")));
 escreva(tamanho(conjunto([1, 2, 2, 3])));
-// apelidos da outra linguagem
+// apelidos
 escreva(filtrarPor(v, x => x % 2 == 1), incluido(v, 8), incluido(v, 2));
 escreva(primeiroEmCondicao(v, x => x < 4), todosEmCondicao(v, x => x > 0), todosEmCondicao(v, x => x > 1));
 escreva(longo("42") + 1, longo(3.9), numero("2,5"), numero(3));

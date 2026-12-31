@@ -22,7 +22,7 @@ caminho do sistema; se não estiver, informe o caminho na configuração
 
 ## C.2 O que ela faz
 
-- **Realce** de sintaxe para Gandr e para VisuAlg, Portugol Studio e outra linguagem.
+- **Realce** de sintaxe para Gandr e para VisuAlg e Portugol Studio.
 - **Verificação enquanto você digita**: os mesmos erros, avisos e dicas da
   linha de comando, sublinhados no código. Passe o mouse sobre o erro para ver
   a mensagem; a ação rápida **Explicar erro** abre a explicação longa.

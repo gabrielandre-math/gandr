@@ -312,14 +312,14 @@ nativas! {
     "encontrarUltimoIndice" => "(valores: T[], f: funcao(T): logico): inteiro?", "A posição do último elemento para o qual f devolve verdadeiro, ou nulo.";
     "paraCada" => "(valores: T[], f: funcao(T): U): vazio", "Chama f com cada elemento, em ordem.";
     "inverter" => "(valores: T): T", "Cópia de trás para frente de um vetor, texto (por grafemas) ou tupla.";
-    "filtrarPor" => "(valores: T[], f: funcao(T): logico): T[]", "O mesmo que filtrar (nome da outra linguagem).";
-    "incluido" => "(valores: T[], item: T): logico", "Verdadeiro se o vetor tem o elemento (nome da outra linguagem).";
-    "primeiroEmCondicao" => "(valores: T[], f: funcao(T): logico): T?", "O mesmo que encontrar (nome da outra linguagem).";
-    "todosEmCondicao" => "(valores: T[], f: funcao(T): logico): logico", "O mesmo que todos (nome da outra linguagem).";
+    "filtrarPor" => "(valores: T[], f: funcao(T): logico): T[]", "O mesmo que filtrar (apelido).";
+    "incluido" => "(valores: T[], item: T): logico", "Verdadeiro se o vetor tem o elemento (apelido).";
+    "primeiroEmCondicao" => "(valores: T[], f: funcao(T): logico): T?", "O mesmo que encontrar (apelido).";
+    "todosEmCondicao" => "(valores: T[], f: funcao(T): logico): logico", "O mesmo que todos (apelido).";
     "aleatorioEntre" => "(minimo: inteiro, maximo: inteiro): inteiro",
-        "Inteiro sorteado entre mínimo e máximo, incluindo os dois (nome da outra linguagem para aleatório.inteiro).";
-    "longo" => "(valor: qualquer): inteiro", "O mesmo que inteiro (nome da outra linguagem).";
-    "numero" => "(valor: qualquer): real", "O mesmo que real (nome da outra linguagem).";
+        "Inteiro sorteado entre mínimo e máximo, incluindo os dois (apelido de aleatório.inteiro).";
+    "longo" => "(valor: qualquer): inteiro", "O mesmo que inteiro (apelido).";
+    "numero" => "(valor: qualquer): real", "O mesmo que real (apelido).";
     "regex" => "(expressao: texto, opcoes: texto = nulo): Regex",
         "Expressão regular. Opções: i (ignora maiúsculas), m (^ e $ em cada linha), s (o ponto pega quebra de linha). Aceita classes [a-z], \\d \\w \\s \\b, quantificadores gulosos e preguiçosos (*?), grupos (...), grupos nomeados (?<nome>...) e alternativas a|b. regex(\"a+\", \"i\") é o mesmo valor que o literal r/a+/i.";
     "aleatorio.amostra" => "(valores: T[], quantidade: inteiro): T[]", "Sorteia `quantidade` elementos diferentes do vetor (sem repetir posições).";
@@ -549,8 +549,8 @@ nativas! {
     "cripto.sha512" => "(mensagem: texto): texto", "O hash SHA-512 do texto, em hexadecimal (128 dígitos).";
     "cripto.hash" => "(mensagem: texto, algoritmo: texto = nulo): texto", "O hash com o algoritmo pedido pelo nome: \"md5\", \"sha1\", \"sha256\" (o padrão) ou \"sha512\".";
     "cripto.hmac" => "(chave: texto, mensagem: texto, algoritmo: texto = nulo): texto", "O HMAC (código de autenticação com chave) da mensagem, em hexadecimal; sha256 se o algoritmo for omitido.";
-    "cripto.hmacSha256" => "(mensagem: texto, chave: texto): texto", "HMAC-SHA256 da mensagem, na ordem de argumentos da outra linguagem.";
-    "cripto.hmacSha512" => "(mensagem: texto, chave: texto): texto", "HMAC-SHA512 da mensagem, na ordem de argumentos da outra linguagem.";
+    "cripto.hmacSha256" => "(mensagem: texto, chave: texto): texto", "HMAC-SHA256 da mensagem, com a mensagem antes da chave.";
+    "cripto.hmacSha512" => "(mensagem: texto, chave: texto): texto", "HMAC-SHA512 da mensagem, com a mensagem antes da chave.";
     "cripto.pbkdf2" => "(senha: texto, sal: texto, iteracoes: inteiro = nulo, tamanho: inteiro = nulo, algoritmo: texto = nulo): texto",
         "Deriva uma chave da senha com PBKDF2-HMAC (sha256, 100000 iterações e 32 bytes se omitidos), em hexadecimal.";
     "cripto.base64" => "(t: texto): texto", "O texto (em UTF-8) codificado em Base64. Codificar não é cifrar: qualquer um decodifica.";
@@ -567,12 +567,12 @@ nativas! {
     "cripto.atbash" => "(t: texto): texto", "Cifra de Atbash: o alfabeto ao contrário (a vira z, b vira y). É a própria inversa.";
     "cripto.transposicao" => "(t: texto, chave: texto): texto", "Transposição colunar: escreve o texto em linhas da largura da chave e lê as colunas na ordem alfabética das letras da chave.";
     "cripto.decifrarTransposicao" => "(t: texto, chave: texto): texto", "Desfaz a transposição colunar.";
-    "cripto.xor" => "(t: texto, chave: texto): texto", "XOR byte a byte com a chave repetida; o resultado sai em hexadecimal (o cifrarXor da outra linguagem).";
+    "cripto.xor" => "(t: texto, chave: texto): texto", "XOR byte a byte com a chave repetida; o resultado sai em hexadecimal.";
     "cripto.deXor" => "(hexadecimal: texto, chave: texto): texto", "Desfaz o xor: recebe o hexadecimal e a mesma chave.";
-    "cripto.meninoDoAcre" => "(t: texto, tema: texto = nulo): texto", "Troca as letras por símbolos, como na outra linguagem: tema \"rúnico\" (o padrão), \"alquímico\" ou \"híbrido\" (vogais rúnicas e consoantes alquímicas).";
+    "cripto.meninoDoAcre" => "(t: texto, tema: texto = nulo): texto", "Troca as letras por símbolos: tema \"rúnico\" (o padrão), \"alquímico\" ou \"híbrido\" (vogais rúnicas e consoantes alquímicas).";
     "cripto.deMeninoDoAcre" => "(t: texto, tema: texto = nulo): texto", "Desfaz o meninoDoAcre (as letras voltam minúsculas). Reconhece os símbolos rúnicos e alquímicos, então o tema pode ser omitido.";
     "cripto.aes256" => "(t: texto, chave: texto, iv: texto = nulo): texto",
-        "Cifra com AES-256-GCM, no formato da outra linguagem: a chave é o SHA-256 do texto da chave, o nonce sai do MD5 do iv, e o resultado (com a etiqueta de autenticação) vem em hexadecimal. Implementação escrita à mão para aprender, sem auditoria: não proteja dados reais com ela.";
+        "Cifra com AES-256-GCM: a chave é o SHA-256 do texto da chave, o nonce sai do MD5 do iv, e o resultado (com a etiqueta de autenticação) vem em hexadecimal. Implementação escrita à mão para aprender, sem auditoria: não proteja dados reais com ela.";
     "cripto.deAes256" => "(hexadecimal: texto, chave: texto, iv: texto = nulo): texto?", "Decifra o aes256; devolve nulo se a chave, o iv ou os dados não baterem (a etiqueta não confere).";
     "cripto.rsaGerarChaves" => "(bits: inteiro = nulo): dicionario<texto, inteiro>",
         "RSA de brinquedo: sorteia dois primos e devolve {p, q, n, phi, e, d}. O tamanho de n vai de 16 a 62 bits (32 se omitido): pequeno o bastante para fatorar à mão, por isso nunca serve para segredos.";
@@ -720,7 +720,7 @@ nativas! {
     "inteiroGrande" => "(valor: qualquer): inteiroGrande",
         "Converte para inteiroGrande, o inteiro sem limite de tamanho: de inteiro, sem perda; de real e decimal, trunca; de texto, lê os dígitos. O literal 10g já é um inteiroGrande.";
     "longo" => "(valor: qualquer): inteiroGrande",
-        "O mesmo que inteiroGrande(valor), com o nome usado na outra linguagem.";
+        "O mesmo que inteiroGrande(valor) (apelido).";
     "decimal" => "(valor: qualquer): decimal",
         "Converte para decimal, o número exato de até 28 dígitos (bom para dinheiro): decimal(\"19.90\"), decimal(5), decimal(0.1). De real, usa o texto mais curto do número, então decimal(0.1) é exatamente 0.1.";
 
@@ -936,9 +936,9 @@ metodos! {
     Texto."apararFim" => "(): texto", "O texto sem espaços no fim.";
     Texto."concatenar", variadico 0 => "(partes: qualquer): texto", "O texto seguido das partes (convertidas em texto).";
     Texto."encontrarUltimo" => "(parte: texto): inteiro?", "Posição (em grafemas) da última ocorrência, ou nulo.";
-    Texto."subtexto" => "(inicio: inteiro, fim: inteiro = nulo): texto", "O mesmo que fatiar (nome da outra linguagem).";
-    Texto."tudoMaiusculo" => "(): texto", "O mesmo que maiúsculo (nome da outra linguagem).";
-    Texto."tudoMinusculo" => "(): texto", "O mesmo que minúsculo (nome da outra linguagem).";
+    Texto."subtexto" => "(inicio: inteiro, fim: inteiro = nulo): texto", "O mesmo que fatiar (apelido).";
+    Texto."tudoMaiusculo" => "(): texto", "O mesmo que maiúsculo (apelido).";
+    Texto."tudoMinusculo" => "(): texto", "O mesmo que minúsculo (apelido).";
     Texto."particao" => "(separador: texto): (texto, texto, texto)", "Tupla (antes, separador, depois) na primeira ocorrência; sem ela, (texto, \"\", \"\").";
     Texto."substituirTodos" => "(expressao: qualquer, novo_texto: qualquer): texto",
         "Troca todas as ocorrências. A expressão é um texto ou uma regex; o novo texto aceita $1 e $<nome> com regex, ou uma função que recebe o trecho encontrado.";
@@ -977,11 +977,11 @@ metodos! {
     Real."paraBinario" => "(): texto", "Representação em base 2, com a parte fracionária: 2.5 dá \"10.1\".";
     Real."paraHexadecimal" => "(): texto", "Representação em base 16, com a parte fracionária.";
 
-    Vetor."empilhar", variadico 0 => "(itens: T): T[]", "O mesmo que adicionar (nome da outra linguagem).";
+    Vetor."empilhar", variadico 0 => "(itens: T): T[]", "O mesmo que adicionar (apelido).";
     Vetor."concatenar", variadico 0 => "(outros: T[]): T[]", "Novo vetor com este seguido dos outros.";
     Vetor."encaixar", variadico 2 => "(inicio: inteiro, quantidade: inteiro, novos: T): T[]",
         "Remove `quantidade` elementos a partir de `inicio`, põe os novos no lugar e devolve os removidos.";
-    Vetor."filtrarPor" => "(f: funcao(T): logico): T[]", "O mesmo que filtrar (nome da outra linguagem).";
+    Vetor."filtrarPor" => "(f: funcao(T): logico): T[]", "O mesmo que filtrar (apelido).";
     Vetor."paraTupla" => "(): qualquer", "Tupla com os elementos do vetor.";
     Vetor."ordenarPor" => "(chave: funcao(T): U): vazio",
         "Ordena o próprio vetor pelo resultado da função (estável): pessoas.ordenarPor(p => p.idade).";
@@ -1023,7 +1023,7 @@ metodos! {
     Vetor."paraCada" => "(f: funcao(T): U): vazio", "Chama f com cada elemento, em ordem.";
 
     Dicionario."mesclar" => "(outro: dicionario<K, V>): dicionario<K, V>", "Novo dicionário com os pares dos dois (os do outro vencem).";
-    Dicionario."concatenar" => "(outro: dicionario<K, V>): dicionario<K, V>", "O mesmo que mesclar (nome da outra linguagem).";
+    Dicionario."concatenar" => "(outro: dicionario<K, V>): dicionario<K, V>", "O mesmo que mesclar (apelido).";
     Dicionario."definirSeAusente" => "(chave: K, valor: V): V", "Guarda o valor se a chave não existir e devolve o valor que ficou.";
     Dicionario."contar" => "(valor: V): inteiro", "Quantas chaves têm esse valor.";
 
@@ -1032,7 +1032,7 @@ metodos! {
 
     // ----- dados: tabela -----
     Tabela."formato" => "(): (inteiro, inteiro)", "Quantas linhas e quantas colunas: (3, 2).";
-    Tabela."forma" => "(): (inteiro, inteiro)", "O mesmo que formato() (nome da outra linguagem).";
+    Tabela."forma" => "(): (inteiro, inteiro)", "O mesmo que formato() (apelido).";
     Tabela."tamanho" => "(): inteiro", "Quantas linhas a tabela tem.";
     Tabela."colunas" => "(): texto[]", "Os nomes das colunas, na ordem.";
     Tabela."tipos" => "(): dicionario<texto, texto>", "O tipo de cada coluna: inteiro, real, texto, lógico ou qualquer (misturada).";
@@ -1040,9 +1040,9 @@ metodos! {
     Tabela."cabeca" => "(n: inteiro = nulo): Tabela", "As n primeiras linhas (5 se omitido), numa tabela nova.";
     Tabela."cauda" => "(n: inteiro = nulo): Tabela", "As n últimas linhas (5 se omitido), numa tabela nova.";
     Tabela."coluna" => "(nome: texto): Serie", "A coluna como série. O mesmo que tabela[\"nome\"].";
-    Tabela."obter" => "(nome: texto): Serie", "O mesmo que coluna(nome) (nome da outra linguagem).";
+    Tabela."obter" => "(nome: texto): Serie", "O mesmo que coluna(nome) (apelido).";
     Tabela."linha" => "(posicao: inteiro): dicionario<texto, qualquer>", "A linha como dicionário coluna: valor. O mesmo que tabela[posição].";
-    Tabela."obterLinha" => "(posicao: inteiro): dicionario<texto, qualquer>", "O mesmo que linha(posição) (nome da outra linguagem).";
+    Tabela."obterLinha" => "(posicao: inteiro): dicionario<texto, qualquer>", "O mesmo que linha(posição) (apelido).";
     Tabela."registros" => "(): dicionario<texto, qualquer>[]", "Todas as linhas, cada uma como dicionário.";
     Tabela."paraDicionario" => "(): dicionario<texto, qualquer[]>", "Um dicionário de colunas: nome da coluna para o vetor de valores.";
     Tabela."selecionar" => "(colunas: qualquer): Tabela", "Tabela só com as colunas pedidas (um nome ou um vetor de nomes), na ordem pedida.";

@@ -34,8 +34,7 @@ gandr traduzir exercicio.txt --de potigol   # escolhe o dialeto à mão
 |---|---|---|---|
 | VisuAlg | `visualg` | `.alg` | Antonio Carlos Nicolodi |
 | Portugol Studio | `portugol` | `.por` | Univali |
-| outra linguagem e Égua clássico | `compat` | `.compat`, `.egua` | outros autores |
-| Pituguês | `pitugues` | `.pitu`, `.pitugues` | outros autores |
+| Pituguês | `pitugues` | `.pitu`, `.pitugues` | Design Líquido |
 | Potigol | `potigol` | `.poti`, `.potigol` | Leonardo Lucena (IFRN) |
 | Calango | `calango` | `.calango` | IFSC |
 | Mapler | `mapler` | `.mapler` | UFMA |
@@ -43,10 +42,10 @@ gandr traduzir exercicio.txt --de potigol   # escolhe o dialeto à mão
 | BIRL | `birl` | `.birl` | comunidade, linguagem humorística |
 | Prisma | `prisma` | `.prisma` | Adalberto Amorim Felipe |
 | Tenda | `tenda` | `.tenda` | Gabriel Bruno |
-| Guarani | `guarani` | `.guarani` | outros autores (inacabado) |
+| Guarani | `guarani` | `.guarani` | Design Líquido (inacabado) |
 
-Apelidos aceitos por `--de` e pela diretiva: `portugol-studio`, `egua`,
-`egua-classico`, `portugol-ipt`.
+Apelidos aceitos por `--de` e pela diretiva: `portugol-studio`,
+`portugol-ipt`.
 
 ## Como a tradução é feita
 
@@ -58,8 +57,8 @@ Há dois caminhos dentro da crate `gandr_dialetos`:
   um sabor no emissor, que guarda as diferenças de comportamento: se as
   palavras diferenciam maiúsculas, como os reais aparecem na tela
   (`2.5` ou `2.50`) e se `/` entre inteiros é divisão inteira.
-- **Dialetos dinâmicos** (outra linguagem, Pituguês, Potigol, Prisma, Tenda e
-  Guarani) montam a árvore da outra linguagem. As variáveis sem tipo viram
+- **Dialetos dinâmicos** (Pituguês, Potigol, Prisma, Tenda e Guarani)
+  montam uma árvore em comum. As variáveis sem tipo viram
   `qualquer` no Gandr (aviso W0156), menos as que só guardam inteiros, que
   viram `inteiro`. Nos dialetos sem declaração (Pituguês, Prisma e Tenda),
   a primeira atribuição de um nome vira `var`; se ela fica dentro de um
@@ -71,7 +70,7 @@ aponta o trecho no arquivo original. O recuo errado do Pituguês dá E1511.
 
 ## Pituguês
 
-A outra linguagem com a sintaxe do Python: os blocos são marcados pelo recuo.
+Uma linguagem dinâmica com a sintaxe do Python: os blocos são marcados pelo recuo.
 
 ```python
 funcao fatorial(n):
@@ -328,13 +327,13 @@ fim
 | `~=` | `!=` |
 | `-- ...`, `--[[ ... ]]` | comentários |
 
-Os vetores começam em 0, como na outra linguagem, em que o Prisma roda. Fica de
+Os vetores começam em 0. Fica de
 fora: `classe`, funções anônimas e a atribuição múltipla sem `local`
 (`a, b = b, a`).
 
 ## Tenda
 
-A linguagem de Gabriel Bruno, que a outra linguagem oferece como dialeto.
+A linguagem de Gabriel Bruno.
 
 ```
 seja fatorial(n) = faça
@@ -371,7 +370,7 @@ de `Lista` e `Texto` dão E1506 com o nome da função) e o intervalo com
 
 ## Guarani
 
-O dialeto inacabado da outra linguagem só tem `hai(...)`, que escreve os valores.
+O dialeto, inacabado, só tem `hai(...)`, que escreve os valores.
 
 ```
 hai("Mba'éichapa")
@@ -382,8 +381,8 @@ Qualquer outra instrução dá E1506 ("o Guarani só oferece `hai`").
 
 ## Rantiaquin
 
-A outra linguagem registra o nome Rantiaquin, mas o dialeto não tem nenhum código
-(nem léxico, nem sintaxe), então não há o que traduzir.
+O nome Rantiaquin existe, mas o dialeto não tem nenhum código (nem léxico,
+nem sintaxe), então não há o que traduzir.
 
 ## Testes
 
@@ -396,8 +395,6 @@ A outra linguagem registra o nome Rantiaquin, mas o dialeto não tem nenhum cód
 - `crates/gandr_dialetos/tests/programas.rs` tem testes curtos de cada
   dialeto, e `crates/gandr_cli/tests/dialetos.rs` testa `--de`, a diretiva
   e o erro de execução que aponta para o arquivo original.
-- Os programas de VisuAlg, Portugol Studio e outra linguagem que vêm da própria
-  outra linguagem ficam em `terceiros/compat/`, com a licença MIT original.
 
 `GANDR_ATUALIZAR=1 cargo test -p gandr_dialetos --test dialetos_restantes`
 regrava as saídas esperadas.

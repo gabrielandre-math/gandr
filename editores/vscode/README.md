@@ -27,7 +27,7 @@ Se a sua versão do `gandr` ainda não tiver algum desses comandos, só o recurs
 ### Realce e edição
 
 - Realce completo para arquivos `.gandr`: palavras reservadas com e sem acento (`funcao`/`funcao`, `senao`/`senao`), textos com interpolação `${expressao}` e formato `${x:.2}`, textos de três aspas, texto cru `c"..."`, caracteres entre crases, comentários `//` e `/* */` aninhados, comentários de documentação com `@parametro` e afins, decoradores como `@teste` e a diretiva `#nivel`.
-- Realce simples para os dialetos que o mesmo `gandr` executa: VisuAlg (`.alg`), Portugol (`.por`) e outra linguagem (`.compat`).
+- Realce simples para os dialetos que o mesmo `gandr` executa: VisuAlg (`.alg`) e Portugol (`.por`).
 - Fechamento automático de chaves, parênteses, colchetes, aspas, crases e `/**`; recuo automático; dobras por chaves e por marcadores `// regiao` ... `// fim regiao`.
 - Trechos de código em português, separados por nível da disciplina: a lista mostra só os trechos do nível do arquivo e dos níveis de baixo. O nível vem da diretiva `#nivel` do arquivo, da configuração `gandr.nivel` ou do `pacote.toml` da turma (um nível próprio da turma vale pelo `base` dele); sem nada disso, todos aparecem. Digite o começo e escolha na lista:
 
@@ -63,7 +63,7 @@ O servidor também oferece:
 - **dobras** de blocos, comentários, importações e regiões (`// regiao` ... `// fim regiao`);
 - **realce semântico** (funções, métodos, parâmetros, campos, constantes e nomes da biblioteca padrão).
 
-Arquivos de VisuAlg, Portugol Studio e outra linguagem também recebem diagnósticos: o servidor traduz o arquivo e aponta os erros na linha original.
+Arquivos de VisuAlg e Portugol Studio também recebem diagnósticos: o servidor traduz o arquivo e aponta os erros na linha original.
 
 ### Comandos
 
@@ -71,7 +71,7 @@ Todos ficam na paleta de comandos (Ctrl+Shift+P), na categoria **Gandr**:
 
 | Comando | O que faz |
 |---|---|
-| **Gandr: Executar arquivo** | Salva e executa o arquivo atual num terminal (também no botão ▶ do editor e em Ctrl+Alt+R). Funciona com `.gandr`, `.alg`, `.por` e `.compat`. |
+| **Gandr: Executar arquivo** | Salva e executa o arquivo atual num terminal (também no botão ▶ do editor e em Ctrl+Alt+R). Funciona com `.gandr`, `.alg` e `.por`. |
 | **Gandr: Executar passo a passo** | Executa com `--passo-a-passo`, instrução por instrução. |
 | **Gandr: Testar** | Roda `gandr testar` na pasta do projeto (ou na pasta ou arquivo escolhido no explorador). |
 | **Gandr: Explicar erro** | Pede um código (sugere o do erro sob o cursor e lista todos os códigos conhecidos) e mostra a explicação num painel. |
@@ -93,7 +93,7 @@ Os comandos de execução viram tarefas do VS Code, então também podem ser usa
 
 ### Depurador
 
-Abra um arquivo `.gandr` (ou `.alg`, `.por`, `.compat`) e aperte F5: sem `launch.json`, a extensão depura o arquivo aberto. Para configurar, crie um `launch.json`:
+Abra um arquivo `.gandr` (ou `.alg`, `.por`) e aperte F5: sem `launch.json`, a extensão depura o arquivo aberto. Para configurar, crie um `launch.json`:
 
 ```json
 {

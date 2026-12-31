@@ -127,10 +127,7 @@ fn dialetos_restantes() {
     }
     // cada dialeto novo tem os seus programas
     for d in Dialeto::TODOS {
-        if matches!(
-            d,
-            Dialeto::VisuAlg | Dialeto::PortugolStudio | Dialeto::Compat
-        ) {
+        if matches!(d, Dialeto::VisuAlg | Dialeto::PortugolStudio) {
             continue;
         }
         // o Guarani só tem `hai`: poucos programas bastam

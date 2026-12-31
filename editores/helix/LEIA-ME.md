@@ -33,7 +33,7 @@ servidor de linguagem (`gandr lsp`) e depurador (`gandr dap`).
 
 | Arquivo | Uso |
 |---|---|
-| `languages.toml` | linguagem `gandr` (`.gandr`), servidor de linguagem, depurador com três modelos (depurar, depurar com um arquivo de entrada, parar na primeira linha) e os dialetos `.alg`, `.por` e `.compat` só com o servidor de linguagem |
+| `languages.toml` | linguagem `gandr` (`.gandr`), servidor de linguagem, depurador com três modelos (depurar, depurar com um arquivo de entrada, parar na primeira linha) e os dialetos `.alg` e `.por` só com o servidor de linguagem |
 | `runtime/queries/gandr/highlights.scm` | realce, com os nomes de captura do Helix (`@keyword.control.conditional`, `@variable.other.member`, `@constant.numeric.integer`...) |
 | `runtime/queries/gandr/locals.scm` | escopos, definições e referências |
 | `runtime/queries/gandr/injections.scm` | comentários e o padrão das expressões regulares (`r/.../`) |

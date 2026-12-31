@@ -1,8 +1,8 @@
 //! Módulo `cripto`: resumos (MD5, SHA-1, SHA-256, SHA-512), HMAC, PBKDF2,
 //! Base64 e hexadecimal, cifras clássicas para aprender (César, Vigenère,
-//! Atbash, transposição colunar, XOR, o "menino do Acre" da outra linguagem), RSA de
-//! brinquedo com a aritmética modular que ele usa, AES-256-GCM no formato da
-//! outra linguagem e números aleatórios seguros.
+//! Atbash, transposição colunar, XOR, o "menino do Acre"), RSA de
+//! brinquedo com a aritmética modular que ele usa, AES-256-GCM e números
+//! aleatórios seguros.
 //!
 //! Tudo é escrito à mão e serve para aprender: nada aqui foi auditado, e as
 //! cifras clássicas e o RSA de brinquedo se quebram em segundos. Os bytes
@@ -572,7 +572,7 @@ fn ctr(aes: &Aes256, j0: &[u8; 16], dados: &[u8]) -> Vec<u8> {
 }
 
 /// Chave (SHA-256 da chave) e nonce (12 primeiros bytes do MD5 do iv, ou
-/// zeros), como a outra linguagem faz, para o que uma cifra a outra decifre.
+/// zeros), para o que uma cifra a outra decifre.
 fn chave_e_nonce(chave: &str, iv: Option<&str>) -> ([u8; 32], [u8; 12]) {
     let mut nonce = [0u8; 12];
     if let Some(iv) = iv.filter(|s| !s.is_empty()) {

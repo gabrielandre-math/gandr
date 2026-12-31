@@ -13,9 +13,6 @@ usada e distribuída com o programa sob qualquer licença.
 
 Partes de outros autores, com as licenças originais:
 
-- terceiros/compat: programas de teste da outra linguagem e dos dialetos VisuAlg e
-  Portugol Studio, com as saídas esperadas. Copyright (c) outros autores,
-  licença MIT. Os avisos de cada parte estão na pasta.
 - web/fontes: a fonte Onest, SIL Open Font License 1.1 (web/fontes/OFL.txt).
   Ela também desenha a logo.
 - web/ui/src/marcas/ia: logos de serviços de IA do pacote
@@ -23,5 +20,3 @@ Partes de outros autores, com as licenças originais:
 
 As bibliotecas que vão dentro dos programas distribuídos estão no licencas.txt
 de cada pacote, gerado por licencas/gerar.mjs.
-
-O restante deste repositório não é derivado da outra linguagem.

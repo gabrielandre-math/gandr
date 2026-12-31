@@ -482,7 +482,7 @@ pub fn cmd_exercicio(args: &[String]) -> ExitCode {
 const AJUDA_CORRIGIR: &str = "\
 Uso: gandr corrigir <exercicio.toml> <pasta de respostas> [opções]
 
-Corrige cada resposta (.gandr, e também .alg, .por e .compat) e grava
+Corrige cada resposta (.gandr, e também .alg e .por) e grava
 notas.csv e um relatório por aluno em relatorios/.
 
   --saida <pasta>        onde gravar (padrão: correcao/ ao lado da pasta de respostas)
@@ -564,7 +564,7 @@ pub fn cmd_corrigir(args: &[String]) -> ExitCode {
     };
     if respostas.is_empty() {
         eprintln!(
-            "erro: nenhuma resposta (.gandr, .alg, .por ou .compat) em {}",
+            "erro: nenhuma resposta (.gandr, .alg ou .por) em {}",
             pasta.display()
         );
         return ExitCode::from(1);

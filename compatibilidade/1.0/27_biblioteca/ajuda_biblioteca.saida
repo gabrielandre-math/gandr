@@ -17,7 +17,7 @@ arquivo.lerLinha(): texto? (método de arquivo)
 dicionario.obter(chave: K, se_ausente: V = nulo): V? (método de dicionario)
   O valor da chave, ou `se_ausente` se ela não existir (nulo se omitido; com `se_ausente`, o resultado não é opcional).
 aleatorioEntre(minimo: inteiro, maximo: inteiro): inteiro (função)
-  Inteiro sorteado entre mínimo e máximo, incluindo os dois (nome da outra linguagem para aleatório.inteiro).
+  Inteiro sorteado entre mínimo e máximo, incluindo os dois (apelido de aleatório.inteiro).
 tempo (módulo padrão)
   Use depois de importar: importar { agora } de tempo, ou importar tempo e escreva tempo.agora.
   Conteúdo: agora, milissegundos, dormir, data, hora, dataHora, criarData, lerData, duracao, cronometro, fusos, nomeDoMes, nomeDoDia, meses, diasDaSemana, eBissexto, diasNoMes

@@ -51,7 +51,7 @@ function MenuProjeto() {
         <MenuItem icone={<Upload size={15} />} aoEscolher={c.importarProjeto}>Importar .zip ou .json</MenuItem>
         <MenuSeparador />
         <MenuRotulo>Arquivo</MenuRotulo>
-        <MenuItem icone={<FileCode size={15} />} aoEscolher={c.abrirArquivoDoComputador}>Abrir do computador (também VisuAlg, Portugol, outra linguagem)</MenuItem>
+        <MenuItem icone={<FileCode size={15} />} aoEscolher={c.abrirArquivoDoComputador}>Abrir do computador (também VisuAlg e Portugol)</MenuItem>
         <MenuItem icone={<Download size={15} />} teclas={[teclaCtrl, 'S']} aoEscolher={c.salvarOuBaixar}>
           {c.noApp ? 'Salvar arquivo aberto' : 'Baixar arquivo aberto'}
         </MenuItem>

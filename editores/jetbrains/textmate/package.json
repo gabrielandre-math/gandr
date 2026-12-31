@@ -38,17 +38,6 @@
           ".por"
         ],
         "configuration": "./language-configuration-chaves.json"
-      },
-      {
-        "id": "compat",
-        "aliases": [
-          "outra linguagem",
-          "compat"
-        ],
-        "extensions": [
-          ".compat"
-        ],
-        "configuration": "./language-configuration-chaves.json"
       }
     ],
     "grammars": [
@@ -66,11 +55,6 @@
         "language": "portugol",
         "scopeName": "source.portugol",
         "path": "./syntaxes/portugol.tmLanguage.json"
-      },
-      {
-        "language": "compat",
-        "scopeName": "source.compat",
-        "path": "./syntaxes/compat.tmLanguage.json"
       }
     ]
   }

@@ -5,7 +5,7 @@ outras IDEs da plataforma IntelliJ, a partir da versão 2024.3.
 
 | Recurso | Como |
 |---|---|
-| Realce de `.gandr`, `.alg`, `.por` e `.compat` | gramáticas TextMate da extensão do VS Code (`editores/vscode/syntaxes`), entregues ao plugin TextMate da IDE |
+| Realce de `.gandr`, `.alg` e `.por` | gramáticas TextMate da extensão do VS Code (`editores/vscode/syntaxes`), entregues ao plugin TextMate da IDE |
 | Ícone dos arquivos `.gandr` | `src/main/resources/icons/`, desenhado a partir de `assets/marca.png` (claro e escuro, 16 e 32 pixels) |
 | Servidor de linguagem | `gandr lsp` pelo [LSP4IJ](https://github.com/redhat-developer/lsp4ij): diagnósticos, autocompletar, ir para a definição, referências, renomear, formatação, dicas no texto, lentes e realce semântico |
 | Configuração de execução | tipo **Gandr** em Executar > Editar configurações: executar, executar passo a passo ou testar; o menu de contexto de um arquivo `.gandr` cria a configuração (testar, para `*.teste.gandr`) |
@@ -79,8 +79,8 @@ que serve ao depurador do Gandr sem código a mais:
 
 1. Executar > Editar configurações > + > **Debug Adapter Protocol**.
 2. Aba **Server**: comando `gandr dap`.
-3. Aba **Mappings**: padrão de arquivo `*.gandr` (e `*.alg`, `*.por`,
-   `*.compat`, se quiser).
+3. Aba **Mappings**: padrão de arquivo `*.gandr` (e `*.alg` e
+   `*.por`, se quiser).
 4. Aba **Configuration**: arquivo de trabalho `$FilePath$`, modo `launch`, e os
    parâmetros:
 

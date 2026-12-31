@@ -198,37 +198,37 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
  {
   "nome": "filtrarPor",
   "assinatura": "(valores: T[], f: funcao(T): logico): T[]",
-  "doc": "O mesmo que filtrar (nome da outra linguagem)."
+  "doc": "O mesmo que filtrar (apelido)."
  },
  {
   "nome": "incluido",
   "assinatura": "(valores: T[], item: T): logico",
-  "doc": "Verdadeiro se o vetor tem o elemento (nome da outra linguagem)."
+  "doc": "Verdadeiro se o vetor tem o elemento (apelido)."
  },
  {
   "nome": "primeiroEmCondicao",
   "assinatura": "(valores: T[], f: funcao(T): logico): T?",
-  "doc": "O mesmo que encontrar (nome da outra linguagem)."
+  "doc": "O mesmo que encontrar (apelido)."
  },
  {
   "nome": "todosEmCondicao",
   "assinatura": "(valores: T[], f: funcao(T): logico): logico",
-  "doc": "O mesmo que todos (nome da outra linguagem)."
+  "doc": "O mesmo que todos (apelido)."
  },
  {
   "nome": "aleatorioEntre",
   "assinatura": "(minimo: inteiro, maximo: inteiro): inteiro",
-  "doc": "Inteiro sorteado entre mínimo e máximo, incluindo os dois (nome da outra linguagem para aleatório.inteiro)."
+  "doc": "Inteiro sorteado entre mínimo e máximo, incluindo os dois (apelido de aleatório.inteiro)."
  },
  {
   "nome": "longo",
   "assinatura": "(valor: qualquer): inteiro",
-  "doc": "O mesmo que inteiro (nome da outra linguagem)."
+  "doc": "O mesmo que inteiro (apelido)."
  },
  {
   "nome": "numero",
   "assinatura": "(valor: qualquer): real",
-  "doc": "O mesmo que real (nome da outra linguagem)."
+  "doc": "O mesmo que real (apelido)."
  },
  {
   "nome": "regex",
@@ -243,7 +243,7 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
  {
   "nome": "longo",
   "assinatura": "(valor: qualquer): inteiroGrande",
-  "doc": "O mesmo que inteiroGrande(valor), com o nome usado na outra linguagem."
+  "doc": "O mesmo que inteiroGrande(valor) (apelido)."
  },
  {
   "nome": "decimal",

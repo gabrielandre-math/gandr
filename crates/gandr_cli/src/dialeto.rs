@@ -1,4 +1,4 @@
-//! Erros de programas em dialetos (`.alg`, `.por`, `.compat`) mostrados no
+//! Erros de programas em dialetos (`.alg`, `.por`, `.pitu`...) mostrados no
 //! arquivo original. O programa roda traduzido para Gandr; o tradutor guarda,
 //! para cada linha do código traduzido, a linha do original. Cada trecho de
 //! um erro vai para a linha original e, se o mesmo texto aparece nela (sem

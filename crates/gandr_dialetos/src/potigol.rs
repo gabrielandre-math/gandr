@@ -4,7 +4,7 @@
 //! (`dobro(x: Inteiro) = x * 2`) e o último valor de uma função como
 //! resultado.
 //!
-//! O tradutor monta a mesma árvore da outra linguagem e usa o emissor dela. O que é
+//! O tradutor monta a árvore do [`crate::nucleo`] e usa o emissor dela. O que é
 //! próprio do Potigol vira Gandr antes da emissão:
 //!
 //! - listas começam em 1 (`lista[1]` é o primeiro), então os índices descem 1;
@@ -15,8 +15,8 @@
 //! - nos métodos de um `tipo`, os campos aparecem sem `isto.`.
 
 use crate::cursor::{Cursor, Falha, R};
-use crate::compat::{emitir, ex, Analisador, Classe, Ex, ExK, Metodo, ParamD, St, StK};
 use crate::lexico::{self, Config, Tok, TokK};
+use crate::nucleo::{emitir, ex, Analisador, Classe, Ex, ExK, Metodo, ParamD, St, StK};
 use crate::{Dialeto, Traducao};
 use gandr_diagnosticos::{sem_acentos, Span};
 use std::collections::HashSet;
@@ -61,8 +61,8 @@ pub fn traduzir(nome: &str, texto: &str) -> Traducao {
     emitir(Dialeto::Potigol, nome, &programa, p.a.c.diags)
 }
 
-/// Troca os operadores em palavra (`div`, `mod`) e os do Potigol pelos da
-/// outra linguagem, e marca a interpolação dos textos.
+/// Troca os operadores em palavra (`div`, `mod`) e os do Potigol pelos do
+/// núcleo, e marca a interpolação dos textos.
 fn preparar(toks: Vec<Tok>) -> Vec<Tok> {
     toks.into_iter()
         .map(|mut t| {

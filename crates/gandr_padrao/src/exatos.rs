@@ -1,4 +1,4 @@
-//! Conversões para `inteiroGrande` (e o apelido `longo`, da outra linguagem) e para
+//! Conversões para `inteiroGrande` (e o apelido `longo`) e para
 //! `decimal`.
 
 use gandr_vm::exatos::estouro_decimal;

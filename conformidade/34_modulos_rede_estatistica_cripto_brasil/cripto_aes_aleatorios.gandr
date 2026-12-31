@@ -1,4 +1,4 @@
-// AES-256-GCM (compatível com a outra linguagem) e números aleatórios seguros.
+// AES-256-GCM e números aleatórios seguros.
 // No corretor e nos testes os "aleatórios" vêm da semente, para a saída
 // ser sempre a mesma; num programa de verdade vêm do sistema.
 importar cripto;

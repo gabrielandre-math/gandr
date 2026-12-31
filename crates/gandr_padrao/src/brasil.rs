@@ -5,8 +5,7 @@
 //!
 //! Os feriados móveis saem da Páscoa (algoritmo de Meeus/Jones/Butcher):
 //! Carnaval 47 dias antes, Sexta-feira Santa 2 antes e Corpus Christi 60
-//! depois (a biblioteca brazilian-utils, usada pela outra linguagem em TypeScript,
-//! soma 70). As datas conversam com o módulo `tempo`: as funções aceitam uma
+//! depois. As datas conversam com o módulo `tempo`: as funções aceitam uma
 //! data dele ou um texto como "25/12/2026" e devolvem datas dele.
 
 use crate::nativos::{como, valor, DataV};

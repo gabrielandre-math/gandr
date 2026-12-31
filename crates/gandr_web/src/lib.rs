@@ -517,7 +517,7 @@ pub fn funcoes(codigo: &str) -> Json {
     Json::Lista(nomes)
 }
 
-/// Dialeto pelo nome (`visualg`, `portugol`, `compat`, `pitugues`...) ou pela extensão (`alg`, `por`, `pitu`...).
+/// Dialeto pelo nome (`visualg`, `portugol`, `pitugues`...) ou pela extensão (`alg`, `por`, `pitu`...).
 fn dialeto(nome: &str) -> Option<gandr_dialetos::Dialeto> {
     gandr_dialetos::Dialeto::pelo_nome(nome)
 }

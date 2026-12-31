@@ -47,8 +47,8 @@ Gandr:
 - `language_id`: não se escolhe à mão; o script `script/update-ids` do
   Linguist preenche o número.
 - `ace_mode: text`: o editor web do GitHub (Ace) não tem modo para o Gandr.
-- Só `.gandr`. As extensões dos dialetos (`.alg`, `.por`, `.compat`) são de
-  outras linguagens (VisuAlg, Portugol Studio, outra linguagem) e não devem ser
+- Só `.gandr`. As extensões dos dialetos (`.alg`, `.por`) são de
+  outras linguagens (VisuAlg, Portugol Studio) e não devem ser
   reivindicadas pelo Gandr.
 
 ### 2. Gramática
@@ -63,8 +63,8 @@ script/add-grammar https://github.com/gabrielandre-math/gandr
 O script acha a gramática TextMate em
 `editores/vscode/syntaxes/gandr.tmLanguage.json` (escopo `source.gandr`),
 registra o submódulo e atualiza `grammars.yml` e `vendor/README.md`. Se o
-script reclamar das outras gramáticas do mesmo repositório (VisuAlg, Portugol,
-outra linguagem), a alternativa é um repositório separado só com a gramática do Gandr
+script reclamar das outras gramáticas do mesmo repositório (VisuAlg e
+Portugol), a alternativa é um repositório separado só com a gramática do Gandr
 (por exemplo `gandr-tmlanguage`), com a mesma licença.
 
 A gramática tree-sitter (`editores/tree-sitter-gandr`) não entra no Linguist:

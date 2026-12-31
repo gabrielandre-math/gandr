@@ -60,7 +60,7 @@ Nomes com acento continuam iguais (`media`, `acao`), porque Python 3 e JavaScrip
 | módulos (`importar`, `exportar`, `como`) | `import` e `from ... import` | `import` e `export` |
 | `escreva`, `leia` | `gandr.escreva`, `gandr.leia` (lê linhas da entrada) | idem (no Node, lê a entrada padrão sem esperar promessas) |
 
-A tradução cobre bem mais do que os tradutores da outra linguagem: o tradutor de Python dela não traduz `fazer ... enquanto`, `falhar` nem `importar`, e nenhum dos dela traduz interfaces, extensões ou compreensões de lista.
+A tradução cobre também `fazer ... enquanto`, `falhar`, `importar`, interfaces, extensões e compreensões de lista.
 
 ## Java
 

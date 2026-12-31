@@ -1,7 +1,7 @@
 //! Tradutor do Prisma (`.prisma`), o Lua em português de Adalberto Amorim
-//! Felipe que a outra linguagem oferece como dialeto.
+//! Felipe.
 //!
-//! O tradutor monta a árvore da outra linguagem e usa o emissor dela. O que é
+//! O tradutor monta a árvore do [`crate::nucleo`] e usa o emissor dela. O que é
 //! próprio do Prisma vira Gandr antes da emissão:
 //!
 //! - `local x = 1` declara; `x = 1` sem `local` também declara na primeira
@@ -14,9 +14,9 @@
 //! - `-- ...` e `--[[ ... ]]` são comentários.
 
 use crate::cursor::{Cursor, Falha, R};
-use crate::compat::{emitir, ex, Ex, ExK, St, StK};
 use crate::dinamica::{self, Perfil};
 use crate::lexico::{self, Config};
+use crate::nucleo::{emitir, ex, Ex, ExK, St, StK};
 use crate::pitugues::{declarar_implicitas, ordenar};
 use crate::{Dialeto, Traducao};
 use gandr_diagnosticos::Span;

@@ -185,8 +185,8 @@ gandr corrigir exercicio.toml respostas/ --saida notas-turma-a --formato junit
 gandr corrigir exercicio.toml respostas/ --similaridade=0.85
 ```
 
-Cada arquivo `.gandr` da pasta (e `.alg`, `.por`, `.compat` e `.egua`,
-traduzidos para Gandr) é uma resposta. O nome do aluno vem de um comentário `// aluno: Nome`
+Cada arquivo `.gandr` da pasta (e `.alg` e `.por`, traduzidos
+para Gandr) é uma resposta. O nome do aluno vem de um comentário `// aluno: Nome`
 nas primeiras linhas, ou do nome do arquivo.
 
 A resposta roda isolada:

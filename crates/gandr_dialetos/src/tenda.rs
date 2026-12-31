@@ -1,7 +1,6 @@
-//! Tradutor do Tenda (`.tenda`), a linguagem de Gabriel Bruno que a outra linguagem
-//! oferece como dialeto.
+//! Tradutor do Tenda (`.tenda`), a linguagem de Gabriel Bruno.
 //!
-//! O tradutor monta a árvore da outra linguagem e usa o emissor dela. O que é
+//! O tradutor monta a árvore do [`crate::nucleo`] e usa o emissor dela. O que é
 //! próprio do Tenda vira Gandr antes da emissão:
 //!
 //! - `seja x = 1` declara, `x = 2` atribui;
@@ -13,9 +12,9 @@
 //! - `para cada i em 1 até 3 faça ... fim` conta de 1 a 3, com o fim.
 
 use crate::cursor::{Cursor, Falha, R};
-use crate::compat::{emitir, ex, Ex, ExK, St, StK};
 use crate::dinamica::{self, Perfil};
 use crate::lexico::{self, Config, Tok, TokK};
+use crate::nucleo::{emitir, ex, Ex, ExK, St, StK};
 use crate::pitugues::{declarar_implicitas, ordenar};
 use crate::{Dialeto, Traducao};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Span};

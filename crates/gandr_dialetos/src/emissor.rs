@@ -30,7 +30,7 @@ impl Sabor {
     }
 
     /// Reais escritos sem o `.0` quando são inteiros (como nos
-    /// interpretadores da outra linguagem para esses dialetos).
+    /// interpretadores desses dialetos).
     fn real_curto(self) -> bool {
         matches!(
             self,

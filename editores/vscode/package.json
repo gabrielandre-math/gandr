@@ -25,8 +25,7 @@
     "português",
     "ensino",
     "visualg",
-    "portugol",
-    "outra linguagem"
+    "portugol"
   ],
   "engines": {
     "vscode": "^1.82.0"
@@ -41,7 +40,6 @@
     "onLanguage:gandr",
     "onLanguage:visualg",
     "onLanguage:portugol",
-    "onLanguage:compat",
     "onDebugResolve:gandr",
     "onDebugDynamicConfigurations:gandr"
   ],
@@ -83,17 +81,6 @@
           ".por"
         ],
         "configuration": "./language-configuration-chaves.json"
-      },
-      {
-        "id": "compat",
-        "aliases": [
-          "outra linguagem",
-          "compat"
-        ],
-        "extensions": [
-          ".compat"
-        ],
-        "configuration": "./language-configuration-chaves.json"
       }
     ],
     "grammars": [
@@ -111,11 +98,6 @@
         "language": "portugol",
         "scopeName": "source.portugol",
         "path": "./syntaxes/portugol.tmLanguage.json"
-      },
-      {
-        "language": "compat",
-        "scopeName": "source.compat",
-        "path": "./syntaxes/compat.tmLanguage.json"
       }
     ],
     "taskDefinitions": [
@@ -243,7 +225,7 @@
       "editor/title/run": [
         {
           "command": "gandr.executar",
-          "when": "resourceLangId =~ /^(gandr|visualg|portugol|compat)$/",
+          "when": "resourceLangId =~ /^(gandr|visualg|portugol)$/",
           "group": "navigation@1"
         },
         {
@@ -255,7 +237,7 @@
       "editor/context": [
         {
           "command": "gandr.executar",
-          "when": "editorLangId =~ /^(gandr|visualg|portugol|compat)$/",
+          "when": "editorLangId =~ /^(gandr|visualg|portugol)$/",
           "group": "gandr@1"
         },
         {
@@ -277,7 +259,7 @@
       "explorer/context": [
         {
           "command": "gandr.executar",
-          "when": "resourceLangId =~ /^(gandr|visualg|portugol|compat)$/",
+          "when": "resourceLangId =~ /^(gandr|visualg|portugol)$/",
           "group": "gandr@1"
         },
         {
@@ -289,7 +271,7 @@
       "commandPalette": [
         {
           "command": "gandr.executar",
-          "when": "editorLangId =~ /^(gandr|visualg|portugol|compat)$/"
+          "when": "editorLangId =~ /^(gandr|visualg|portugol)$/"
         },
         {
           "command": "gandr.executarPassoAPasso",
@@ -310,7 +292,7 @@
         "command": "gandr.executar",
         "key": "ctrl+alt+r",
         "mac": "cmd+alt+r",
-        "when": "editorTextFocus && editorLangId =~ /^(gandr|visualg|portugol|compat)$/"
+        "when": "editorTextFocus && editorLangId =~ /^(gandr|visualg|portugol)$/"
       }
     ],
     "breakpoints": [
@@ -325,8 +307,7 @@
         "languages": [
           "gandr",
           "visualg",
-          "portugol",
-          "compat"
+          "portugol"
         ],
         "configurationAttributes": {
           "launch": {
@@ -337,7 +318,7 @@
               "program": {
                 "type": "string",
                 "default": "${file}",
-                "description": "Arquivo que será depurado (.gandr, ou um dialeto: .alg, .por, .compat)."
+                "description": "Arquivo que será depurado (.gandr, ou um dialeto: .alg, .por)."
               },
               "entrada": {
                 "type": "string",

@@ -27,7 +27,7 @@ Todos os comandos do `gandr`. O [README](../README.md) lista os mais usados.
 | `gandr diagrama sequencia programa.gandr [metodo]` | gera um dos 14 diagramas da UML 2.5 (`objetos`, `pacotes`, `componentes`, `estrutura`, `implantacao`, `perfil`, `casos_de_uso`, `atividade`, `estados`, `sequencia`, `comunicacao`, `visao_geral`, `tempo`; `--formato svg\|json`, e `mermaid` para sequência e estados) |
 | `gandr formatar arquivos ou pastas` | formata o código (`--verificar` só confere) |
 | `gandr documentar [arquivos ou pastas]` | gera páginas de referência (HTML com busca, ou `--formato markdown`) a partir dos comentários `///` e `/** */`; `--saida pasta`, `--titulo`, `--privados` |
-| `gandr traduzir programa.alg` | traduz um programa de dialeto (VisuAlg, Portugol Studio, outra linguagem, Potigol, BIRL...) para Gandr; `--de potigol` escolhe o dialeto de um arquivo com outra extensão |
+| `gandr traduzir programa.alg` | traduz um programa de dialeto (VisuAlg, Portugol Studio, Potigol, BIRL...) para Gandr; `--de potigol` escolhe o dialeto de um arquivo com outra extensão |
 | `gandr traduzir programa.gandr --para python\|javascript\|java` | traduz o programa e os módulos dele para Python 3, JavaScript ou Java (`--saida pasta`, `--forçar`) |
 | `gandr compilar programa.gandr [-o saida]` | gera um executável que roda sem o Gandr instalado (`--runtime gandr-de-outro-sistema`, `--permitir-ffi`) |
 | `gandr compilar programa.gandr --para c [--construir]` | traduz um subconjunto da linguagem para C legível; com `--construir`, compila com o `cc` |

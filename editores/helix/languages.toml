@@ -81,12 +81,3 @@ comment-token = "//"
 block-comment-tokens = { start = "/*", end = "*/" }
 indent = { tab-width = 4, unit = "    " }
 language-servers = ["gandr"]
-
-[[language]]
-name = "compat"
-scope = "source.compat"
-file-types = ["compat"]
-comment-token = "//"
-block-comment-tokens = { start = "/*", end = "*/" }
-indent = { tab-width = 4, unit = "    " }
-language-servers = ["gandr"]

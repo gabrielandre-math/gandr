@@ -1,6 +1,6 @@
 [package]
 name = "gandr_dialetos"
-description = "Dialetos do Gandr: traduz programas VisuAlg, Portugol Studio e outra linguagem para código Gandr equivalente"
+description = "Dialetos do Gandr: traduz programas VisuAlg, Portugol Studio, Pituguês, Potigol e outros para código Gandr equivalente"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true

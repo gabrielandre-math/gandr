@@ -14590,7 +14590,7 @@ public final class Gandr {
         return (int) n;
     }
 
-    // AES-256-GCM no formato da outra linguagem: chave = SHA-256 da chave; nonce = 12 primeiros
+    // AES-256-GCM: chave = SHA-256 da chave; nonce = 12 primeiros
     // bytes do MD5 do iv (ou zeros); saída = texto cifrado seguido da etiqueta, em hexadecimal.
 
     static byte[] aesGcm(boolean cifrar, byte[] dados, String chave, Object iv) throws Exception {

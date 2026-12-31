@@ -83,7 +83,7 @@ impl Limites {
 }
 
 /// Extensões que o corretor aceita.
-pub const EXTENSOES: &[&str] = &["gandr", "alg", "por", "compat", "egua"];
+pub const EXTENSOES: &[&str] = &["gandr", "alg", "por"];
 
 /// De onde veio um caso de teste.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

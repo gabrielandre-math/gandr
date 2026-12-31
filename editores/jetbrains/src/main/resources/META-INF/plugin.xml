@@ -6,8 +6,8 @@
     <description><![CDATA[
     <p>Suporte à linguagem <b>Gandr</b>, uma linguagem de programação em português para o ensino.</p>
     <ul>
-      <li>Realce de sintaxe dos arquivos <code>.gandr</code> e dos dialetos VisuAlg (<code>.alg</code>),
-          Portugol (<code>.por</code>) e outra linguagem (<code>.compat</code>), pela mesma gramática TextMate
+      <li>Realce de sintaxe dos arquivos <code>.gandr</code> e dos dialetos VisuAlg (<code>.alg</code>)
+          e Portugol (<code>.por</code>), pela mesma gramática TextMate
           da extensão do VS Code.</li>
       <li>Servidor de linguagem (<code>gandr lsp</code>, pelo LSP4IJ): erros com explicação, autocompletar,
           ir para a definição, referências, renomear, formatação, dicas no texto e realce semântico.</li>
@@ -47,6 +47,5 @@
         <fileNamePatternMapping patterns="*.gandr" serverId="gandr" languageId="gandr"/>
         <fileNamePatternMapping patterns="*.alg" serverId="gandr" languageId="visualg"/>
         <fileNamePatternMapping patterns="*.por" serverId="gandr" languageId="portugol"/>
-        <fileNamePatternMapping patterns="*.compat" serverId="gandr" languageId="compat"/>
     </extensions>
 </idea-plugin>

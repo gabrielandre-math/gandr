@@ -1,4 +1,4 @@
-//! Tradutor do Guarani (`.guarani`), o dialeto inacabado da outra linguagem que
+//! Tradutor do Guarani (`.guarani`), o dialeto inacabado que
 //! nasceu de um encontro com comunidades indígenas.
 //!
 //! O Guarani só tem `hai(...)`, que escreve os valores (como o `escreva`).
@@ -6,9 +6,9 @@
 //! recurso não oferecido, sobre qualquer outra instrução.
 
 use crate::cursor::{Cursor, Falha, R};
-use crate::compat::{emitir, St, StK};
 use crate::dinamica::{self, Perfil};
 use crate::lexico::{self, Config};
+use crate::nucleo::{emitir, St, StK};
 use crate::{Dialeto, Traducao};
 
 const CONFIG: Config = Config {

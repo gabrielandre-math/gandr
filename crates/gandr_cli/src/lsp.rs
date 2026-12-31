@@ -9,8 +9,8 @@
 //! Recursos: diagnósticos (erros, avisos e dicas com código e link para a
 //! explicação), hover, ir para a definição, referências, renomear,
 //! autocompletar, ajuda de assinatura, símbolos do documento, formatação,
-//! dobras, seleção por intervalo e tokens semânticos. Arquivos de dialeto (`.alg`, `.por`,
-//! `.compat`) recebem os diagnósticos da tradução.
+//! dobras, seleção por intervalo e tokens semânticos. Arquivos de dialeto (`.alg`,
+//! `.por`) recebem os diagnósticos da tradução.
 
 pub mod acoes;
 mod completar;

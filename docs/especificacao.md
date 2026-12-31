@@ -2,24 +2,24 @@
 
 > Esta é a especificação de referência do Gandr. O comando é `gandr` e os arquivos usam a extensão `.gandr`. O que já roda está marcado no README; o resto descreve as fases seguintes do plano.
 
-Objetivo: uma linguagem em português para ensinar Algoritmos, Programação Orientada a Objetos e Estruturas de Dados a universitários, que cubra tudo o que a outra linguagem oferece (relatórios 01 a 06) e corrija o que nela atrapalha o ensino. Cada decisão abaixo diz, quando relevante, o que a outra linguagem faz e por que o Gandr faz diferente.
+Objetivo: uma linguagem em português para ensinar Algoritmos, Programação Orientada a Objetos e Estruturas de Dados a universitários, com regras que o aluno consegue prever. Cada decisão abaixo diz, quando relevante, por que o Gandr faz assim.
 
 ## 1. Princípios de projeto
 
-1. **O aluno sempre entende o que aconteceu.** Todo erro tem código fixo, linha e coluna, trecho sublinhado, explicação em português e, quando dá, sugestão de correção. Nada do sistema hospedeiro vaza (na outra linguagem vazam `TypeError`, `true`, `[object Object]` e a pilha do JavaScript).
-2. **Uma regra para cada coisa.** Uma regra de veracidade, uma igualdade, uma inferência de tipos, a mesma cadeia de análise na CLI, no editor web e no VS Code (na outra linguagem as três ferramentas dão respostas diferentes para o mesmo programa).
-3. **O que se ensina é o que roda.** `inteiro` é inteiro de verdade, estouro é detectado, recursão infinita gera "estouro de pilha" com explicação, o depurador tem a mesma semântica da execução normal (na outra linguagem os fechamentos ficam desligados ao depurar).
+1. **O aluno sempre entende o que aconteceu.** Todo erro tem código fixo, linha e coluna, trecho sublinhado, explicação em português e, quando dá, sugestão de correção. Nada do sistema hospedeiro vaza (nenhum `TypeError`, `true`, `[object Object]` nem pilha do JavaScript).
+2. **Uma regra para cada coisa.** Uma regra de veracidade, uma igualdade, uma inferência de tipos, a mesma cadeia de análise na CLI, no editor web e no VS Code.
+3. **O que se ensina é o que roda.** `inteiro` é inteiro de verdade, estouro é detectado, recursão infinita gera "estouro de pilha" com explicação, o depurador tem a mesma semântica da execução normal.
 4. **A memória é visível.** Pilha, montão, objetos e referências podem ser vistos a cada passo, para frente e para trás.
 5. **A linguagem cresce com a disciplina.** Níveis liberam recursos aos poucos (Algoritmos 1, Algoritmos 2, POO, Estruturas de Dados, Completo).
 6. **Português de verdade.** Palavras com e sem acento são equivalentes, e a forma oficial (mensagens, ajuda, documentação) é sem acento e sem cedilha (`funcao`, `senao`); formas imperativa e infinitiva são aceitas (configurável), mensagens com concordância correta.
-7. **Rápida o bastante para Algoritmos.** Entradas de 10^6 elementos rodam em tempo razoável (a outra linguagem usa um `await` por nó da árvore e ordenação O(n²) na biblioteca).
+7. **Rápida o bastante para Algoritmos.** Entradas de 10^6 elementos rodam em tempo razoável.
 
 ## 2. Léxico
 
 ### 2.1 Arquivo e codificação
 - Código-fonte em UTF-8. Fim de linha `\n` ou `\r\n`.
 - Identificadores: letras Unicode (inclui acentuadas e `ç`), dígitos e `_`, sem começar por dígito. Normalização NFC antes de comparar, para que `acao` digitado de formas diferentes seja o mesmo nome.
-- `;` fecha cada instrução simples, como em C# e Java: declaração (`var`, `const`), expressão, atribuição, `retorna`, `produzir`, `pare`, `continua`, `falhar`, `importar`, `exportar` de valor, `++`/`--`, asserções e campos de classe. Blocos (`se`, `enquanto`, `para`, funções, classes) não levam `;` depois da `}`. Sem `;` o analisador dá E1011 apontando o fim da instrução; a correção rápida e `gandr migrar` põem o `;` (o REPL e os exemplos dos comentários de documentação aceitam uma linha sem `;`). Os dialetos mantêm as próprias regras. Uma expressão continua na linha seguinte quando a linha termina em operador binário, vírgula ou parêntese, colchete ou chave aberta. Regra única e documentada (na outra linguagem `(` na linha seguinte vira chamada mas `++` não vira pós-fixo).
+- `;` fecha cada instrução simples, como em C# e Java: declaração (`var`, `const`), expressão, atribuição, `retorna`, `produzir`, `pare`, `continua`, `falhar`, `importar`, `exportar` de valor, `++`/`--`, asserções e campos de classe. Blocos (`se`, `enquanto`, `para`, funções, classes) não levam `;` depois da `}`. Sem `;` o analisador dá E1011 apontando o fim da instrução; a correção rápida e `gandr migrar` põem o `;` (o REPL e os exemplos dos comentários de documentação aceitam uma linha sem `;`). Os dialetos mantêm as próprias regras. Uma expressão continua na linha seguinte quando a linha termina em operador binário, vírgula ou parêntese, colchete ou chave aberta. Regra única e documentada.
 
 ### 2.2 Comentários
 ```gandr
@@ -31,7 +31,7 @@ Objetivo: uma linguagem em português para ensinar Algoritmos, Programação Ori
 Comentários de documentação alimentam `ajuda()`, o passar o mouse do editor e o gerador de documentação (`gandr documentar`: uma página HTML ou Markdown por arquivo, com assinatura, parâmetros, retorno, erros, complexidade, exemplos e links de `@veja`; membros `privado` só com `--privados`); blocos `@exemplo` viram testes executáveis (como os doctests do Rust). Um comentário de documentação vale para a declaração da linha seguinte (classe, campo, método ou função; linhas de decorador `@...` no meio são puladas). Se a linha seguinte estiver em branco, o comentário não documenta nada.
 
 ### 2.3 Palavras reservadas
-A forma oficial não tem acento nem cedilha (`funcao`, `senao`, `nao`, `ate`), e a forma com acento (`função`, `senão`) continua aceita. O lexador normaliza para um único token por conceito (a outra linguagem tem tokens duplicados como `FUNCAO` e `FUNÇÃO`, o que espalha `ou` pelo parser).
+A forma oficial não tem acento nem cedilha (`funcao`, `senao`, `nao`, `ate`), e a forma com acento (`função`, `senão`) continua aceita. O lexador normaliza para um único token por conceito.
 
 Os nomes embutidos também têm a forma oficial sem acento e cedilha, como no VisuAlg: tipos (`logico`), módulos (`matematica`), funções nativas e métodos (`comecaCom`), classes de erro (`ErroDeIndice`), interfaces e registros embutidos (`Comparavel`, `Reflexao`, os campos `metodos` e `comparacoes`) e o que os módulos `estruturas` e `algoritmos` declaram (`ArvoreBinariaDeBusca`, `buscaBinaria`, `minimo`). Os nomes desses dois módulos só valem assim no arquivo que importa o módulo. As formas com acento continuam valendo, e as duas podem se misturar no mesmo arquivo.
 
@@ -52,37 +52,37 @@ Os nomes embutidos também têm a forma oficial sem acento e cedilha, como no Vi
 | Paralelismo | `tarefa`, `aguardar`, `paralelo` (em `paralelo para cada`) |
 | Reservadas para o futuro | `assíncrona` |
 
-Formas infinitivas aceitas: `escrever`, `ler`, `retornar`, `escolher`, `tentar`, `pegar`, `continuar`, `importar`, `repetir`. A configuração do projeto escolhe `ambas` (padrão), `imperativa` ou `infinitiva` (a outra linguagem tem esse filtro só pela metade).
+Formas infinitivas aceitas: `escrever`, `ler`, `retornar`, `escolher`, `tentar`, `pegar`, `continuar`, `importar`, `repetir`. A configuração do projeto escolhe `ambas` (padrão), `imperativa` ou `infinitiva`.
 
 *Estado:* a diretiva `#formas imperativa`, `#formas infinitiva` ou `#formas ambas` (padrão), no topo do arquivo, faz o filtro nos pares de palavras reservadas `retorna`/`retornar`, `escolha`/`escolher`, `repita`/`repetir`, `continua`/`continuar`, `tente`/`tentar`, `pegue`/`pegar` e `faca`/`fazer`; a forma recusada dá E1023 com a outra como sugestão. `importar` só tem uma forma. `escrever` e `ler` ainda não são sinônimos de `escreva` e `leia`, e por isso ficam fora do filtro.
 
-`quebrar` não existe (na outra linguagem é reservada e morta). O laço é interrompido com `sustar`.
+`quebrar` não existe. O laço é interrompido com `sustar`.
 
 *Estado:* palavras de outras linguagens e formas que o Gandr não usa têm sugestão da palavra certa: uma instrução que começa com `while`, `for`, `if`, `else`, `return`, `break`, `quebrar`, `continue`, `function`, `def`, `switch`, `try`, `catch`, `throw`, `class`, `import`, `let` e outras dá E1024 ("`while` não é palavra do Gandr", com `enquanto` como sugestão); como nome solto (`quebrar`, `continue`, `print`, `true`, `len`), o E2101 de nome não definido traz a mesma sugestão.
 
 ### 2.4 Literais
 | Literal | Exemplos | Observações |
 |---|---|---|
-| Inteiro | `42`, `1_000_000`, `0xFF`, `0b1010`, `0o17` | separador `_` (a outra linguagem não tem) |
+| Inteiro | `42`, `1_000_000`, `0xFF`, `0b1010`, `0o17` | separador `_` |
 | Real | `3.14`, `1e3`, `2.5e-3` | |
-| Inteiro grande | `123456789012345678901234567890g` | sufixo `g`; equivale ao `longo` da outra linguagem, mas sem limite |
-| Texto | `"olá"`, `'olá'` | aspas simples ou duplas, como na outra linguagem |
+| Inteiro grande | `123456789012345678901234567890g` | sufixo `g`; sem limite de tamanho |
+| Texto | `"olá"`, `'olá'` | aspas simples ou duplas |
 | Texto multilinha | `"""..."""` | remove a indentação comum |
-| Interpolação | `"Olá, ${nome}! Você tem ${idade + 1} anos."` | analisada na compilação, com erro de sintaxe apontando dentro do texto; escape `\$`; chaves internas permitidas (na outra linguagem a interpolação é reanalisada a cada execução e apaga chaves) |
+| Interpolação | `"Olá, ${nome}! Você tem ${idade + 1} anos."` | analisada na compilação, com erro de sintaxe apontando dentro do texto; escape `\$`; chaves internas permitidas |
 | Texto cru | `c"C:\pasta\arquivo"` | sem escapes |
-| Caractere | `` `a` `` | crase evita a ambiguidade da outra linguagem, onde `'D'` vira caractere e `'Do'` vira texto |
+| Caractere | `` `a` `` | a crase evita a ambiguidade entre `'D'` (caractere) e `'Do'` (texto) |
 | Lógico | `verdadeiro`, `falso` | |
 | Nulo | `nulo` | só cabe em tipo opcional `T?` |
 | Vetor | `[1, 2, 3]`, `[]` | |
 | Dicionário | `{"a": 1, "b": 2}`, `{:}` (vazio) | chaves de qualquer tipo comparável, não só texto |
 | Conjunto | `#{1, 2, 3}` | novo |
-| Tupla | `(1, "a")`, `(1,)` | sem limite de tamanho; acesso `t.0` ou por nome (`t.primeiro`) até o décimo, cobrindo Dupla a Deceto da outra linguagem |
+| Tupla | `(1, "a")`, `(1,)` | sem limite de tamanho; acesso `t.0` ou por nome (`t.primeiro`) até o décimo |
 | Intervalo | `1..10` (exclusivo), `1..=10` (inclusivo), `10..1 passo -1` | |
-| Expressão regular | `r/[0-9]+/i` | a outra linguagem usa `\|\|...\|\|`, que conflita com OU e perde espaços |
+| Expressão regular | `r/[0-9]+/i` | as barras não conflitam com nenhum operador |
 | Função anônima | `funcao(x: inteiro) { retorna x * 2 }`, `(x) => x * 2` | |
 
 ### 2.5 Operadores e precedência
-Da menor para a maior. Tabela única, publicada na gramática formal e testada contra o parser (a gramática ANTLR da outra linguagem está desatualizada em relação ao parser real).
+Da menor para a maior. Tabela única, publicada na gramática formal e testada contra o parser.
 
 | Nível | Operadores | Associatividade |
 |---|---|---|
@@ -105,12 +105,12 @@ Da menor para a maior. Tabela única, publicada na gramática formal e testada c
 | 17 | `f()`, `a.b`, `a?.b`, `a[i]`, `a[i:j:k]`, `a!` (desembrulhar opcional) | esquerda |
 
 Notas:
-- **Comparações encadeadas** como Python: `0 <= i < n` significa `0 <= i e i < n`. Pertinência (`em`, `contem`) fica no mesmo nível das comparações, igual a Python (na outra linguagem `em` fica entre `e` e `==`, e `x em v == verdadeiro` dá resultado inesperado).
-- `e`/`ou` são **sempre lógicos** e exigem `logico` (na outra linguagem `1 e 2` vira operação de bits e dá 0). Bits usam `& | ^ ~ << >>`, com `^` entre `&` e `|` como em C e Python.
+- **Comparações encadeadas** como Python: `0 <= i < n` significa `0 <= i e i < n`. Pertinência (`em`, `contem`) fica no mesmo nível das comparações, igual a Python.
+- `e`/`ou` são **sempre lógicos** e exigem `logico`. Bits usam `& | ^ ~ << >>`, com `^` entre `&` e `|` como em C e Python.
 - `!` é sinônimo de `nao` só como prefixo de expressão lógica.
 - `++` e `--` existem como **instruções** (`i++`), não como expressões, para evitar `a[i++] = i` em sala. Nível Completo libera o uso em expressão com aviso.
-- `<-` é atribuição alternativa (estilo pseudocódigo, como na outra linguagem e no VisuAlg).
-- `/` segue C# e Java: entre dois inteiros é a divisão inteira, que corta a parte fracionária em direção a zero (`7 / 2` é 3, `-7 / 2` é -3); basta um lado real para o resultado ser real (`7.0 / 2` é 3.5). Entre `inteiroGrande` e inteiro também é divisão inteira; com `decimal`, dá decimal. Divisão inteira por zero dá E3002. A `\` herdada da outra linguagem e do VisuAlg é a forma antiga da divisão inteira: ainda é aceita, com o aviso W0113 sugerindo `/`.
+- `<-` é atribuição alternativa (estilo pseudocódigo, como no VisuAlg).
+- `/` segue C# e Java: entre dois inteiros é a divisão inteira, que corta a parte fracionária em direção a zero (`7 / 2` é 3, `-7 / 2` é -3); basta um lado real para o resultado ser real (`7.0 / 2` é 3.5). Entre `inteiroGrande` e inteiro também é divisão inteira; com `decimal`, dá decimal. Divisão inteira por zero dá E3002. A `\` herdada do VisuAlg é a forma antiga da divisão inteira: ainda é aceita, com o aviso W0113 sugerindo `/`.
 
 ## 3. Tipos
 
@@ -120,8 +120,8 @@ Notas:
 | `inteiro` | 64 bits com sinal | estouro gera erro E3001 "estouro de inteiro" com explicação; `inteiro.maximo`, `inteiro.minimo` |
 | `int`, `long`, `short`, `byte`, `sbyte`, `ushort`, `uint` | apelidos de `inteiro` com a faixa de C# | constante fora da faixa é E2105; valor calculado fora da faixa, ao ser guardado, é E3026; `byte.maximo`, `int.minimo` |
 | `float`, `double` | apelidos de `real` | `float` confere até 3.4028235e38 (E2105, E3026) e avisa W0114 para literal com mais de 7 dígitos |
-| `inteiroGrande` | precisão arbitrária | cobre `longo` da outra linguagem; `longo` aceito como apelido |
-| `real` | IEEE 754, 64 bits | `numero` aceito como apelido de `real` para quem vem da outra linguagem |
+| `inteiroGrande` | precisão arbitrária | `longo` aceito como apelido |
+| `real` | IEEE 754, 64 bits | `numero` aceito como apelido de `real` |
 | `decimal` | decimal exato (28 dígitos) | para dinheiro; novo |
 | `logico` | verdadeiro/falso | |
 | `caractere` | um escalar Unicode | |
@@ -134,16 +134,16 @@ Notas:
 | `T?` | opcional | único lugar onde `nulo` cabe |
 | `funcao(A, B): R` | tipo de função | |
 | `Arquivo`, `Data`, `Duracao`, `Cronometro`, `Fracao`, `Regex`, `Correspondencia`, `Resposta`, `Conexao`, `Servidor`, `ClienteHttp`, `Tabela`, `Serie`, `Agrupamento`, `Imagem`, `Cor`, `Tartaruga`, `Tela`, `Figura` | objetos da biblioteca padrão | devolvidos pelas funções dos módulos; o nome pode ser escrito com ou sem acento e uma classe do programa com o mesmo nome tem prioridade |
-| `qualquer` | dinâmico verificado em execução | ponte para código no estilo da outra linguagem |
+| `qualquer` | dinâmico verificado em execução | ponte para código de linguagens dinâmicas |
 | `vazio` | ausência de valor de retorno | |
 | `nunca` | função que não retorna (ex.: sempre falha) | |
 
 ### 3.2 Regras
 - **Estática com inferência local.** `var x = 3` infere `inteiro`. Parâmetros de função e propriedades de classe exigem tipo nos níveis POO em diante; em Algoritmos 1 podem ser omitidos e são inferidos pelo uso (com dica no editor mostrando o tipo inferido).
-- `qualquer` desliga a verificação estática para aquele valor e a transfere para a execução. Útil para portar código da outra linguagem e para ensinar a diferença entre tipagem estática e dinâmica.
-- **Conversões só explícitas**: `real(3)`, `inteiro(3.7)` (trunca, com nome claro `truncar`), `texto(42)`, `inteiro("42")` devolve `inteiro?` ou falha conforme a variante (`inteiro.de("42")` devolve opcional, `inteiro.converter("42")` falha com mensagem). Exceção: `inteiro` é promovido para `real` em operação mista (`1 + 2.5` dá `3.5`), regra única e documentada. Na outra linguagem `var x: inteiro = 3.7` passa em silêncio.
-- **Veracidade:** condições de `se`, `enquanto`, `?:` e operandos de `e`/`ou`/`nao` exigem `logico`. `se lista { }` é erro E2010 com sugestão `se nao lista.vazio() { }`. (Na outra linguagem texto vazio e vetor vazio contam como verdadeiro.)
-- **Igualdade:** `==` é estrutural para texto, números, tuplas, vetores, dicionários, conjuntos, registros e enumerações; para objetos de classe é identidade, a menos que a classe defina `operador ==`. `mesmo(a, b)` testa identidade sempre. As asserções de teste usam essa mesma igualdade (na outra linguagem `afirmar.igual([1,2],[1,2])` falha).
+- `qualquer` desliga a verificação estática para aquele valor e a transfere para a execução. Útil para portar código de linguagens dinâmicas e para ensinar a diferença entre tipagem estática e dinâmica.
+- **Conversões só explícitas**: `real(3)`, `inteiro(3.7)` (trunca, com nome claro `truncar`), `texto(42)`, `inteiro("42")` devolve `inteiro?` ou falha conforme a variante (`inteiro.de("42")` devolve opcional, `inteiro.converter("42")` falha com mensagem). Exceção: `inteiro` é promovido para `real` em operação mista (`1 + 2.5` dá `3.5`), regra única e documentada. Por isso `var x: inteiro = 3.7` é erro.
+- **Veracidade:** condições de `se`, `enquanto`, `?:` e operandos de `e`/`ou`/`nao` exigem `logico`. `se lista { }` é erro E2010 com sugestão `se nao lista.vazio() { }`.
+- **Igualdade:** `==` é estrutural para texto, números, tuplas, vetores, dicionários, conjuntos, registros e enumerações; para objetos de classe é identidade, a menos que a classe defina `operador ==`. `mesmo(a, b)` testa identidade sempre. As asserções de teste usam essa mesma igualdade (`afirmar.igual([1,2],[1,2])` passa).
 - **Nulo:** só em `T?`. Acesso seguro `a?.b`, coalescência `a ?? b`, desembrulhar `a!` (falha com E3010 se nulo), `se var x = opcional { ... }` (vincula se não nulo), e casamento de padrões. Variável `T?` não pode ser usada como `T` sem verificação (análise de fluxo estreita o tipo após `se x != nulo`).
 - *Estado:* variável declarada sem valor cujo tipo não tem padrão (objeto de classe, registro ou enumeração, função, conjunto) e usada num caminho em que ainda não recebeu valor é erro E2069, por análise de fluxo: `se` sem `senao`, laço que pode não rodar e `tente` que pode falhar antes da atribuição não contam como atribuição certa; `enquanto verdadeiro` vale pelo estado nos seus `sustar`, e `faca`/`repita` rodam o corpo ao menos uma vez. Leituras dentro de funções internas não contam. Tipos com padrão (`inteiro`, `texto`, vetores...) continuam só com a dica D0002.
 - **Genéricos** em funções, classes, interfaces e registros: `classe Pilha<T>`, `funcao maior<T: Comparavel>(a: T, b: T): T`. Restrições por interface. Monomorfização na compilação para bytecode não é necessária; a VM trabalha com valores etiquetados e os genéricos são verificados estaticamente.
@@ -169,8 +169,8 @@ Estado da implementação: o servidor de linguagem (`gandr lsp`) mostra o tipo i
 - Regex: o literal `r/padrao/opcoes` e a função `regex(fonte, opcoes = nulo)` dão o mesmo valor, o regex da biblioteca padrão (`tipo de` diz `regex`), que se escreve `r/padrao/opcoes` e tem os métodos `corresponde`, `buscar`, `buscarTodos`, `substituirTodos`, `dividir`, `padrao()`, `opcoes()` e `nomes()`; os métodos de texto aceitam o literal no lugar do padrão. As opções são `i` (ignora maiúsculas e minúsculas), `m` (`^` e `$` em cada linha) e `s` (o ponto pega a quebra de linha). Dentro do literal a `/` se escreve `\/` (num `[ ]` pode ficar sozinha) e as outras barras invertidas ficam como estão. O literal é conferido na leitura pelo mesmo motor que roda a busca (`gandr_diagnosticos::regex`): erro no literal dá E0008 e em `regex(...)` dá E3070 na execução. O literal só vale onde um valor pode começar e com a `/` final na mesma linha seguida só de opções conhecidas; depois de um valor `r/2/5` continua sendo divisão. Como os outros valores da biblioteca (datas, arquivos), o regex não tem nome de tipo para anotações: a variável fica com o tipo do valor (`var cep = r/\d{5}/`).
 - Apelidos de tipo: `tipo Matriz = real[][]`, só no topo do arquivo (E2063 dentro de blocos), valendo para o arquivo inteiro, inclusive para funções e classes declaradas antes. Um apelido pode usar os anteriores e as classes do arquivo; é o mesmo tipo, não um tipo novo. Nome de tipo existente ou apelido repetido dá E2063. Apelidos genéricos (`tipo Par<T> = (T, T)`) não existem.
 - `nunca`: tipo de retorno de uma função que não volta (sempre falha ou fica num laço sem fim). O corpo não pode chegar ao fim nem ter `retorna`, e `nunca` não cabe em variável ou parâmetro (E2064). Uma chamada `nunca` usada como instrução encerra o caminho, então `funcao sinal(n: inteiro): texto { se n > 0 { retorna "+" } falhe("zero") }` não pede `retorna` no fim. Um valor `nunca` cabe onde se espera qualquer tipo.
-- `inteiroGrande` (com o apelido `longo`, que a especificação define como o `longo` da outra linguagem sem limite): inteiro de precisão ilimitada, escrito à mão (dígitos de base 10^9). O literal é o número decimal com sufixo `g` (`123456789012345678901234567890g`, aceita `_`); `1.5g` dá E0003. `inteiro` vira `inteiroGrande` sozinho na atribuição, no parâmetro e no retorno, e nas contas mistas; `+ - * \ % **` dão `inteiroGrande`, `/` dá real, como entre inteiros, e os operadores de bits não existem para ele. A divisão é truncada, como a dos inteiros. Potência que passaria de 100000 dígitos dá E3017. Conversões: `inteiroGrande(x)` e `longo(x)` (de inteiro, real e decimal truncando, e de texto), `inteiro(g)` (E3001 se não couber), `real(g)` e `texto(g)`; `absoluto`, `somar`, `maximo` e `minimo` aceitam o tipo. Um número que não cabe em `inteiro` agora sugere o sufixo `g`.
-- Tipos com tamanho (`int`, `long`, `short`, `byte`, `sbyte`, `ushort`, `uint`, `float`, `double`): os nomes de C# como apelidos de `inteiro` e `real`, para o aluno escrever como em C# e Java. São o mesmo tipo (um `byte` passa onde se espera `inteiro` e vice-versa), e a única diferença é a faixa conferida: uma constante fora dela é E2105, como o CS0031 do C#, com a correção rápida que troca pelo tipo maior seguinte; um valor calculado é conferido ao ser guardado em variável, parâmetro, campo, retorno, elemento de vetor (inclusive `adicionar`, `empilhar` e `inserir`) e vetores inteiros de `byte[]`, e fora da faixa é E3026, com o número que o C# guardaria sem `checked`. As contas intermediárias usam os 64 bits do `inteiro`. Um valor que vem de um tipo igual ou menor (um `byte` num `int`) não é conferido. `long` e `double` têm a faixa de `inteiro` e `real` e nunca são conferidos. O `float` guarda a precisão do `real`; um literal que perderia casas em 32 bits dá o aviso W0114, porque a tradução para C# e Java perderia. As conversões `byte(x)` a `double(x)` cortam a fração como `inteiro(x)` e conferem a faixa; `T.maximo` e `T.minimo` dão os limites. `long` (inglês, 64 bits) não é `longo` (apelido de `inteiroGrande`, da outra linguagem). A máquina, o código nativo, a compilação para C e a tradução para Python, JavaScript e Java fazem a mesma conferência e param com a mesma mensagem.
+- `inteiroGrande` (com o apelido `longo`): inteiro de precisão ilimitada, escrito à mão (dígitos de base 10^9). O literal é o número decimal com sufixo `g` (`123456789012345678901234567890g`, aceita `_`); `1.5g` dá E0003. `inteiro` vira `inteiroGrande` sozinho na atribuição, no parâmetro e no retorno, e nas contas mistas; `+ - * \ % **` dão `inteiroGrande`, `/` dá real, como entre inteiros, e os operadores de bits não existem para ele. A divisão é truncada, como a dos inteiros. Potência que passaria de 100000 dígitos dá E3017. Conversões: `inteiroGrande(x)` e `longo(x)` (de inteiro, real e decimal truncando, e de texto), `inteiro(g)` (E3001 se não couber), `real(g)` e `texto(g)`; `absoluto`, `somar`, `maximo` e `minimo` aceitam o tipo. Um número que não cabe em `inteiro` agora sugere o sufixo `g`.
+- Tipos com tamanho (`int`, `long`, `short`, `byte`, `sbyte`, `ushort`, `uint`, `float`, `double`): os nomes de C# como apelidos de `inteiro` e `real`, para o aluno escrever como em C# e Java. São o mesmo tipo (um `byte` passa onde se espera `inteiro` e vice-versa), e a única diferença é a faixa conferida: uma constante fora dela é E2105, como o CS0031 do C#, com a correção rápida que troca pelo tipo maior seguinte; um valor calculado é conferido ao ser guardado em variável, parâmetro, campo, retorno, elemento de vetor (inclusive `adicionar`, `empilhar` e `inserir`) e vetores inteiros de `byte[]`, e fora da faixa é E3026, com o número que o C# guardaria sem `checked`. As contas intermediárias usam os 64 bits do `inteiro`. Um valor que vem de um tipo igual ou menor (um `byte` num `int`) não é conferido. `long` e `double` têm a faixa de `inteiro` e `real` e nunca são conferidos. O `float` guarda a precisão do `real`; um literal que perderia casas em 32 bits dá o aviso W0114, porque a tradução para C# e Java perderia. As conversões `byte(x)` a `double(x)` cortam a fração como `inteiro(x)` e conferem a faixa; `T.maximo` e `T.minimo` dão os limites. `long` (inglês, 64 bits) não é `longo` (apelido de `inteiroGrande`). A máquina, o código nativo, a compilação para C e a tradução para Python, JavaScript e Java fazem a mesma conferência e param com a mesma mensagem.
 - `decimal`: número exato com até 28 dígitos significativos (mantissa inteira grande e quantidade de casas), para dinheiro. Não tem literal próprio: `decimal("19.90")` (aceita vírgula), `decimal(5)` e `decimal(0.1)` (do real, pelo texto mais curto do número, então dá exatamente 0.1). `inteiro` vira `decimal` sozinho; `real` não (E2003, com sugestão), e contas ou comparações entre `decimal` e `real`, ou entre `inteiroGrande` e `real`, dão E2001 ou E2005, porque misturar exato com aproximado perderia a exatidão sem aviso. As casas aparecem como foram escritas e a soma usa as do maior (`1.10 + 2.20` dá `3.30`, `19.90 * 3` dá `59.70`); a divisão dá até 28 dígitos sem zeros à direita, e todo arredondamento vai para o par mais próximo no empate. `/` entre decimais dá decimal (a forma antiga `\` não existe para decimal); `**` aceita expoente inteiro, inclusive negativo. Quando a parte inteira passaria de 28 dígitos, E3016. Igualdade ignora zeros à direita (`decimal("1.0") == 1`). Nenhum dos dois serve de chave de dicionário.
 
 ## 4. Declarações e escopo
@@ -179,18 +179,18 @@ Estado da implementação: o servidor de linguagem (`gandr lsp`) mostra o tipo i
 var idade: inteiro = 20;
 var nome = "Ana";            // tipo inferido: texto
 const PI = 3.14159;
-fixo LIMITE = 100;           // sinônimo de const, como na outra linguagem
+fixo LIMITE = 100;           // sinônimo de const
 var a, b = 1, 2;             // atribuição múltipla
 var (q, r) = divmod(17, 5);  // desestruturação de tupla
-var [primeiro, ...resto] = lista;   // desestruturação de vetor (a outra linguagem não tem)
+var [primeiro, ...resto] = lista;   // desestruturação de vetor
 var {nome, idade} = pessoa;  // desestruturação de registro ou objeto, cada nome com o seu tipo
 ```
 
-- Escopo de bloco. A variável de controle do `para` e do `para cada` pertence ao laço e **não vaza** (na outra linguagem vaza).
+- Escopo de bloco. A variável de controle do `para` e do `para cada` pertence ao laço e **não vaza**.
 - Usar variável antes de atribuir é erro de compilação (análise de atribuição definida).
 - Sombreamento em bloco interno gera aviso didático W0102.
-- Funções globais da biblioteca não podem ser redefinidas sem `substituir` explícito (na outra linguagem `var tamanho = 3` apaga a função sem aviso).
-- *Estado:* usar variável antes de atribuir é E2069 para tipos sem valor padrão (ver 3.2); os tipos com padrão ficam com a dica D0002. W0102 vale também para a variável de um bloco (do topo do arquivo ou de uma função) que esconde uma variável global; parâmetros e variáveis de laço ficam de fora. Declarar no topo uma variável ou função não exportada com o nome de uma função global da biblioteca dá E2070; `substituir var tamanho = 3` ou `substituir funcao somar(...)` faz a troca de propósito, e `substituir` sem função da biblioteca com aquele nome dá o aviso W0111. Os apelidos da outra linguagem (`numero`, `longo`, `incluido`...) são nomes comuns de variável: `var numero = 3` só esconde o apelido, sem erro (uma `funcao` com esse nome ainda pede `substituir`).
+- Funções globais da biblioteca não podem ser redefinidas sem `substituir` explícito: `var tamanho = 3` apagaria a função sem aviso.
+- *Estado:* usar variável antes de atribuir é E2069 para tipos sem valor padrão (ver 3.2); os tipos com padrão ficam com a dica D0002. W0102 vale também para a variável de um bloco (do topo do arquivo ou de uma função) que esconde uma variável global; parâmetros e variáveis de laço ficam de fora. Declarar no topo uma variável ou função não exportada com o nome de uma função global da biblioteca dá E2070; `substituir var tamanho = 3` ou `substituir funcao somar(...)` faz a troca de propósito, e `substituir` sem função da biblioteca com aquele nome dá o aviso W0111. Os apelidos (`numero`, `longo`, `incluido`...) são nomes comuns de variável: `var numero = 3` só esconde o apelido, sem erro (uma `funcao` com esse nome ainda pede `substituir`).
 - Constantes são imutáveis em profundidade para tipos de valor; para objetos, `const` fixa a referência e a mensagem explica a diferença (tópico de POO).
 
 ## 5. Estruturas de controle
@@ -208,12 +208,12 @@ enquanto i < n { i += 1; }
 
 fazer { x = leia.inteiro("valor: "); } enquanto x < 0;
 
-repita { tentativas += 1; } ate acertou;      // estilo VisuAlg, novo na outra linguagem padrão
+repita { tentativas += 1; } ate acertou;      // estilo VisuAlg
 
 para i de 1 ate 10 { escreva(i); }            // inclusivo, estilo pseudocódigo
 para i de 10 ate 1 passo -2 { escreva(i); }
 para i em 0..n { escreva(i); }                // intervalo
-para (var i = 0; i < n; i++) { escreva(i); }  // forma C, coberta como na outra linguagem
+para (var i = 0; i < n; i++) { escreva(i); }  // forma C
 para cada x em lista { escreva(x); }
 para cada (i, x) em lista.enumerar() { escreva(i, x); }
 para cada (chave, valor) em dicionario { escreva(chave, valor); }
@@ -231,7 +231,7 @@ tente {
 } pegue (erro) {
     escreva("Outro erro: ", erro);
 } senao {
-    escreva("sem erro");           // como na outra linguagem
+    escreva("sem erro");           // só quando não houve erro
 } finalmente {
     escreva("fim");
 }
@@ -289,7 +289,7 @@ para x em v faca escreva(x); fimpara      // numa linha só também vale
 
 ### 5.2 Rótulos e `escolha`
 
-- `sustar` e `continua` aceitam rótulo: `sustar externo` com `externo: para i ...` (a outra linguagem não tem rótulos).
+- `sustar` e `continua` aceitam rótulo: `sustar externo` com `externo: para i ...`.
 - `escolha` com casamento de padrões. Sem queda para o próximo caso; vários valores separados por vírgula.
 
 Estado da implementação do casamento de padrões (`conformidade/26_padroes_modulos`), a partir do nível Algoritmos 2 (`E2050` em Algoritmos 1):
@@ -303,8 +303,8 @@ Estado da implementação do casamento de padrões (`conformidade/26_padroes_mod
 - `pegue (erro: T) quando condicao { }` filtra o erro, como o `when` do C#: a condição é avaliada com `erro` já ligado e com o tipo de `T`; se for falsa, o erro segue para o próximo `pegue` (ou sobe, se não houver outro), sem passar pelo bloco. A condição precisa ser `logico` (`E2010`), e um `pegue` com filtro não conta como tratado para o `W0106` dos de baixo. `quando` só é palavra ali e continua valendo como nome no resto do código. Na tradução, o Python e o JavaScript escolhem o `pegue` numa cadeia de `if`, o C# usa `catch ... when` e o Java usa um `catch (Throwable)` que testa o tipo e o filtro em ordem e devolve o erro que nenhum pegou.
 - `tendo` aceita as duas formas: `tendo valor como f { }` e `tendo nome = valor como f { }`. Na segunda, `nome` e `f` são o mesmo objeto e valem só dentro do bloco.
 - `x é Variante` (ou `x é Forma.Circulo`) testa a variante de uma enumeração; dentro do `se`, os campos da variante podem ser lidos direto (`x.raio`). Fora dele, ler um campo de variante continua sendo `E2009`.
-- **Laços e `se` como expressão** (cobre o "laço como construto" da outra linguagem de forma mais clara): `var m = se a > b { a } senao { b }`. Para laços, o valor é dado por `sustar valor`: `var achou = para cada x em v { se x > 10 { sustar x } } senao { -1 }`.
-- **Compreensão de lista** (como na outra linguagem): `[x * x para cada x em 0..10 se x % 2 == 0]`, e também de dicionário e conjunto.
+- **Laços e `se` como expressão**: `var m = se a > b { a } senao { b }`. Para laços, o valor é dado por `sustar valor`: `var achou = para cada x em v { se x > 10 { sustar x } } senao { -1 }`.
+- **Compreensão de lista**: `[x * x para cada x em 0..10 se x % 2 == 0]`, e também de dicionário e conjunto.
 
 ## 6. Funções
 
@@ -329,7 +329,7 @@ escreva(soma(b: 3, a: 2));          // argumentos nomeados
 
 - Recursão com limite de profundidade configurável (padrão 10.000 quadros); estouro gera E3020 "estouro de pilha" mostrando os últimos quadros e a sugestão de conferir o caso base.
 - Funções são valores de primeira classe; `funcao` pode ser aninhada.
-- Retorno estruturado da outra linguagem (retornar `{campo: valor}` que vira construtor) é coberto por registros: `retorna Ponto(x: 1, y: 2)`.
+- O retorno de vários valores com nome usa registros: `retorna Ponto(x: 1, y: 2)`.
 - Anotação `@pura` (opcional) pede ao verificador que proíba efeitos colaterais; útil em aulas de programação funcional.
   - Estado: o verificador recusa (E2065), numa função ou método `@pura`, mudar variável de fora dela, alterar o conteúdo de um parâmetro (`v[0] = 1`, `v.adicionar(x)`, `isto.campo = x`), chamar `escreva`, `leia`, `aleatorio`, `tempo`, `arquivos`, `sistema`, `memoria` ou `pausar`, e chamar uma função do arquivo que faça uma dessas coisas (as funções sem `@pura` são analisadas também, então um auxiliar sem efeitos pode ser chamado). Variáveis criadas dentro da função e o próprio parâmetro (`n -= 1`) podem mudar. Métodos de objetos de classes do usuário recebidos como parâmetro não são analisados.
 - Funções de bibliotecas nativas: `externo "m" { funcao cos(x: real): real }` declara funções de C com os tipos `inteiro` (`long long`), `inteiro32`, `real`, `logico`, `texto` e `vazio`, até 6 parâmetros, chamadas depois como funções comuns.
@@ -370,7 +370,7 @@ var achou = paralelo para cada n em 0..10000000 {
 ### 7.1 Classes
 ```gandr
 classe Conta {
-    privado saldo: decimal = 0;          // valor inicial na declaração (a outra linguagem não aceita)
+    privado saldo: decimal = 0;          // valor inicial na declaração
     publico titular: texto;
     estatico total: inteiro = 0;
 
@@ -395,8 +395,8 @@ c.depositar(100);
 escreva(c.saldoAtual);
 ```
 
-- **`novo` obrigatório** para criar objeto. A outra linguagem cria objeto chamando a classe como função, o que esconde do aluno a diferença entre chamar função e instanciar. O dialeto de compatibilidade outra linguagem aceita sem `novo`.
-- Visibilidade por membro (`publico` é o padrão) e também em bloco, para compatibilidade: `privado { ... }` (a outra linguagem só aceita bloco). Do mesmo jeito, `estatico { ... }` e `abstrato { ... }` dão o modificador a todos os membros de dentro, e se combinam com a visibilidade (`privado estatico { ... }`).
+- **`novo` obrigatório** para criar objeto. Criar o objeto chamando a classe como função esconderia do aluno a diferença entre chamar função e instanciar.
+- Visibilidade por membro (`publico` é o padrão) e também em bloco, para compatibilidade: `privado { ... }`. Do mesmo jeito, `estatico { ... }` e `abstrato { ... }` dão o modificador a todos os membros de dentro, e se combinam com a visibilidade (`privado estatico { ... }`).
 - `protegido`: visível na classe e nas subclasses, verificado na compilação e na execução.
 - Propriedades declaradas são as únicas que existem: atribuir propriedade não declarada é erro (evita o erro de digitação `isto.sado = 10` criar campo novo).
 - `isto` dentro de método; método que não usa `isto` recebe dica "poderia ser estático".
@@ -432,11 +432,11 @@ mescla Registravel {                 // mixin com estado e métodos
 classe Servico herda Base mescla Registravel { ... }
 ```
 
-- **Herança simples de classes** (`herda`), **interfaces múltiplas** (`implementa`) com métodos padrão, e **mesclas** (`mescla`) para reuso horizontal. Isso cobre a herança múltipla da outra linguagem com uma regra que o aluno consegue prever; a ordem de resolução é linear e mostrada por `ajuda(Classe)`.
+- **Herança simples de classes** (`herda`), **interfaces múltiplas** (`implementa`) com métodos padrão, e **mesclas** (`mescla`) para reuso horizontal. Isso cobre a herança múltipla com uma regra que o aluno consegue prever; a ordem de resolução é linear e mostrada por `ajuda(Classe)`.
 - `classe final` impede herança; `final` em método impede sobrescrita.
 - Sobrescrita exige anotação `@sobrescreve`, com erro se nada for sobrescrito (pega erro de digitação no nome).
-- Interfaces podem ser declaradas depois do uso e importadas de outros módulos (limitações documentadas da outra linguagem).
-- `x é Circulo` testa tipo e estreita o tipo dentro do `se`. `tipo de x` devolve o nome do tipo (como na outra linguagem).
+- Interfaces podem ser declaradas depois do uso e importadas de outros módulos.
+- `x é Circulo` testa tipo e estreita o tipo dentro do `se`. `tipo de x` devolve o nome do tipo.
 - **Sobrecarga de métodos e construtores**: uma classe pode declarar várias versões de um método, de um método estático ou do construtor, desde que os tipos dos parâmetros sejam diferentes (o retorno não conta). A versão é escolhida na verificação, como em C#: cada argumento custa 0 se o tipo é o mesmo, pouco se a conversão é de filha para mãe ou de `inteiro` para `real`, e mais para opcional, genérico e `qualquer`; vence a versão que não perde em nenhum argumento e ganha em algum, e no empate a que usa menos valores padrão. Sem versão que sirva é `E2104`; duas igualmente boas, `E2103`; duas declarações com os mesmos tipos, `E2102`. `@sobrescreve` numa filha sobrescreve a versão de mesmos tipos, e uma interface pode exigir várias versões. Na tradução para Python e JavaScript cada versão extra vira um método com os tipos no nome (`escalar_real_real`); construtores sobrecarregados não são traduzidos (`E4001`). Na tradução para Java, métodos e construtores sobrecarregados continuam sobrecarregados, com os mesmos nomes.
 - **Sobrecarga de operadores**: `operador +(outro: Vetor2): Vetor2`, também `-`, `*`, `/`, `\`, `%`, `**`, `==`, `<` (ou `comparar` de `Comparavel<T>`), `[]` (leitura por índice), `[]=` (escrita por índice) e `chamar` (o objeto usado como função). `!=`, `>`, `<=` e `>=` vêm de `==` e `<`; `contem`, `indice` e `contar` dos vetores usam o `operador ==` da classe.
 - **Dois métodos padrão com o mesmo nome** vindos de interfaces diferentes são um erro (`E2043`): a classe escreve a sua versão. Um método herdado da classe mãe tem prioridade sobre o padrão de uma interface.
@@ -444,8 +444,8 @@ classe Servico herda Base mescla Registravel { ... }
 - **Iteradores próprios**: a classe que implementa `Iteravel<T>` (método `iterador()`) ou `Iterador<T>` (`temProximo()` e `proximo()`) funciona em `para x em objeto`.
 - **Geradores**: uma função ou um método com `produzir expr;` devolve `Iteravel<T>` (ou `Iterador<T>`): cada `produzir` entrega um item e pausa a função até o próximo pedido, guardando as variáveis e os `tente` abertos. Sem tipo de retorno escrito, o verificador infere `Iteravel<T>` pelo que é produzido. `retorna;` encerra sem valor; `retorna x`, outro tipo de retorno e `produzir` dentro de `paralelo` são `E2213`; um item de outro tipo é `E2004`; `produzir` fora de função é `E1006`. Pedir `proximo()` depois do fim, ou pedir um item ao próprio gerador enquanto ele roda, é `E3091`. Nível POO. Tradução: `yield` no Python, `function*` no JavaScript, `Gerador<T>` no Java (o corpo roda numa linha de execução virtual que entrega um item por vez).
 - **Cadeias fluentes**: uma linha que começa com `.` ou `?.` continua a expressão da linha anterior, para escrever `biblioteca.adicionar(a)` e, abaixo, `.adicionar(b)`.
-- **Extensões** (como na outra linguagem): `extensao texto { gritar(): texto { retorna isto.maiusculo() + "!" } }`, visíveis só onde o módulo da extensão é importado.
-- **Classe estrangeira** (FFI, como na outra linguagem): `classe estrangeira Janela @biblioteca("gtk") { ... }`, liberada só no nível Completo e fora do modo sandbox.
+- **Extensões**: `extensao texto { gritar(): texto { retorna isto.maiusculo() + "!" } }`, visíveis só onde o módulo da extensão é importado.
+- **Classe estrangeira** (FFI): `classe estrangeira Janela @biblioteca("gtk") { ... }`, liberada só no nível Completo e fora do modo sandbox.
 
 ### 7.3 Registros e enumerações
 ```gandr
@@ -469,10 +469,10 @@ funcao area(f: Forma): real {
     }   // o compilador avisa se faltar um caso (exaustividade)
 }
 ```
-A outra linguagem não tem enumerações nem casamento de padrões; os registros substituem o retorno estruturado dela.
+Os registros também servem para devolver vários valores com nome.
 
 ### 7.4 Decoradores
-Sintaxe igual à da outra linguagem, `@nome.pontuado(chave = valor)`, aplicável a classe, método, propriedade, função e chamada. Diferença: os decoradores da biblioteca padrão têm significado definido (`@teste`, `@sobrescreve`, `@obsoleto("use x")`, `@pura`, `@complexidade("O(n log n)")`, `@limiteTempo(2s)`), e os de usuário são metadados lidos por reflexão (`refletir(Classe).decoradores`), útil para frameworks como o Líquido.
+Sintaxe `@nome.pontuado(chave = valor)`, aplicável a classe, método, propriedade, função e chamada. Os decoradores da biblioteca padrão têm significado definido (`@teste`, `@sobrescreve`, `@obsoleto("use x")`, `@pura`, `@complexidade("O(n log n)")`, `@limiteTempo(2s)`), e os de usuário são metadados lidos por reflexão (`refletir(Classe).decoradores`), útil para frameworks.
 
 `refletir(valor)` devolve um registro `Reflexao` com `nome`, `tipo` (`classe`, `registro`, `enumeracao`...), `pai`, `campos`, `metodos`, `decoradores` e `decoradoresDe` (decoradores de cada método). `@memorizar` vale para funções (o resultado de um método pode depender do estado do objeto) e `@obsoleto` para funções e métodos; decoradores com outros nomes são aceitos como anotações, e um nome parecido com um decorador do Gandr (`@memoriza`) dá erro com sugestão.
 
@@ -501,13 +501,13 @@ importar geometria;                        // usa geometria.área(...)
 importar { area, Circulo } de geometria;
 importar tudo como g de "pasta/geometria.gandr";
 importar { area como a } de geometria;
-exportar { area } de geometria;             // reexportação (cobre "para reexportação" da outra linguagem)
+exportar { area } de geometria;             // reexportação
 ```
 
-- **Exportação explícita** com `exportar` (na outra linguagem tudo é exportado, o que dificulta ensinar encapsulamento). O dialeto de compatibilidade exporta tudo.
-- Cada módulo é carregado **uma vez** e compartilhado (na outra linguagem cada `importar` cria uma instância nova no Node).
+- **Exportação explícita** com `exportar`, para ensinar encapsulamento. O dialeto de compatibilidade exporta tudo.
+- Cada módulo é carregado **uma vez** e compartilhado.
 - Tipos de outros módulos podem ser usados em anotações: `var c: geometria.Circulo`.
-- Importar nome inexistente é erro com sugestão (na outra linguagem é ignorado em silêncio).
+- Importar nome inexistente é erro com sugestão.
 - Importação dinâmica `importar("nome")` como expressão, no nível Completo.
 - *Estado:* `exportar { x } de m` e `exportar { x como y } de m` reexportam nomes de outro módulo do projeto (os da biblioteca padrão não podem ser reexportados, E2039); `exportar { a, b como c }` sem `de` exporta nomes já declarados no arquivo. `módulo nome` no topo declara o nome do módulo, que precisa ser o do arquivo sem `.gandr` (E2039 se diferir). `importar("nome")` exige o nome entre aspas, para que o módulo seja achado e verificado antes da execução; o código do topo dele só roda na primeira vez que a expressão é avaliada (se nenhum import estático pedir o mesmo arquivo), e o valor é um objeto `qualquer` com os nomes exportados (`m.funcao()`, `m.CONSTANTE`). Nome calculado e módulo da biblioteca padrão dão E2039.
 - Pacotes: manifesto `pacote.toml`, trava `pacote.trava`, registro próprio e dependências do GitHub (cobre a Pacoteca).
@@ -527,7 +527,7 @@ var nome = leia("Seu nome: ");         // texto
 var idade = leia.inteiro("Idade: ");   // repete a pergunta com mensagem amigável se não for inteiro
 var notas = leia.reais("Notas: ");     // vetor a partir de uma linha
 ```
-`escreva` e `leia` são funções comuns (a outra linguagem trata `escreva` como declaração, então não dá para usá-lo como valor). `leia` funciona igual no terminal, no editor web (campo de entrada no painel, não um diálogo; quando ele acaba, o programa pergunta na própria saída) e no corretor automático (entrada pré-definida).
+`escreva` e `leia` são funções comuns, então podem ser usadas como valor. `leia` funciona igual no terminal, no editor web (campo de entrada no painel, não um diálogo; quando ele acaba, o programa pergunta na própria saída) e no corretor automático (entrada pré-definida).
 
 ## 10. Erros e exceções
 
@@ -551,11 +551,11 @@ erro[E2003]: tipo incompatível na atribuição
    = saiba mais: gandr explicar E2003
 ```
 
-- Códigos fixos por ponto de emissão (na outra linguagem o código é deduzido por expressão regular sobre o texto da mensagem): `E0xxx` léxicos, `E1xxx` sintáticos, `E2xxx` de nomes e tipos, `E3xxx` de execução, `W0xxx` avisos, `D0xxx` dicas pedagógicas.
+- Códigos fixos por ponto de emissão: `E0xxx` léxicos, `E1xxx` sintáticos, `E2xxx` de nomes e tipos, `E3xxx` de execução, `W0xxx` avisos, `D0xxx` dicas pedagógicas.
 - Sugestão "você quis dizer" por distância de edição para nomes, métodos, palavras-chave e campos.
 - Todos os erros de compilação de uma vez (com recuperação), ordenados por posição.
 - `gandr explicar E2003` mostra a explicação longa com exemplo errado e corrigido (catálogo versionado, também no editor).
-- Mensagens em catálogo separado do código (arquivos Fluent `.ftl`), com concordância de gênero e número, prontas para tradução (a outra linguagem tem 1120 mensagens embutidas no código).
+- Mensagens em catálogo separado do código (arquivos Fluent `.ftl`), com concordância de gênero e número, prontas para tradução.
 - Erros de execução nunca mostram detalhes do Rust; um defeito interno vira "erro interno do Gandr, por favor relate", com identificador para o relatório.
 
 ### 10.3 Dicas pedagógicas (lints)
@@ -605,41 +605,41 @@ Nenhum programa do aluno derruba o processo com um erro do Rust. O que a máquin
 
 ## 11. Biblioteca padrão
 
-Mesma API em todos os modos (interpretador, navegador, binário), diferente da outra linguagem, onde Node, LLVM e deldel expõem conjuntos diferentes. Escrita em Rust (funções nativas) e no próprio Gandr (estruturas de dados), para o aluno poder ler o código.
+Mesma API em todos os modos (interpretador, navegador, binário). Escrita em Rust (funções nativas) e no próprio Gandr (estruturas de dados), para o aluno poder ler o código.
 
 *Estado:* o binário é o executável de `gandr compilar programa.gandr`: o próprio runtime com o bytecode serializado (formato versionado em `gandr_bytecode::serial`) e os fontes anexados, um trailer com SHA-256 e a impressão digital da biblioteca, de modo que a API é exatamente a do interpretador; no macOS a carga entra no `__LINKEDIT` e o executável é assinado de novo (`codesign -s -`), e `--runtime` usa o `gandr` de outro sistema. `gandr compilar --para c` traduz um subconjunto (tipos básicos, controle de fluxo, funções com recursão, vetores e textos simples) para C99 legível, com um apoio em C que reproduz a aritmética conferida, a escrita de valores, `leia` e os erros com posição; o que está fora dá E4101, E4102 ou E4103, e `--construir` compila com o `cc`. Classes, dicionários, exceções e o resto da biblioteca ficam de fora do back-end C. Guia em `docs/compilacao.md`.
 
 ### 11.1 Global
-`escreva`, `leia`, `ajuda`, `tipo de`, `tamanho`, `intervalo`, `texto`, `inteiro`, `real`, `logico`, `caractere`, `vetor`, `tupla`, `conjunto`, `dicionario`, `clonar` (profundo), `mesmo`, `maximo`, `minimo`, `somar`, `ordenar`, `ordenado`, `mapear`, `filtrar`, `reduzir`, `algum`, `todos`, `encontrar`, `encontrarIndice`, `encontrarUltimo`, `encontrarUltimoIndice`, `paraCada`, `enumerar`, `zipar`, `inverter`, `arredondar`, `absoluto`, `aleatorio` (módulo). Todos os nomes da outra linguagem (inclusive `filtrarPor`, `incluido`, `primeiroEmCondicao`, `todosEmCondicao`, `aleatorioEntre`, `longo`, `numero`) existem como apelidos, com comportamento correto (na outra linguagem `algum` e `encontrarIndice` tratam qualquer retorno como verdadeiro e `reduzir` ignora valor inicial 0).
+`escreva`, `leia`, `ajuda`, `tipo de`, `tamanho`, `intervalo`, `texto`, `inteiro`, `real`, `logico`, `caractere`, `vetor`, `tupla`, `conjunto`, `dicionario`, `clonar` (profundo), `mesmo`, `maximo`, `minimo`, `somar`, `ordenar`, `ordenado`, `mapear`, `filtrar`, `reduzir`, `algum`, `todos`, `encontrar`, `encontrarIndice`, `encontrarUltimo`, `encontrarUltimoIndice`, `paraCada`, `enumerar`, `zipar`, `inverter`, `arredondar`, `absoluto`, `aleatorio` (módulo). `filtrarPor`, `incluido`, `primeiroEmCondicao`, `todosEmCondicao`, `aleatorioEntre`, `longo` e `numero` existem como apelidos. `algum` e `encontrarIndice` exigem retorno `logico`, e `reduzir` respeita o valor inicial 0.
 
 ### 11.2 Primitivas por tipo
-- **texto**: tudo da outra linguagem (`aparar`, `apararInicio`, `apararFim`, `comecaCom`, `terminaCom`, `concatenar`, `dividir`, `encontrar`, `encontrarUltimo`, `fatiar`, `subtexto`, `inclui`, `inverter` por grafemas, `maiusculo`, `minusculo`, `tudoMaiusculo`, `tudoMinusculo`, `particao`, `substituir`, `tamanho`) mais `substituirTodos`, `repetir`, `contar`, `centralizar`, `preencherEsquerda`, `preencherDireita`, `eNumero`, `eLetra`, `eDigito`, `eEspaco`, `linhas`, `caracteres`, `bytes`, `corresponde(regex)`, `buscarTodos(regex)`, `semAcentos`, `formatar`.
-- **inteiro/real**: tudo da outra linguagem (`absoluto`, `arredondarParaBaixo`, `arredondarParaCima`, `formatar`) mais `arredondar(casas)`, `truncar`, `ePar`, `eImpar`, `ePrimo`, `raiz`, `potencia`, `mdc`, `mmc`, `paraBinario`, `paraHexadecimal`, `eFinito`, `eNaN`, `comparar`, `limitar(min, max)`.
-- **vetor**: tudo da outra linguagem (`adicionar` variádico de verdade, `empilhar`, `concatenar`, `encaixar`, `fatiar`, `filtrarPor`, `inclui`, `inverter`, `juntar`, `mapear`, `ordenar` com comparador em O(n log n), `paraTupla`, `remover`, `removerPrimeiro`, `removerUltimo`, `somar`, `tamanho`) mais `inserir`, `indice`, `contar`, `limpar`, `copiar`, `vazio`, `primeiro`, `ultimo`, `ordenarPor(chave)`, `embaralhar(semente?)`, `buscaBinaria`, `unicos`, `agrupar`, `janelas`, `pedacos`, `zipar`, `enumerar`, `minimo`, `maximo`, `media`, e as consultas no estilo do LINQ, que devolvem um vetor novo: `agruparPor`, `distintos`, `distintosPor(chave)`, `ordenadoPor(chave)`, `ordenadoPorDecrescente(chave)` (as duas estáveis), `pegar(n)`, `pular(n)`, `pegarEnquanto(f)`, `pularEnquanto(f)`, `maximoPor(chave)`, `minimoPor(chave)` (o primeiro no empate), `contarQuando(f)`, `uniao`, `intersecao`, `exceto` (sem repetição, na ordem do primeiro vetor), `achatar`, `mapearEAchatar(f)` e `paraDicionario(chave, valor?)` (chave repetida dá E3012). Um nome de método do LINQ, das streams do Java, do Python ou do JavaScript que não existe no Gandr dá E2009 com o nome do Gandr como sugestão (`Where` sugere `filtrar`).
-- **dicionário**: tudo da outra linguagem (`chaves`, `valores`, `itens`, `contem` sem enxergar o protótipo, `obter`, `mesclar`, `concatenar`, `remover` que diz se removeu, `tamanho`) mais `definirSeAusente`, `contar`, `vazio`, `limpar`, ordem de inserção garantida, chaves de qualquer tipo comparável.
+- **texto**: o básico (`aparar`, `apararInicio`, `apararFim`, `comecaCom`, `terminaCom`, `concatenar`, `dividir`, `encontrar`, `encontrarUltimo`, `fatiar`, `subtexto`, `inclui`, `inverter` por grafemas, `maiusculo`, `minusculo`, `tudoMaiusculo`, `tudoMinusculo`, `particao`, `substituir`, `tamanho`) mais `substituirTodos`, `repetir`, `contar`, `centralizar`, `preencherEsquerda`, `preencherDireita`, `eNumero`, `eLetra`, `eDigito`, `eEspaco`, `linhas`, `caracteres`, `bytes`, `corresponde(regex)`, `buscarTodos(regex)`, `semAcentos`, `formatar`.
+- **inteiro/real**: o básico (`absoluto`, `arredondarParaBaixo`, `arredondarParaCima`, `formatar`) mais `arredondar(casas)`, `truncar`, `ePar`, `eImpar`, `ePrimo`, `raiz`, `potencia`, `mdc`, `mmc`, `paraBinario`, `paraHexadecimal`, `eFinito`, `eNaN`, `comparar`, `limitar(min, max)`.
+- **vetor**: o básico (`adicionar` variádico de verdade, `empilhar`, `concatenar`, `encaixar`, `fatiar`, `filtrarPor`, `inclui`, `inverter`, `juntar`, `mapear`, `ordenar` com comparador em O(n log n), `paraTupla`, `remover`, `removerPrimeiro`, `removerUltimo`, `somar`, `tamanho`) mais `inserir`, `indice`, `contar`, `limpar`, `copiar`, `vazio`, `primeiro`, `ultimo`, `ordenarPor(chave)`, `embaralhar(semente?)`, `buscaBinaria`, `unicos`, `agrupar`, `janelas`, `pedacos`, `zipar`, `enumerar`, `minimo`, `maximo`, `media`, e as consultas no estilo do LINQ, que devolvem um vetor novo: `agruparPor`, `distintos`, `distintosPor(chave)`, `ordenadoPor(chave)`, `ordenadoPorDecrescente(chave)` (as duas estáveis), `pegar(n)`, `pular(n)`, `pegarEnquanto(f)`, `pularEnquanto(f)`, `maximoPor(chave)`, `minimoPor(chave)` (o primeiro no empate), `contarQuando(f)`, `uniao`, `intersecao`, `exceto` (sem repetição, na ordem do primeiro vetor), `achatar`, `mapearEAchatar(f)` e `paraDicionario(chave, valor?)` (chave repetida dá E3012). Um nome de método do LINQ, das streams do Java, do Python ou do JavaScript que não existe no Gandr dá E2009 com o nome do Gandr como sugestão (`Where` sugere `filtrar`).
+- **dicionário**: o básico (`chaves`, `valores`, `itens`, `contem` sem enxergar o protótipo, `obter`, `mesclar`, `concatenar`, `remover` que diz se removeu, `tamanho`) mais `definirSeAusente`, `contar`, `vazio`, `limpar`, ordem de inserção garantida, chaves de qualquer tipo comparável.
 - **tupla**: `paraVetor`, `paraTexto`, `tamanho`, acesso por posição e por nome ordinal.
 - **conjunto**: `adicionar`, `remover`, `contem`, `uniao`, `intersecao`, `diferenca`, `diferencaSimetrica`, `eSubconjunto`, `tamanho`.
 
 ### 11.3 Módulos padrão
-| Módulo | Conteúdo | Cobre na outra linguagem |
-|---|---|---|
-| `matematica` | constantes, trigonometria, logaritmos, raízes, combinatória, geometria analítica, vetores e matrizes, frações | `compat-matematica` (55 funções, com as fórmulas corrigidas) e `matematica-compat` |
-| `estatistica` | média, mediana, moda, variância, desvio padrão, quartis, percentis, assimetria, curtose, correlação (Pearson e Spearman), regressão linear, distribuições normal, binomial e de Poisson, tabela de frequências e histograma | `compat-estatistica` (ampliada) |
-| `aleatorio` | `semente`, `inteiro(a, b)`, `real`, `escolher`, `embaralhar`, `amostra` | `aleatorio`, `aleatorioEntre` (com semente, essencial para correção automática) |
-| `tempo` | data, hora, duração, fuso, formatação em pt-BR, `cronometro` | `compat-tempo` |
-| `texto.formato` | json, csv, yaml, toml | `compat-json`, `compat-csv`, `compat-yaml` |
-| `arquivos` | ler, escrever, listar, caminhos | `compat-arquivos` |
-| `rede` | cliente HTTP/1.1 (https pelo curl), conexões TCP e servidor HTTP didático | `compat-http` e módulo de rede do node |
-| `sistema` | argumentos, ambiente, sair, executar processo | módulos `argumentos` e `processo` |
-| `cripto` | hash (md5, sha1, sha256, sha512), HMAC, PBKDF2, AES-256-GCM, base64, cifras didáticas (César, Vigenère, Atbash, transposição, XOR, RSA de brinquedo) | `compat-criptografia` |
-| `física` | cinemática, dinâmica, unidades | `compat-fisica` (ampliada) |
-| `imagens` | Netpbm e PNG, pixels como matriz | `compat-imagens` |
-| `grafico` | tartaruga, desenho 2D, gráficos de dados (no web e no terminal) | `compat-interface-grafica` |
-| `brasil` | CPF, CNPJ (também o alfanumérico), CNH, PIS, título, RENAVAM, processo, CEP, telefone, placas, boleto, moeda, extenso, feriados, dias úteis, estados | `compat-brasil`, `brasil-compat` (com o Corpus Christi corrigido) |
-| `dados` | tabela de dados no estilo pandas | `compat-dados` |
-| `testes` | ver seção 13 | `testes` |
-| `estruturas` | `Pilha`, `Fila`, `Deque`, `FilaCircular`, `ListaLigada`, `ListaDuplamenteLigada`, `ListaCircular`, `FilaDePrioridade`, `Heap`, `ArvoreBinaria`, `ArvoreBinariaDeBusca`, `ArvoreAVL`, `ArvoreRubroNegra`, `ArvoreB`, `Trie`, `TabelaHash` (encadeamento) e `TabelaHashAberta` (sondagem linear), `Grafo` (lista de adjacência) e `GrafoMatriz`, `UniaoBusca`, `ConjuntoOrdenado` | não existe na outra linguagem |
-| `algoritmos` | ordenações (bolha, seleção, inserção, shell, intercalação, rápida com quatro escolhas de pivô, heap, contagem, radix, baldes), buscas (linear, binária iterativa e recursiva, interpolação), BFS, DFS, ordenação topológica, componentes conexos, ciclos, Dijkstra, Bellman-Ford, Floyd-Warshall, Prim, Kruskal, programação dinâmica clássica (mochila 0/1, LCS, troco, distância de edição, Fibonacci) e backtracking (n rainhas, permutações, subconjuntos), todos instrumentados | não existe na outra linguagem |
+| Módulo | Conteúdo |
+|---|---|
+| `matematica` | constantes, trigonometria, logaritmos, raízes, combinatória, geometria analítica, vetores e matrizes, frações |
+| `estatistica` | média, mediana, moda, variância, desvio padrão, quartis, percentis, assimetria, curtose, correlação (Pearson e Spearman), regressão linear, distribuições normal, binomial e de Poisson, tabela de frequências e histograma |
+| `aleatorio` | `semente`, `inteiro(a, b)`, `real`, `escolher`, `embaralhar`, `amostra` |
+| `tempo` | data, hora, duração, fuso, formatação em pt-BR, `cronometro` |
+| `texto.formato` | json, csv, yaml, toml |
+| `arquivos` | ler, escrever, listar, caminhos |
+| `rede` | cliente HTTP/1.1 (https pelo curl), conexões TCP e servidor HTTP didático |
+| `sistema` | argumentos, ambiente, sair, executar processo |
+| `cripto` | hash (md5, sha1, sha256, sha512), HMAC, PBKDF2, AES-256-GCM, base64, cifras didáticas (César, Vigenère, Atbash, transposição, XOR, RSA de brinquedo) |
+| `física` | cinemática, dinâmica, unidades |
+| `imagens` | Netpbm e PNG, pixels como matriz |
+| `grafico` | tartaruga, desenho 2D, gráficos de dados (no web e no terminal) |
+| `brasil` | CPF, CNPJ (também o alfanumérico), CNH, PIS, título, RENAVAM, processo, CEP, telefone, placas, boleto, moeda, extenso, feriados, dias úteis, estados |
+| `dados` | tabela de dados no estilo pandas |
+| `testes` | ver seção 13 |
+| `estruturas` | `Pilha`, `Fila`, `Deque`, `FilaCircular`, `ListaLigada`, `ListaDuplamenteLigada`, `ListaCircular`, `FilaDePrioridade`, `Heap`, `ArvoreBinaria`, `ArvoreBinariaDeBusca`, `ArvoreAVL`, `ArvoreRubroNegra`, `ArvoreB`, `Trie`, `TabelaHash` (encadeamento) e `TabelaHashAberta` (sondagem linear), `Grafo` (lista de adjacência) e `GrafoMatriz`, `UniaoBusca`, `ConjuntoOrdenado` |
+| `algoritmos` | ordenações (bolha, seleção, inserção, shell, intercalação, rápida com quatro escolhas de pivô, heap, contagem, radix, baldes), buscas (linear, binária iterativa e recursiva, interpolação), BFS, DFS, ordenação topológica, componentes conexos, ciclos, Dijkstra, Bellman-Ford, Floyd-Warshall, Prim, Kruskal, programação dinâmica clássica (mochila 0/1, LCS, troco, distância de edição, Fibonacci) e backtracking (n rainhas, permutações, subconjuntos), todos instrumentados |
 
 Os módulos `estruturas` e `algoritmos` são escritos em Gandr legível, documentados com complexidade, e cada operação emite eventos para o visualizador (seção 12.2).
 
@@ -648,22 +648,22 @@ Estado dos módulos `estruturas` e `algoritmos`: os dois são arquivos `.gandr` 
 Estado da implementação (biblioteca):
 - Texto é tratado por grafemas estendidos (segmentação escrita à mão, no estilo do UAX #29, sem as regras de conjuntos índicos): `tamanho`, `[i]`, `fatiar`, `subtexto`, `inverter`, `caracteres` e o `para cada` sobre texto contam "ñ", "👍🏽" e "👨‍👩‍👧" como um só caractere.
 - Expressões regulares com motor próprio (`regex("padrão", "opções")`): classes, quantificadores gulosos e preguiçosos, grupos de captura (também com nome, `(?<nome>...)`), grupos sem captura, alternância, âncoras, `\d \w \s \b` e as opções `i`, `m` e `s`. Os métodos de texto `corresponde`, `buscar`, `buscarTodos`, `substituirTodos` e `dividir` aceitam texto ou regex; na substituição, `$1` e `$<nome>` trazem os grupos. Padrão inválido dá E3070 e busca que trabalha demais dá E3071.
-- Globais e apelidos da outra linguagem da seção 11.1 e os métodos da seção 11.2 existem (inclusive os ordinais da tupla, `t.primeiro` até `t.décimo`). `adicionar` devolve o próprio vetor, `obter(chave, se_ausente)` aceita o valor padrão e `maximo`/`minimo`/`ordenado` aceitam `chave:`.
+- As globais e os apelidos da seção 11.1 e os métodos da seção 11.2 existem (inclusive os ordinais da tupla, `t.primeiro` até `t.décimo`). `adicionar` devolve o próprio vetor, `obter(chave, se_ausente)` aceita o valor padrão e `maximo`/`minimo`/`ordenado` aceitam `chave:`.
 - `matematica` ganhou combinatória, geometria analítica, vetores e matrizes (determinante e inversa por eliminação de Gauss) e frações exatas (`matematica.fracao`). `aleatorio.amostra` sorteia sem repetição.
 - `tempo` tem datas com fuso (padrão UTC-3, Brasília), durações, formatação e nomes em pt-BR e `tempo.cronometro()`. Data inválida dá E3072.
 - O módulo da tabela chamado `texto.formato` existe como `formatos`: `json`, `csv`, `yaml`, `toml` e `lerJson`, `lerCsv`, `lerYaml`, `lerToml` (YAML e TOML no subconjunto de configuração: mapas, listas, textos, números, lógicos e tabelas). Dado mal formatado dá E3072.
 - `arquivos` lista, junta e separa caminhos, testa existência, copia, move e apaga; `arquivos.abrir(caminho, modo)` devolve um arquivo com `finalizar()`, para usar com `tendo`. `sistema` executa processos (`sistema.executar`, E3073 se não puder rodar), escreve no erro padrão, informa a arquitetura e lê argumentos nomeados (`--nome=valor`).
 - `rede` (`conformidade/34_modulos_rede_estatistica_cripto_brasil` e `crates/gandr_cli/tests/rede.rs`): cliente HTTP/1.1 escrito à mão sobre TCP, com `obter`, `enviar`, `atualizar`, `modificar`, `remover` e `requisicao`, cabeçalhos, corpo em texto ou JSON (dicionário e vetor viram JSON com `Content-Type: application/json`), respostas com `Content-Length` ou em pedaços, até 5 redirecionamentos (301, 302 e 303 viram GET; 307 e 308 mantêm o método) e tempo limite em milissegundos (30 s se omitido). A resposta tem os campos `estado`, `mensagem` (em português), `ok`, `url` e `cabecalhos` e os métodos `texto()`, `json()` e `cabecalho(nome)`; `rede.cliente(base, cabecalhos)` guarda a URL base. Endereços `https` usam o programa `curl` do sistema (o Gandr não tem TLS próprio); sem ele, o erro E3085 diz que é preciso instalar o curl, e `rede.httpsDisponivel()` avisa antes. `rede.conectar` e `rede.ouvir` dão conexões TCP (`escrever`, `escreverLinha`, `ler`, `lerLinha`, `lerTudo`, `tempoLimite`, `fechar`, com `tendo`), e `rede.servirHttp(porta, tratador, maximo)` é um servidor HTTP mínimo, que chama o tratador com o método, o caminho, os parâmetros, os cabeçalhos e o corpo. Tudo passa pelo `Ambiente` (`conectar_tcp`, `ouvir_tcp`): o ambiente isolado do corretor, dos testes e do editor web recusa com E3064, e o corretor recusa `importar rede` com E2131. Falha de rede (conexão recusada, endereço que não existe, tempo esgotado, resposta que não é HTTP) dá E3085.
 - `estatistica`: as funções amostrais (variância, desvio padrão, covariância, assimetria e curtose como no Excel) dividem por n - 1, e `populacao: verdadeiro` divide por n; percentis e quartis pelo método 7 (o do R e do Excel); Spearman com postos médios nos empates; `normalAcumulada` pela função erro complementar e `normalInversa` pela aproximação de Acklam refinada por um passo de Halley; `moda` e `frequencias` aceitam valores de qualquer tipo; `histograma` usa a regra de Sturges quando o número de classes é omitido.
-- `cripto`: md5, sha1, sha256 e sha512 escritos à mão (o SHA-256 da prova do corretor passou a usar o mesmo código), HMAC, PBKDF2, base64, base64url e hexadecimal, conferidos com os vetores dos padrões (RFC 1321, FIPS 180, RFC 4231, RFC 6070, FIPS 197 e os casos do NIST para o GCM). `aes256` é AES-256-GCM no mesmo formato da outra linguagem (chave = SHA-256 da chave, nonce = 12 primeiros bytes do MD5 do vetor, saída em hexadecimal com a etiqueta no fim); `deAes256` devolve nulo se a chave ou o texto estiverem errados. As cifras clássicas (César, Vigenère, Atbash, transposição colunar, XOR, o "menino do Acre" da outra linguagem) e o RSA de brinquedo (n de 16 a 62 bits, primos por Miller-Rabin determinístico) são didáticos, e a ajuda diz isso. `bytesAleatorios`, `textoAleatorio`, `inteiroAleatorio` (sem viés), `uuid` e `sal` pedem bytes seguros ao `Ambiente` (`/dev/urandom`); no ambiente isolado eles vêm da semente, para a saída se repetir. `iguais` compara em tempo constante. Entrada inválida (hexadecimal ou base64 mal formado, chave vazia, algoritmo desconhecido) dá E3086.
-- `brasil`: validar, formatar, limpar e gerar CPF, CNPJ (inclusive o alfanumérico, com letras valendo o código ASCII menos 48), CNH, PIS, título de eleitor, RENAVAM e número de processo do CNJ (módulo 97); CEP pelas faixas dos Correios (`estadoDoCep`, `faixasDeCep`; `consultarCep` usa o ViaCEP pela rede), telefone fixo e celular com DDD, placa antiga e Mercosul (e a conversão entre elas), linha digitável de boleto (com o fator de vencimento que recomeçou em 1000 em 22/2/2025), e-mail, moeda (`R$ 1.234,56` e `lerMoeda`), números, valores em reais e ordinais por extenso, estados (sigla, nome, capital, região, código do IBGE), regiões e DDDs por estado. A Páscoa sai do algoritmo de Meeus/Jones/Butcher, e dela saem o Carnaval (47 dias antes), a Sexta-feira Santa (2 antes) e o Corpus Christi (60 depois; a biblioteca usada pela outra linguagem soma 70). `feriados(ano)` marca Carnaval e Corpus Christi como pontos facultativos, inclui Nossa Senhora Aparecida a partir de 1980 e o Dia da Consciência Negra a partir de 2024, e `eDiaUtil`, `diasUteis`, `somarDiasUteis` e `proximoDiaUtil` aceitam datas do módulo `tempo` ou textos como `"25/12/2026"` e devolvem datas do `tempo`. Documento com quantidade errada de dígitos nos formatadores dá E3087 (os validadores devolvem falso).
+- `cripto`: md5, sha1, sha256 e sha512 escritos à mão (o SHA-256 da prova do corretor passou a usar o mesmo código), HMAC, PBKDF2, base64, base64url e hexadecimal, conferidos com os vetores dos padrões (RFC 1321, FIPS 180, RFC 4231, RFC 6070, FIPS 197 e os casos do NIST para o GCM). `aes256` é AES-256-GCM (chave = SHA-256 da chave, nonce = 12 primeiros bytes do MD5 do vetor, saída em hexadecimal com a etiqueta no fim); `deAes256` devolve nulo se a chave ou o texto estiverem errados. As cifras clássicas (César, Vigenère, Atbash, transposição colunar, XOR, o "menino do Acre") e o RSA de brinquedo (n de 16 a 62 bits, primos por Miller-Rabin determinístico) são didáticos, e a ajuda diz isso. `bytesAleatorios`, `textoAleatorio`, `inteiroAleatorio` (sem viés), `uuid` e `sal` pedem bytes seguros ao `Ambiente` (`/dev/urandom`); no ambiente isolado eles vêm da semente, para a saída se repetir. `iguais` compara em tempo constante. Entrada inválida (hexadecimal ou base64 mal formado, chave vazia, algoritmo desconhecido) dá E3086.
+- `brasil`: validar, formatar, limpar e gerar CPF, CNPJ (inclusive o alfanumérico, com letras valendo o código ASCII menos 48), CNH, PIS, título de eleitor, RENAVAM e número de processo do CNJ (módulo 97); CEP pelas faixas dos Correios (`estadoDoCep`, `faixasDeCep`; `consultarCep` usa o ViaCEP pela rede), telefone fixo e celular com DDD, placa antiga e Mercosul (e a conversão entre elas), linha digitável de boleto (com o fator de vencimento que recomeçou em 1000 em 22/2/2025), e-mail, moeda (`R$ 1.234,56` e `lerMoeda`), números, valores em reais e ordinais por extenso, estados (sigla, nome, capital, região, código do IBGE), regiões e DDDs por estado. A Páscoa sai do algoritmo de Meeus/Jones/Butcher, e dela saem o Carnaval (47 dias antes), a Sexta-feira Santa (2 antes) e o Corpus Christi (60 depois). `feriados(ano)` marca Carnaval e Corpus Christi como pontos facultativos, inclui Nossa Senhora Aparecida a partir de 1980 e o Dia da Consciência Negra a partir de 2024, e `eDiaUtil`, `diasUteis`, `somarDiasUteis` e `proximoDiaUtil` aceitam datas do módulo `tempo` ou textos como `"25/12/2026"` e devolvem datas do `tempo`. Documento com quantidade errada de dígitos nos formatadores dá E3087 (os validadores devolvem falso).
 - `dados` tem a tabela de dados no estilo pandas (`dados.tabela`): criada de um dicionário de colunas, de um vetor de registros (dicionários, registros ou objetos) ou de linhas com nomes de colunas; colunas tipadas (inteiro com real vira real; `nulo` é ausente), `formato`, `colunas`, `tipos`, `cabeca(n)`, `cauda(n)`, `info()`, seleção de colunas e linhas (`t["nota"]` é uma série, `t[2]` é a linha como dicionário, `t[["a", "b"]]` seleciona colunas, `t[máscara]` filtra por um vetor de lógicos, `t["c"] = valores` cria ou troca uma coluna), `filtrar` com função, `ordenar` por uma ou mais colunas (estável, ausentes no fim), `agrupar` por uma ou mais colunas com `soma`, `media`, `contagem`, `minimo`, `maximo`, `mediana` e `agregar` (também desvio padrão, variância, primeiro, último ou uma função), `juntar` (interna, esquerda, direita e externa, com sufixos `_x` e `_y`), `novaColuna` calculada (valores ou função por linha), `removerColunas`, `renomear`, `contarAusentes`, `removerAusentes`, `preencherAusentes`, `descrever` (contagem, média, desvio padrão, mínimo, quartis e máximo por coluna numérica), `dinamica` (tabela dinâmica), `concatenar`, `amostra` com a semente de `aleatorio`, `para cada linha em t` e a exibição alinhada por `escreva` e `paraTexto` (números à direita, reais com as mesmas casas por coluna, tabelas longas cortadas no meio). CSV e JSON por `deCsv`, `lerCsv`, `paraCsv`, `salvarCsv`, `deJson`, `lerJson`, `paraJson` e `salvarJson`, com o leitor de CSV de `formatos`. A série (`dados.serie`) tem as estatísticas, `unicos`, `contarValores`, `mapear` e `filtrar`. Coluna inexistente dá E3008 com sugestão do nome parecido; dados que não formam uma tabela dão E3089.
 - `imagens` tem a imagem como matriz de pixels (`imagens.Imagem(largura, altura, cor)`, `obter`, `definir`, `pixels`, `cinzas`, `deMatriz`) e cores RGBA (`imagens.cor`) com 33 nomes em português, `"#rrggbb"`, tuplas e tons de cinza. Lê e grava Netpbm (PBM, PGM e PPM, em texto e binário, com comentários e máximo até 65535) e PNG: a leitura tem inflate (deflate e zlib) escrito à mão, os cinco filtros de linha, entrelaçamento Adam7, paleta, transparência e profundidades de 1 a 16 bits; a gravação usa deflate próprio com Huffman fixo e LZ77, com CRC e Adler-32 corretos. Operações: tons de cinza, negativo, brilho, contraste, limiarização, espelhar na horizontal e na vertical, girar 90 graus (uma ou mais vezes), recortar, redimensionar (vizinho mais próximo e bilinear), convolução com núcleo dado (e os núcleos prontos `desfoque`, `gaussiano`, `nitidez`, `bordas`, `sobelX`, `sobelY` e `relevo`), `desfocar`, `nitidez`, `bordas` (Sobel), histograma por canal, desenho de linha (Bresenham, ou grossa), retângulo, círculo (ponto médio) e polígono, vazados ou cheios, e balde de tinta (`preencher`). `mostrar()` desenha no terminal com meios blocos coloridos (ANSI de 24 bits), reduzindo a imagem grande para 64 colunas (ou a largura dada); no editor web, como figura. Imagem inválida dá E3088 e pixel fora da imagem dá E3007.
 - `grafico` tem a tartaruga (`grafico.Tartaruga()`: `frente`, `tras`, `esquerda`, `direita`, `levantar`, `abaixar`, `cor`, `espessura`, `irPara`, `apontar`, `casa`, `circulo` com arco, `preencher(cor, funcao)` e `comecarPreenchimento`/`terminarPreenchimento`, `ponto`, `escrever`, `posicao`, `direcao`), a tela de desenho 2D (`grafico.Tela`: `linha`, `retangulo`, `circulo`, `elipse`, `poligono`, `texto`, `ponto`) e os gráficos de dados `barras`, `linhas`, `dispersao`, `pizza` e `histograma`, com `titulo`, `eixos`, `legenda`, `serie`, `cores` e `tamanho` encadeáveis. Tudo sai em SVG (`paraSvg`, `salvar("x.svg")`) e em PNG pelo rasterizador do módulo `imagens` (`paraImagem`, `salvar("x.png")`; os textos ficam de fora do PNG, porque não há fonte embutida). No terminal, `paraTexto` e `mostrar()` escrevem barras com blocos Unicode (com oitavos), linhas, dispersão e desenhos em pontos braille e a pizza como barras de porcentagem; no editor web, `mostrar()` emite a figura SVG. Dados inválidos dão E3090.
 - Figuras na saída: `mostrar()` de gráficos, tartarugas, telas e imagens segue o mesmo caminho do `desenhar(valor)`: escreve a versão em texto e avisa o ambiente de que aquele trecho da saída também é uma figura SVG (`Ambiente::figura`). O terminal, os testes e a conformidade veem só o texto; o editor web recebe as figuras ao lado da saída (`figuras: [{inicio, fim, formato, conteudo}]`, ou trechos `{tipo: "figura"}` na execução com perguntas) e `web/desenhos.js` troca cada trecho pela figura, depois de limpar o SVG. Os valores de biblioteca (`Valor::Nativo`) podem ser percorridos com `para cada` e indexados com `[ ]`.
 - Objetos da biblioteca com tipo (seção 3.1): as funções dos módulos declaram o objeto que devolvem (`arquivos.abrir` dá `Arquivo`, `tempo.dataHora` dá `Data`, `dados.tabela` dá `Tabela`, `regex` e o literal `r/.../` dão `Regex`), e os métodos desses objetos são conferidos como os de texto e vetor: método inexistente é E2009 com sugestão, número de argumentos errado é E2006 e argumento do tipo errado é E2002, e o retorno também tem tipo (`tabela.coluna("a")` é `Serie`, `data.somarDias(1)` é `Data`). `buscar` em texto e em regex devolve `Correspondencia?` e pede conferência de nulo. A `Resposta` da rede tem os campos `estado` (inteiro), `mensagem`, `url` e `corpo` (texto), `ok` (lógico) e `cabecalhos`; a `Tabela` aceita `t["coluna"]` (`Serie`), `t[i]` (a linha como dicionário), um vetor de nomes ou de lógicos (`Tabela`), `t["coluna"] = valores` e `para cada linha em t`; `Data`, `Duracao` e `Fracao` se comparam com `<`, `<=`, `>` e `>=`; `tendo` aceita `Arquivo`, `Conexao` e `Servidor`, que têm `finalizar()`. O editor completa os métodos e os campos pelo tipo e o hover mostra o nome do objeto. Os tradutores continuam tratando esses objetos como valores da biblioteca de apoio de cada linguagem (`Gandr.java` no Java).
 - Para os módulos abertos (receptores `qualquer`), um literal de vetor ou dicionário onde se espera `qualquer` pode misturar tipos (`{"nome": ["Ana"], "nota": [8.5]}` vira `dicionario<texto, qualquer>`), e os argumentos de um método chamado num valor `qualquer` também são verificados como `qualquer`.
-- Da outra linguagem ficam de fora os componentes de janela de `compat-interface-grafica` (janela, botão, caixa de texto), que lá rodam num processo externo; o Gandr desenha na saída (terminal ou editor web) em vez de abrir janelas.
+- Ficam de fora os componentes de janela (janela, botão, caixa de texto); o Gandr desenha na saída (terminal ou editor web) em vez de abrir janelas.
 - Ainda faltam os operadores aritméticos diretos entre frações (use os métodos `somar`, `subtrair`, `multiplicar` e `dividir`) e o nome de três níveis `texto.formato`.
 
 ## 12. Recursos de ensino (diferenciais)
@@ -728,8 +728,8 @@ Contadores de comparações, atribuições, acessos a vetor, chamadas e alocaç�
 Estado da implementação: `gandr executar programa.gandr --grafico contagem.svg` grava, além da tabela, um gráfico de barras em SVG para cada `contar operacoes` do programa (o segundo vira `contagem-2.svg`, e assim por diante), com a medida contada e a ordem de crescimento estimada no título.
 
 ### 12.4 Diagramas a partir do código
-- `gandr diagrama classes` gera diagrama de classes UML (Mermaid `classDiagram`, PlantUML e SVG) com herança, interfaces, composição, visibilidade e multiplicidade inferida dos tipos. A outra linguagem não gera diagrama de classes.
-- `gandr diagrama fluxo funcao` gera fluxograma (Mermaid e SVG) cobrindo todos os construtos (o da outra linguagem deixa 11 construtos como "não implementado").
+- `gandr diagrama classes` gera diagrama de classes UML (Mermaid `classDiagram`, PlantUML e SVG) com herança, interfaces, composição, visibilidade e multiplicidade inferida dos tipos.
+- `gandr diagrama fluxo funcao` gera fluxograma (Mermaid e SVG) cobrindo todos os construtos.
 - `gandr diagrama chamadas` gera a árvore de recursão de uma execução (ótimo para Fibonacci e merge sort).
 
 Estado da implementação (fase 3): os diagramas saem em `--formato mermaid|plantuml|svg` (o fluxograma em Mermaid ou SVG; a árvore de chamadas também em `texto`) e `--saida arquivo`; `chamadas` aceita `--entrada` para programas que usam `leia`. O editor web desenha o diagrama de classes, o fluxograma e a árvore de chamadas em SVG.
@@ -755,7 +755,7 @@ Estado da implementação (fase 5):
 - Gandr em páginas de aula: `web/gandr-script.js`, incluído em qualquer HTML, executa cada `<script type="text/gandr">` no `gandr.wasm` do editor (sem servidor) e mostra a saída logo depois do script ou no elemento de `data-saida`, com `data-entrada`, `data-botao` (executa no clique), `data-mostrar-codigo` e os erros formatados como no terminal (código, trecho com `^^^`, sugestão). Exemplo em `web/exemplos/script.html`; documentação em `web/LEIA-ME.md`.
 
 ### 12.6 Ajuda embutida
-`ajuda` (como na outra linguagem) para palavra-chave, tipo, função, método, módulo e classe do usuário, gerada da mesma documentação que o editor usa. `ajuda(erro)` explica a última mensagem de erro.
+`ajuda` para palavra-chave, tipo, função, método, módulo e classe do usuário, gerada da mesma documentação que o editor usa. `ajuda(erro)` explica a última mensagem de erro.
 
 ```gandr
 ajuda();                  // lista os assuntos
@@ -793,7 +793,7 @@ funcao testeRaiz() {
     afirmar.aproximado(raiz(2), 1.41421, tolerancia: 1e-5);
 }
 ```
-Cobre tudo da outra linguagem (`teste`, `grupo`, `pular`, `apenas`, quatro ganchos, `igual`, `diferente`, `verdadeiro`, `falso`, `nulo`, `erro`, arquivos `*.teste.gandr`, cobertura LCOV) e acrescenta igualdade estrutural com diferença destacada, `aproximado`, `contem`, `tipo`, `maiorQue`, `menorQue`, `lanca(TipoDeErro)`, mensagem personalizada, testes parametrizados, limite de tempo por teste, testes de entrada e saída (`afirmar.saida(programa, entrada, esperado)`), modo observação, relatórios JUnit, TAP e JSON.
+Tem o básico (`teste`, `grupo`, `pular`, `apenas`, quatro ganchos, `igual`, `diferente`, `verdadeiro`, `falso`, `nulo`, `erro`, arquivos `*.teste.gandr`, cobertura LCOV) e acrescenta igualdade estrutural com diferença destacada, `aproximado`, `contem`, `tipo`, `maiorQue`, `menorQue`, `lanca(TipoDeErro)`, mensagem personalizada, testes parametrizados, limite de tempo por teste, testes de entrada e saída (`afirmar.saida(programa, entrada, esperado)`), modo observação, relatórios JUnit, TAP e JSON.
 
 Estado da implementação (fase 3):
 - `teste`, `grupo`, os quatro ganchos e `resumo` são importados de `testes`; `afirmar` está sempre disponível. `teste.pular`, `teste.apenas` e `teste.parametrizado` também existem com os nomes `pularTeste`, `apenasTeste` e `testeParametrizado`, para importar pelo nome.
@@ -809,18 +809,17 @@ O Gandr tem uma árvore sintática central; dialetos são front-ends que produze
 | Dialeto | Extensão | Prioridade |
 |---|---|---|
 | Gandr padrão | `.gandr` | fase 1 |
-| Compatibilidade outra linguagem (roda programas outra linguagem sem mudar, com avisos de migração) | `.compat`, `.egua` | fase 3 |
 | VisuAlg | `.alg` | fase 3 |
 | Portugol Studio | `.por` | fase 3 |
 | Pituguês e sintaxe por indentação estilo Python | `.pitu`, `.pitugues` | fase 5 |
 | Potigol, Mapler, Calango, Portugol IPT | `.poti`, `.mapler`, `.calango`, `.ipt` | fase 5 |
-| BIRL, Égua clássico, Prisma, Tenda, Guarani | `.birl`, `.egua`, `.prisma`, `.tenda`, `.guarani` | fase 5 (curiosidade) |
+| BIRL, Prisma, Tenda, Guarani | `.birl`, `.prisma`, `.tenda`, `.guarani` | fase 5 (curiosidade) |
 
-O modo de compatibilidade outra linguagem é estratégico: permite que turmas que já usam outra linguagem migrem trazendo o código.
+Os dialetos permitem que turmas que já usam outra linguagem migrem trazendo o código.
 
-Estado da implementação (fase 3): VisuAlg, Portugol Studio e outra linguagem são traduzidos para a árvore do Gandr pela crate `gandr_dialetos`. `gandr programa.alg` roda direto, os erros (de tipos e de execução, também em `gandr verificar`, no servidor de linguagem e no depurador) apontam para a linha e o texto do arquivo original, com uma nota que mostra a linha traduzida quando ela difere, e `gandr traduzir programa.alg [--saida programa.gandr]` grava a tradução, que evita conversões e parênteses desnecessários (variáveis da outra linguagem que só guardam inteiros viram `inteiro`, e `escreva("...\n")` do Portugol Studio vira um `escreva` simples). O servidor de linguagem, o depurador e o corretor aceitam os três. Os programas de teste dos dialetos VisuAlg e Portugol Studio, e uma amostra dos testes do interpretador do núcleo da outra linguagem (70 que passam e 44 pendentes, um por recurso ainda não traduzido), vêm da outra linguagem e ficam em `terceiros/compat/`, com a licença MIT original e um `NOTICE`.
+Estado da implementação (fase 3): VisuAlg e Portugol Studio são traduzidos para a árvore do Gandr pela crate `gandr_dialetos`. `gandr programa.alg` roda direto, os erros (de tipos e de execução, também em `gandr verificar`, no servidor de linguagem e no depurador) apontam para a linha e o texto do arquivo original, com uma nota que mostra a linha traduzida quando ela difere, e `gandr traduzir programa.alg [--saida programa.gandr]` grava a tradução, que evita conversões e parênteses desnecessários (`escreva("...\n")` do Portugol Studio vira um `escreva` simples). O servidor de linguagem, o depurador e o corretor aceitam os dois.
 
-Estado da implementação (fase 5): Pituguês, Potigol, Calango, Mapler, Portugol IPT, BIRL, Prisma, Tenda e Guarani também são traduzidos pela crate `gandr_dialetos` (o Égua clássico usa o tradutor da outra linguagem, que aceita `senãose`; o Rantiaquin não tem código na outra linguagem). Os quatro imperativos clássicos e o BIRL saem com os tipos do Gandr; os dinâmicos usam a árvore da outra linguagem, e nos que não declaram variáveis a primeira atribuição vira `var`. O dialeto vem de `gandr traduzir arquivo --de <dialeto>`, da diretiva `#dialeto nome` na primeira linha (que vale mais do que a extensão; nome desconhecido dá E1512) ou da extensão. O recuo errado do Pituguês dá E1511 e o recurso que o Gandr ainda não traduz dá E1506. Os 63 programas próprios de `conformidade/38_dialetos_restantes` (com entrada e erros esperados) rodam no teste `dialetos_restantes`; o guia com uma seção e uma tabela de equivalência por dialeto, e o que fica de fora, está em [`docs/dialetos.md`](dialetos.md).
+Estado da implementação (fase 5): Pituguês, Potigol, Calango, Mapler, Portugol IPT, BIRL, Prisma, Tenda e Guarani também são traduzidos pela crate `gandr_dialetos` (o Rantiaquin não tem código para traduzir). Os quatro imperativos clássicos e o BIRL saem com os tipos do Gandr; os dinâmicos dividem uma árvore em comum, em que as variáveis que só guardam inteiros viram `inteiro`, e nos que não declaram variáveis a primeira atribuição vira `var`. O dialeto vem de `gandr traduzir arquivo --de <dialeto>`, da diretiva `#dialeto nome` na primeira linha (que vale mais do que a extensão; nome desconhecido dá E1512) ou da extensão. O recuo errado do Pituguês dá E1511 e o recurso que o Gandr ainda não traduz dá E1506. Os 63 programas próprios de `conformidade/38_dialetos_restantes` (com entrada e erros esperados) rodam no teste `dialetos_restantes`; o guia com uma seção e uma tabela de equivalência por dialeto, e o que fica de fora, está em [`docs/dialetos.md`](dialetos.md).
 
 Estado da implementação (tradução para outras linguagens): `gandr traduzir programa.gandr --para python|javascript|java [--saida pasta] [--forçar]` converte o programa verificado (e os módulos que ele importa, um arquivo para cada; os de um pacote vão para `pacotes/<nome>/`) em Python 3, JavaScript ES2020 ou Java 17, pela crate `gandr_tradutores` (trait `Tradutor`), com um módulo de apoio gerado junto (`gandr_apoio.py`, `gandr_apoio.js` ou `Gandr.java`) que tem as funções da biblioteca com os mesmos nomes e o mesmo comportamento. No Java o código sai com tipos: classes, `record`, `enum`, `sealed interface` para enumerações com dados, `List`, `Map` e `Set`, e os módulos `estruturas` e `algoritmos` são traduzidos junto (o desenho deles vira comentário e `algoritmos.mostrarPassos` dá E4001). O que só existe dentro do Gandr (`medir`, `contarOperacoes`, `memoria()`, `pausar()`, `ajuda`, `refletir`, o corretor, os desenhos) dá o erro E4001, a biblioteca que ainda não tem apoio (no Python e no JavaScript, também os módulos `estruturas` e `algoritmos`, escritos em Gandr) dá E4002 e `#nivel` dá o aviso W0401; `--forçar` traduz assim mesmo, com comentários no lugar. Sem `--para`, `gandr traduzir` continua convertendo os dialetos para Gandr. O editor web mostra a tradução no botão Ver em Python/JS. Um bloco `externo` também dá E4001, porque chama código nativo pela máquina do Gandr. Dos 465 programas de `conformidade/` sem erro esperado, 342 são traduzidos para Python e JavaScript e 341 dão a mesma saída em cada um; 352 são traduzidos para Java e 351 dão a mesma saída; o guia, com as diferenças de comportamento e a lista do que fica de fora, está em [`docs/traducao.md`](traducao.md).
 

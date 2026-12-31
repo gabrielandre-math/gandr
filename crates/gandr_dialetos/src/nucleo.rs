@@ -1,7 +1,7 @@
-//! Tradutor do dialeto outra linguagem (`.compat`, `.egua`).
+//! Núcleo dos dialetos dinâmicos (Pituguês, Potigol, Prisma, Tenda e Guarani):
+//! a árvore, o analisador e o emissor que eles dividem.
 //!
-//! A outra linguagem é dinâmica: uma variável pode guardar um número e depois um
-//! texto. O programa traduzido declara as variáveis como `qualquer` e não usa
+//! Nesses dialetos uma variável pode guardar um número e depois um texto. O programa traduzido declara as variáveis como `qualquer` e não usa
 //! a diretiva `#nível`. Quando a semântica muda (divisão, texto somado com
 //! número, objetos sem `novo`), o tradutor emite um aviso de migração
 //! explicando como escrever o mesmo em Gandr.
@@ -64,7 +64,7 @@ pub(crate) enum ExK {
     /// Chamada direta de uma função da biblioteca do Gandr (`ordenado(v)`),
     /// que outros dialetos produzem a partir dos nomes deles.
     Nativa(&'static str, Vec<Ex>),
-    /// O valor como texto, do jeito que a outra linguagem o escreve (as partes de
+    /// O valor como texto, do jeito que o dialeto o escreve (as partes de
     /// uma interpolação que outros dialetos desmontam).
     TextoDe(Box<Ex>),
 }
@@ -171,10 +171,6 @@ impl Analisador {
             self.c.avancar();
         }
         Ok(())
-    }
-
-    fn programa(&mut self) -> Vec<St> {
-        self.instrucoes(true)
     }
 
     fn instrucoes(&mut self, topo: bool) -> Vec<St> {
@@ -287,7 +283,7 @@ impl Analisador {
         ) {
             self.c.erro(
                 "E1506",
-                format!("`{palavra}` da outra linguagem ainda não é traduzido para Gandr"),
+                format!("`{palavra}` ainda não é traduzido para Gandr"),
                 span,
                 "recurso não suportado",
             );
@@ -320,7 +316,7 @@ impl Analisador {
                     self.c.avancar();
                     Some(self.corpo()?)
                 } else if self.c.eh_em(k, "senaose") {
-                    // Égua clássico: `senãose (condição) { ... }`
+                    // `senãose (condição) { ... }`
                     self.c.pular_nl();
                     let linha2 = self.c.linha();
                     let span2 = self.c.span();
@@ -1081,7 +1077,7 @@ struct Emissor {
     avisos_dados: HashSet<&'static str>,
 }
 
-/// Funções globais da outra linguagem com equivalente no Gandr.
+/// Funções globais dos dialetos com equivalente no Gandr.
 const GLOBAIS: &[&str] = &[
     "tamanho",
     "texto",
@@ -1460,7 +1456,7 @@ impl Emissor {
                     "W0150",
                     "no Gandr, `/` entre inteiros é a divisão inteira, como em C# e Java",
                     span,
-                    "a tradução converte um lado com `real(...)` para manter o resultado da outra linguagem; para escrever `2` em vez de `2.0`, converta com `inteiro(...)`",
+                    "a tradução converte um lado com `real(...)` para manter o resultado do dialeto; para escrever `2` em vez de `2.0`, converta com `inteiro(...)`",
                 );
                 if ta == Tipo::Real || tb == Tipo::Real {
                     (format!("({sa} / {sb})"), Tipo::Real)
@@ -1570,7 +1566,7 @@ impl Emissor {
             }
             "aleatorioEntre" => {
                 self.renomeada("aleatorioEntre", "aleatório.inteiro", span);
-                // Na outra linguagem o sorteio vai do menor ao maior dos dois limites,
+                // No dialeto o sorteio vai do menor ao maior dos dois limites,
                 // sem incluir o maior; com limites iguais, dá o próprio limite.
                 // Com um só argumento n, o outro limite é 0.
                 let mut sa: Vec<String> = args.iter().map(|x| self.expr_solta(x).0).collect();
@@ -1720,8 +1716,8 @@ impl Emissor {
                 self.s.linha(format!("{a} {op}= 1"));
             }
             StK::Escreva(args, quebra) => {
-                // inteiros, lógicos e textos saem do `escreva` do Gandr como na
-                // outra linguagem; só os outros valores passam pela conversão da outra linguagem
+                // inteiros, lógicos e textos saem do `escreva` do Gandr como
+                // no dialeto; só os outros valores passam pela conversão
                 let partes: Vec<String> = args
                     .iter()
                     .map(|a| {
@@ -2202,8 +2198,8 @@ fn usos(sts: &[St], u: &mut Usos) {
 
 /// As variáveis que só guardam inteiros: toda declaração e toda atribuição
 /// dão uma conta de `+`, `-`, `*`, `\\` ou `%` entre inteiros literais e
-/// outras variáveis assim. Para elas o tradutor não precisa da conversão da
-/// outra linguagem ao escrever nem ao somar.
+/// outras variáveis assim. Para elas o tradutor não precisa da conversão
+/// ao escrever nem ao somar.
 fn inteiras(programa: &[St]) -> HashSet<String> {
     fn inteira(e: &Ex, c: &HashSet<String>) -> bool {
         match &e.k {
@@ -2431,19 +2427,7 @@ fn campos_isto(sts: &[St], campos: &mut Vec<String>) {
     }
 }
 
-pub fn traduzir(nome: &str, texto: &str) -> Traducao {
-    let lex = lexico::tokenizar(texto, &CONFIG);
-    let mut a = Analisador {
-        c: Cursor::new(lex.tokens, false),
-    };
-    a.c.diags = lex.diagnosticos;
-    let programa = a.programa();
-    emitir(crate::Dialeto::Compat, nome, &programa, a.c.diags)
-}
-
-/// Emite o código Gandr de um programa já analisado na árvore da outra linguagem.
-/// Serve aos dialetos dinâmicos (outra linguagem, Pituguês, Potigol, Prisma, Tenda e
-/// Guarani), que produzem esta mesma árvore.
+/// Emite o código Gandr de um programa já analisado na árvore dinâmica.
 pub(crate) fn emitir(
     d: crate::Dialeto,
     nome: &str,
@@ -2468,16 +2452,11 @@ pub(crate) fn emitir(
         avisos_dados: HashSet::new(),
     };
     coletar(programa, &mut em);
-    let tem_qualquer = d == crate::Dialeto::Compat || usa_qualquer(programa, &em);
-    if tem_qualquer {
-        let msg = if d == crate::Dialeto::Compat {
-            "as variáveis da outra linguagem viram `qualquer` no Gandr".to_string()
-        } else {
-            format!(
-                "as variáveis sem tipo do {} viram `qualquer` no Gandr",
-                d.nome()
-            )
-        };
+    if usa_qualquer(programa, &em) {
+        let msg = format!(
+            "as variáveis sem tipo do {} viram `qualquer` no Gandr",
+            d.nome()
+        );
         em.diags.push(
             Diagnostico::aviso("W0156", msg)
                 .em(Span { inicio: 0, fim: 0 }, "no programa inteiro")

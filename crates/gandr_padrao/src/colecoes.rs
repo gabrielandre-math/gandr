@@ -1,6 +1,6 @@
 //! Funções globais e métodos de coleções e números que completam a seção 11
 //! da especificação: conversões (`lógico`, `tupla`, `dicionário`), busca com
-//! função (`encontrar`, `encontrarÍndice`...), os apelidos da outra linguagem e os
+//! função (`encontrar`, `encontrarÍndice`...), os apelidos e os
 //! métodos de vetor, dicionário, tupla, inteiro e real.
 
 use crate::{

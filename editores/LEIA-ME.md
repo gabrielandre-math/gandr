@@ -20,7 +20,7 @@ repositório; os pacotes daqui só ligam cada editor a ele e trazem o realce.
 
 Todos precisam do executável `gandr` no `PATH` (ou do caminho nas opções de
 cada pacote) para o servidor de linguagem, o depurador e os comandos. Os
-arquivos de dialetos (`.alg`, `.por`, `.compat`) também vão para o servidor de
+arquivos de dialetos (`.alg`, `.por`) também vão para o servidor de
 linguagem no VS Code, Neovim, Helix, JetBrains e Emacs (com realce no VS Code,
 JetBrains e Sublime Text). Os dialetos novos (`.pitu`, `.poti`, `.calango`,
 `.mapler`, `.ipt`, `.birl`, `.prisma`, `.tenda`, `.guarani`) rodam e se
@@ -140,7 +140,7 @@ vscode/
 ├── lib/painel-explicacao.js         painel do "Explicar erro"
 ├── lib/trechos.js                   trechos prontos por nível (e lib/trechos.teste.js)
 ├── media/                           ícones, CSS e o script do painel de memória
-├── syntaxes/                        gramáticas TextMate (gandr, visualg, portugol, compat)
+├── syntaxes/                        gramáticas TextMate (gandr, visualg, portugol)
 ├── snippets/<nível>.json            trechos em português, um arquivo por nível
 ├── language-configuration*.json     comentários, pares, recuo e dobras
 ├── README.md                        documentação da extensão
@@ -169,7 +169,7 @@ Para testar sem empacotar, abra `vscode/` no VS Code e aperte F5 (configuração
 |---|---|
 | Servidor de linguagem | `gandr lsp` falando LSP pela entrada e saída padrão; recebe `{ "nivel": ..., "dicas": { "ativas": ... } }` em `initializationOptions` |
 | Depurador | `gandr dap` falando DAP pela entrada e saída padrão; configuração `launch` com `program`, `entrada` (texto), `arquivoEntrada`, `stopOnEntry`, `nivel`, `args` e `cwd` |
-| Executar | `gandr executar ARQUIVO` (também para `.alg`, `.por` e `.compat`) |
+| Executar | `gandr executar ARQUIVO` (também para `.alg` e `.por`) |
 | Passo a passo | `gandr executar --passo-a-passo ARQUIVO` |
 | Testes | `gandr testar` na pasta do projeto, ou `gandr testar CAMINHO` |
 | Explicar erro | `gandr explicar CÓDIGO` e `gandr explicar --todos` (linhas `CÓDIGO  titulo`) |
@@ -188,7 +188,7 @@ O servidor de linguagem (`gandr lsp`) e o depurador (`gandr dap`) são comandos 
 |---|---|
 | Diagnósticos (erros, avisos e dicas D0xxx) com código, explicação, sugestão e link; posições em UTF-16, certas com acentos | `textDocument/publishDiagnostics` |
 | Erros dentro de um arquivo importado aparecem no `importar` que o traz, com a localização exata ao lado | `relatedInformation` |
-| Arquivos `.alg`, `.por` e `.compat`: diagnósticos da tradução e do código traduzido, na linha original | idem |
+| Arquivos `.alg` e `.por`: diagnósticos da tradução e do código traduzido, na linha original | idem |
 | Tipo de uma variável, assinatura e descrição de funções e métodos da biblioteca, declaração e comentário de documentação dos nomes do programa | `textDocument/hover` |
 | Ir para a definição (variáveis, funções, classes, métodos, campos, variantes), inclusive em outro arquivo do projeto | `textDocument/definition` |
 | Referências e renomear | `textDocument/references`, `textDocument/prepareRename`, `textDocument/rename` |

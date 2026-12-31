@@ -56,8 +56,7 @@ Sem gerenciador: copie ou ligue a pasta para
 Servidor de linguagem: no Neovim 0.11 ou mais novo o plugin usa
 |vim.lsp.config()| e |vim.lsp.enable()|. Em versões anteriores usa o
 nvim-lspconfig, se instalado, e senão |vim.lsp.start()| a cada arquivo.
-Vale para os tipos `gandr`, `visualg` (.alg), `portugol` (.por) e
-`compat` (.compat).
+Vale para os tipos `gandr`, `visualg` (.alg) e `portugol` (.por).
 
 ==============================================================================
 3. COMANDOS                                                   *gandr-comandos*

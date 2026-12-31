@@ -73,7 +73,7 @@ Uso:
         --formato <f>                mermaid (padrão), plantuml, svg, json ou texto
         --saida <arquivo>            grava num arquivo em vez da tela
   gandr traduzir <arquivo>           traduz VisuAlg (.alg), Portugol Studio (.por)
-                                     ou outra linguagem (.compat) para Gandr
+                                     e outros dialetos para Gandr
                                      (esses arquivos também rodam direto com gandr)
   gandr traduzir <arquivo.gandr> --para python|javascript|java
                                      traduz um programa Gandr (e os módulos que ele

@@ -19,7 +19,7 @@ pub struct Cursor {
     pub diags: Vec<Diagnostico>,
     /// VisuAlg: palavras-chave sem diferença de maiúsculas e acentos.
     pub ignorar_caixa: bool,
-    /// Funções declaradas no meio das instruções (o VisuAlg da outra linguagem aceita).
+    /// Funções declaradas no meio das instruções (há programas de VisuAlg escritos assim).
     pub funcoes_internas: Vec<crate::arvore::Funcao>,
 }
 

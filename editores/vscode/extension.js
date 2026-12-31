@@ -30,7 +30,7 @@ const { PainelExplicacao } = require('./lib/painel-explicacao');
 const trechos = require('./lib/trechos');
 const { criarTestes } = require('./lib/testes');
 
-const IDIOMAS = ['gandr', 'visualg', 'portugol', 'compat'];
+const IDIOMAS = ['gandr', 'visualg', 'portugol'];
 const CODIGO_VALIDO = /^[EWD]\d{4}$/;
 
 /** @type {LanguageClient | undefined} */
@@ -161,14 +161,13 @@ async function iniciarCliente() {
 
   let quedas = [];
   const opcoes = {
-    // Os dialetos (VisuAlg, Portugol Studio, outra linguagem) também recebem
+    // Os dialetos (VisuAlg, Portugol Studio) também recebem
     // diagnósticos: o servidor traduz e aponta os erros no arquivo original.
     documentSelector: [
       { scheme: 'file', language: 'gandr' },
       { scheme: 'untitled', language: 'gandr' },
       { scheme: 'file', language: 'visualg' },
       { scheme: 'file', language: 'portugol' },
-      { scheme: 'file', language: 'compat' },
     ],
     initializationOptions: opcoesDoServidor(),
     synchronize: { configurationSection: 'gandr' },
@@ -584,7 +583,7 @@ function configuracaoInicial() {
   };
 }
 
-const LINGUAGENS_DEPURAVEIS = ['gandr', 'visualg', 'portugol', 'compat'];
+const LINGUAGENS_DEPURAVEIS = ['gandr', 'visualg', 'portugol'];
 
 const provedorDepuracao = {
   provideDebugConfigurations() {

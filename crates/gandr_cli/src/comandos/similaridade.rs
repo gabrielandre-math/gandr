@@ -11,8 +11,8 @@ use super::{posicionais, valor_de};
 const AJUDA: &str = "\
 Uso: gandr similaridade <pasta de respostas> [opções]
 
-Compara todas as respostas de um exercício (.gandr, e também .alg, .por e
-.compat) duas a duas e lista os pares mais parecidos, com os trechos
+Compara todas as respostas de um exercício (.gandr, e também .alg e .por)
+duas a duas e lista os pares mais parecidos, com os trechos
 coincidentes lado a lado. Três medidas resistentes a disfarces:
   tokens       trechos iguais depois de trocar nomes, números e textos por
                marcas genéricas e apagar comentários e espaços (ladrilhos)
@@ -90,7 +90,7 @@ pub fn cmd_similaridade(args: &[String]) -> ExitCode {
     };
     if arquivos.len() < 2 {
         eprintln!(
-            "erro: a comparação precisa de pelo menos duas respostas (.gandr, .alg, .por ou .compat) em {}",
+            "erro: a comparação precisa de pelo menos duas respostas (.gandr, .alg ou .por) em {}",
             pasta
         );
         return ExitCode::from(1);

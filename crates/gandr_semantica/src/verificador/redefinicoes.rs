@@ -6,16 +6,16 @@
 use super::*;
 
 /// Nomes das funções globais da biblioteca sem acento, com `true` quando
-/// todas as com esse nome são apelidos da outra linguagem. Calculado uma vez só:
+/// todas as com esse nome são apelidos (a descrição diz). Calculado uma vez só:
 /// o arquivo pode ter milhares de declarações no topo.
 fn nativas_sem_acento() -> &'static HashMap<String, bool> {
     static M: std::sync::OnceLock<HashMap<String, bool>> = std::sync::OnceLock::new();
     M.get_or_init(|| {
         let mut m: HashMap<String, bool> = HashMap::new();
         for n in NATIVAS.iter().filter(|n| !n.nome.contains('.')) {
-            let compat = n.descricao.contains("outra linguagem");
+            let apelido = n.descricao.contains("(apelido");
             let e = m.entry(sem_acentos(n.nome)).or_insert(true);
-            *e = *e && compat;
+            *e = *e && apelido;
         }
         m
     })
@@ -38,10 +38,10 @@ pub(super) fn redefinicoes(programa: &Programa) -> Vec<Diagnostico> {
             _ => continue,
         };
         let marcada = programa.substituidos.contains(&d.id);
-        // os apelidos da outra linguagem (`número`, `longo`, `incluído`...) são nomes
+        // os apelidos (`número`, `longo`, `incluído`...) são nomes
         // comuns de variável: uma variável com esse nome só esconde o apelido
         let da_biblioteca = match nativas_sem_acento().get(sem_acentos(&d.nome).as_str()) {
-            Some(&so_apelido_compat) => funcao || !so_apelido_compat,
+            Some(&so_apelido) => funcao || !so_apelido,
             None => false,
         };
         let exemplo = if funcao {

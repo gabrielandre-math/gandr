@@ -1,13 +1,13 @@
 //! Expressões dos dialetos dinâmicos menores (Prisma, Tenda e Guarani),
-//! que produzem a árvore da outra linguagem (`compat::Ex`) e usam o emissor dela.
+//! que produzem a árvore de `nucleo::Ex` e usam o emissor dela.
 //!
-//! A precedência segue a da outra linguagem (lógicos, comparação, soma,
+//! A precedência é a do núcleo (lógicos, comparação, soma,
 //! multiplicação, unários, potência). O que muda de um dialeto para outro
 //! fica num [`Perfil`].
 
 use crate::cursor::{Cursor, Falha, R};
-use crate::compat::{ex, juntar, Ex, ExK, ParamD, St, StK};
 use crate::lexico::TokK;
+use crate::nucleo::{ex, juntar, Ex, ExK, ParamD, St, StK};
 
 pub struct Perfil {
     /// `a .. b` junta dois valores como texto (Prisma).

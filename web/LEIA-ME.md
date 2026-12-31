@@ -57,7 +57,7 @@ O que o editor faz:
 - formata o código, desenha o diagrama de classes, o fluxograma de uma função
   e a árvore de chamadas (recursão) de uma execução;
 - abre arquivos `.gandr` no projeto, baixa o arquivo aberto e traduz arquivos
-  de VisuAlg (`.alg`), Portugol Studio (`.por`) e outra linguagem (`.compat`, `.egua`);
+  de VisuAlg (`.alg`) e Portugol Studio (`.por`);
 - mostra o arquivo aberto traduzido para Python 3 ou JavaScript (botão
   **Ver em Python/JS**), com a mesma tradução de `gandr traduzir --para`;
 - abre exercícios, roda os testes públicos e gera o arquivo de resposta do aluno;

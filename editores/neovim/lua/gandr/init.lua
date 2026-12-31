@@ -23,7 +23,7 @@
 
 local M = {}
 
-local TIPOS = { 'gandr', 'visualg', 'portugol', 'compat' }
+local TIPOS = { 'gandr', 'visualg', 'portugol' }
 
 local padrao = {
   executavel = 'gandr',

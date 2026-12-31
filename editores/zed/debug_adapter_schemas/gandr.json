@@ -10,7 +10,7 @@
     "program": {
       "type": "string",
       "default": "$ZED_FILE",
-      "description": "Arquivo que será depurado (.gandr, ou um dialeto: .alg, .por, .compat)."
+      "description": "Arquivo que será depurado (.gandr, ou um dialeto: .alg, .por)."
     },
     "entrada": {
       "type": "string",

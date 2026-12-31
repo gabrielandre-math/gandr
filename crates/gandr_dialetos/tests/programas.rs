@@ -36,8 +36,6 @@ fn extensoes() {
     assert_eq!(dialeto_da_extensao("a.alg"), Some(Dialeto::VisuAlg));
     assert_eq!(dialeto_da_extensao("dir/B.ALG"), Some(Dialeto::VisuAlg));
     assert_eq!(dialeto_da_extensao("x.por"), Some(Dialeto::PortugolStudio));
-    assert_eq!(dialeto_da_extensao("x.compat"), Some(Dialeto::Compat));
-    assert_eq!(dialeto_da_extensao("x.egua"), Some(Dialeto::Compat));
     assert_eq!(dialeto_da_extensao("x.gandr"), None);
     assert_eq!(dialeto_da_extensao("semextensao"), None);
     assert_eq!(dialeto_da_extensao("x.pitu"), Some(Dialeto::Pitugues));
@@ -61,7 +59,6 @@ fn extensoes() {
         Dialeto::pelo_nome("Portugol IPT"),
         Some(Dialeto::PortugolIpt)
     );
-    assert_eq!(Dialeto::pelo_nome("égua"), Some(Dialeto::Compat));
     assert_eq!(Dialeto::pelo_nome("klingon"), None);
 }
 
@@ -460,187 +457,8 @@ fn portugol_biblioteca_nao_suportada() {
 }
 
 // ----------------------------------------------------------------------
-// outra linguagem
+// Todos
 // ----------------------------------------------------------------------
-
-#[test]
-fn compat_basico() {
-    confere(
-        Dialeto::Compat,
-        r#"// teste básico
-var nome = "Mundo"
-escreva("Olá, " + nome + "!")
-var a, b = 10, 4
-escreva(a + b, a - b, a * b, a / b, a % b)
-var v = [1, 2, 3]
-v.empilhar(4)
-escreva(v, tamanho(v))
-para (var i = 0; i < 3; i++) {
-    escrevaMesmaLinha(i)
-}
-escreva("")
-para cada x em v {
-    se (x % 2 == 0) {
-        escreva(x, "par")
-    } senao se (x == 3) {
-        escreva("três")
-    } senão {
-        escreva(x, "ímpar")
-    }
-}
-funcao fat(n) {
-    se (n <= 1) retorna 1
-    retorna n * fat(n - 1)
-}
-escreva(fat(5))
-var d = {"um": 1, "dois": 2}
-escreva(d["dois"], d)
-var k = 0
-enquanto (k < 3) { k = k + 1 }
-fazer { k-- } enquanto (k > 0)
-escolha (k) {
-    caso 0:
-        escreva("zero")
-    padrao:
-        escreva("outro")
-}
-escreva("interpolado ${k + 1} fim")
-var misto = [1, "dois", 3.5, verdadeiro, nulo]
-escreva(misto)
-"#,
-        "",
-        "Olá, Mundo!\n14 6 40 2.5 2\n[1, 2, 3, 4] 4\n012\n1 ímpar\n2 par\ntrês\n4 par\n120\n2 {\"um\": 1, \"dois\": 2}\nzero\ninterpolado 1 fim\n[1, \"dois\", 3.5, verdadeiro, nulo]\n",
-    );
-}
-
-#[test]
-fn compat_classes_e_erros() {
-    let texto = r#"classe Animal {
-    construtor(nome) {
-        isto.nome = nome
-    }
-    falar() {
-        retorna isto.nome + " faz algum som"
-    }
-}
-classe Cachorro herda Animal {
-    construtor(nome, raca) {
-        super(nome)
-        isto.raca = raca
-    }
-    falar() {
-        retorna isto.nome + " late"
-    }
-}
-var a = Animal("Bicho")
-var c = novo Cachorro("Rex", "vira-lata")
-escreva(a.falar())
-escreva(c.falar(), c.raca)
-tente {
-    falhar "deu ruim"
-} pegue (erro) {
-    escreva("capturado: " + erro.mensagem)
-} finalmente {
-    escreva("fim")
-}
-"#;
-    let (t, saida) = rodar(Dialeto::Compat, texto, "");
-    assert_eq!(
-        saida,
-        "Bicho faz algum som\nRex late vira-lata\ncapturado: deu ruim\nfim\n"
-    );
-    for codigo in ["W0151", "W0152", "W0159", "W0157", "W0156"] {
-        assert!(
-            t.diagnosticos.iter().any(|d| d.codigo == codigo),
-            "faltou o aviso {codigo}"
-        );
-    }
-    assert!(t.diagnosticos.iter().all(|d| !d.eh_erro()));
-}
-
-#[test]
-fn compat_funcoes_globais_e_anonimas() {
-    confere(
-        Dialeto::Compat,
-        r#"var nums = [5, 3, 8, 1]
-escreva(ordenar(nums))
-escreva(mapear(nums, funcao(x) { retorna x * 10 }))
-escreva(filtrarPor(nums, funcao(x) { retorna x > 2 }))
-escreva(somar(nums))
-var dobro = funcao(x) {
-    retorna x * 2
-}
-escreva(dobro(21))
-var t = "abc"
-escreva(t.maiusculo(), tamanho(t), texto(42) + "!", inteiro("7") + 1)
-var x = 5
-x += 2
-x *= 3
-escreva(x)
-escreva(2 ** 10, 7 \ 2, nao verdadeiro, 3 em [1, 2, 3])
-var p, q = 0, 0
-p = q = 7
-escreva(p + q)
-"#,
-        "",
-        "[1, 3, 5, 8]\n[50, 30, 80, 10]\n[5, 3, 8]\n17\n42\nABC 3 42! 8\n21\n1024 3 falso verdadeiro\n14\n",
-    );
-}
-
-#[test]
-fn compat_aleatorio_entre() {
-    // o maior limite fica de fora; com limites iguais o sorteio dá o limite
-    confere(
-        Dialeto::Compat,
-        r#"escreva(aleatorioEntre(1, 1));
-var n = 3;
-escreva(aleatorioEntre(n, n));
-escreva(aleatorioEntre(n, n + 1));
-escreva(aleatorioEntre(1));
-var ok = verdadeiro;
-para (var i = 0; i < 200; i++) {
-    var a = aleatorioEntre(2, 5);
-    var b = aleatorioEntre(5, 2);
-    var c = aleatorioEntre(n, 0);
-    se (a < 2 ou a > 4 ou b < 2 ou b > 4 ou c < 0 ou c > 2) { ok = falso; }
-}
-escreva(ok);
-"#,
-        "",
-        "1\n3\n3\n0\nverdadeiro\n",
-    );
-}
-
-#[test]
-fn compat_leia() {
-    confere(
-        Dialeto::Compat,
-        "var nome = leia();\nvar idade = inteiro(leia());\nescreva(nome + \" tem \" + texto(idade + 1));\n",
-        "Ana\n20\n",
-        "Ana tem 21\n",
-    );
-}
-
-#[test]
-fn compat_recurso_nao_suportado() {
-    let t = traduzir(
-        Dialeto::Compat,
-        "x.compat",
-        "interface Forma {\n    area();\n}\n",
-    );
-    assert!(t.diagnosticos.iter().any(|d| d.codigo == "E1506"));
-}
-
-#[test]
-fn compat_erro_de_sintaxe() {
-    let t = traduzir(Dialeto::Compat, "x.compat", "var x = (1 + \n");
-    assert!(t.tem_erros());
-    assert!(t
-        .diagnosticos
-        .iter()
-        .filter(|d| d.eh_erro())
-        .all(|d| d.codigo.starts_with("E15")));
-}
 
 #[test]
 fn auxiliares_compilam() {
@@ -659,8 +477,8 @@ fn auxiliares_compilam() {
 fn traducao_enxuta() {
     // variáveis que só guardam inteiros ficam inteiras, sem conversão nem parênteses
     let (t, saida) = rodar(
-        Dialeto::Compat,
-        "var soma = 0;\npara (var i = 0; i < 4; i++) {\n    soma = soma + i * 2;\n}\nescreva(soma);\nvar x = 1;\nx = x / 2;\nescreva(x, verdadeiro);\nescreva((1 + 2) * 3);\n",
+        Dialeto::Pitugues,
+        "soma = 0\ni = 0\nenquanto i < 4:\n    soma = soma + i * 2\n    i = i + 1\nimprima(soma)\nx = 1\nx = x / 2\nimprima(x, Verdadeiro)\nimprima((1 + 2) * 3)\n",
         "",
     );
     assert_eq!(saida, "12\n0.5 verdadeiro\n9\n");

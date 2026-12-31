@@ -27,8 +27,7 @@ public final class GandrPacoteTextMate implements TextMateBundleProvider {
             "language-configuration-chaves.json",
             "syntaxes/gandr.tmLanguage.json",
             "syntaxes/visualg.tmLanguage.json",
-            "syntaxes/portugol.tmLanguage.json",
-            "syntaxes/compat.tmLanguage.json");
+            "syntaxes/portugol.tmLanguage.json");
 
     @Override
     public List<PluginBundle> getBundles() {

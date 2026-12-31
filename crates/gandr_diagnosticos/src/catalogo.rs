@@ -106,13 +106,13 @@ catalogo! {
     "Em C e no VisuAlg o tamanho do vetor faz parte da declaração (`float notas[5]`). Em Gandr o tipo é só `real[]`, e o vetor é criado já com os elementos: com `vetor(tamanho, valor)` ou com a lista deles. O vetor também pode crescer com `adicionar`.\n\nErrado:\n    var notas: real[5];\n\nCerto:\n    var notas = vetor(5, 0.0);\n    var dias = [\"seg\", \"ter\", \"qua\"];\n    var nomes: texto[] = [];";
 
     "E1501", "caractere inesperado no dialeto",
-    "O tradutor de dialetos (VisuAlg, Portugol Studio ou outra linguagem) encontrou um caractere que não faz parte da linguagem do arquivo. A posição indicada é a do arquivo original.\n\nErrado (VisuAlg):\n    x <- 10 $\n\nCerto:\n    x <- 10";
+    "O tradutor de dialetos (VisuAlg, Portugol Studio, Potigol e os outros) encontrou um caractere que não faz parte da linguagem do arquivo. A posição indicada é a do arquivo original.\n\nErrado (VisuAlg):\n    x <- 10 $\n\nCerto:\n    x <- 10";
 
     "E1502", "texto não fechado no dialeto",
     "Um texto do programa original abre aspas e não fecha na mesma linha.\n\nErrado (Portugol Studio):\n    escreva(\"Olá)\n\nCerto:\n    escreva(\"Olá\")";
 
     "E1503", "comentário não fechado no dialeto",
-    "Um comentário de várias linhas do programa original não foi fechado: `{` sem `}` no VisuAlg, ou `/*` sem `*/` no Portugol Studio e na outra linguagem.";
+    "Um comentário de várias linhas do programa original não foi fechado: `{` sem `}` no VisuAlg, ou `/*` sem `*/` no Portugol Studio.";
 
     "E1504", "sintaxe inválida no dialeto",
     "O programa original tem uma construção que a linguagem do dialeto não aceita naquele ponto. A mensagem diz o que era esperado e o que foi encontrado.\n\nErrado (VisuAlg):\n    se x > 10\n        escreval(\"grande\")\n    fimse\n\nCerto:\n    se x > 10 entao\n        escreval(\"grande\")\n    fimse";
@@ -121,7 +121,7 @@ catalogo! {
     "Um bloco do programa original foi aberto e não foi fechado, ou falta uma parte obrigatória (como o `inicio` de um algoritmo do VisuAlg ou a `funcao inicio()` do Portugol Studio).\n\nErrado (VisuAlg):\n    enquanto i < 10 faca\n        i <- i + 1\n    fimalgoritmo\n\nCerto:\n    enquanto i < 10 faca\n        i <- i + 1\n    fimenquanto\n    fimalgoritmo";
 
     "E1506", "recurso do dialeto não suportado",
-    "O programa usa um recurso do dialeto que o tradutor ainda não converte para Gandr, como interfaces e classes abstratas da outra linguagem, herança de várias classes ou um `pare` no meio de um `caso` do Portugol Studio. Reescreva esse trecho de outro jeito ou escreva o programa direto em Gandr.";
+    "O programa usa um recurso do dialeto que o tradutor ainda não converte para Gandr, como herança de várias classes ou um `pare` no meio de um `caso` do Portugol Studio. Reescreva esse trecho de outro jeito ou escreva o programa direto em Gandr.";
 
     "E1507", "nome não declarado no dialeto",
     "O programa usa uma variável ou função que não foi declarada. No VisuAlg as variáveis ficam na seção `var`; no Portugol Studio, cada variável é declarada com seu tipo antes de ser usada.\n\nErrado (VisuAlg):\n    var\n        x: inteiro\n    inicio\n        y <- 2\n\nCerto:\n    var\n        x, y: inteiro\n    inicio\n        y <- 2";
@@ -139,7 +139,7 @@ catalogo! {
     "No Pituguês, como no Python, a indentação marca onde cada bloco começa e termina. Uma linha recuada sem que a anterior abra um bloco (com `:` no fim), ou que volta para um recuo que nenhum bloco anterior usou, deixa o programa ambíguo.\n\nErrado (Pituguês):\n    se x > 0:\n        escreva(\"positivo\")\n      escreva(\"fim\")\n\nCerto:\n    se x > 0:\n        escreva(\"positivo\")\n    escreva(\"fim\")\n\nUse sempre o mesmo número de espaços para cada nível (quatro é o costume) e não misture tabulações com espaços.";
 
     "E1512", "dialeto desconhecido na diretiva",
-    "A diretiva `#dialeto` no topo do arquivo diz em que dialeto o programa está escrito, e o nome dado não é de nenhum dialeto que o Gandr conhece. Os nomes aceitos são visualg, portugol, compat, pitugues, potigol, mapler, calango, ipt, birl, prisma, tenda e guarani (sem diferença de maiúsculas e acentos). O mesmo nome serve para `gandr traduzir arquivo --de nome`.\n\nErrado:\n    #dialeto potigó\n\nCerto:\n    #dialeto potigol";
+    "A diretiva `#dialeto` no topo do arquivo diz em que dialeto o programa está escrito, e o nome dado não é de nenhum dialeto que o Gandr conhece. Os nomes aceitos são visualg, portugol, pitugues, potigol, mapler, calango, ipt, birl, prisma, tenda e guarani (sem diferença de maiúsculas e acentos). O mesmo nome serve para `gandr traduzir arquivo --de nome`.\n\nErrado:\n    #dialeto potigó\n\nCerto:\n    #dialeto potigol";
 
     "E2001", "operação com tipos que não combinam",
     "Cada operador aceita certos tipos. `+` soma números, junta textos e junta vetores, mas não mistura texto com número. O Gandr não converte valores escondido; a conversão é sempre explícita. A única exceção é inteiro com real, em que o inteiro vira real (1 + 2.5 dá 3.5).\n\nErrado:\n    escreva(\"Total: \" + total)\n\nCerto:\n    escreva(\"Total: ${total}\")\n    escreva(\"Total: \" + texto(total))";
@@ -148,7 +148,7 @@ catalogo! {
     "O valor passado para a função não é do tipo que o parâmetro espera.\n\nErrado:\n    função dobro(x: inteiro): inteiro { retorna x * 2 }\n    escreva(dobro(\"3\"))\n\nCerto:\n    escreva(dobro(3))\n    escreva(dobro(inteiro(\"3\")))";
 
     "E2003", "tipo incompatível na atribuição",
-    "A variável foi declarada com um tipo e recebeu um valor de outro tipo. Um `real` pode ter parte fracionária, e guardá-lo num `inteiro` perderia essa parte, por isso o Gandr não deixa (na outra linguagem isso passa sem aviso).\n\nErrado:\n    var total: inteiro = 7.5\n\nCerto:\n    var total: inteiro = truncar(7.5)\n    var total: real = 7.5";
+    "A variável foi declarada com um tipo e recebeu um valor de outro tipo. Um `real` pode ter parte fracionária, e guardá-lo num `inteiro` perderia essa parte, por isso o Gandr não deixa (em linguagens dinâmicas isso passa sem aviso).\n\nErrado:\n    var total: inteiro = 7.5\n\nCerto:\n    var total: inteiro = truncar(7.5)\n    var total: real = 7.5";
 
     "E2004", "retorno de tipo incompatível",
     "A função declara que devolve um tipo, mas o `retorna` entrega outro.\n\nErrado:\n    função média(a: inteiro, b: inteiro): inteiro { retorna (a + b) / 2.0 }   // com 2.0 a conta dá real\n\nCerto:\n    função média(a: inteiro, b: inteiro): inteiro { retorna (a + b) / 2 }     // divisão inteira\n    função média(a: inteiro, b: inteiro): real { retorna (a + b) / 2.0 }";
@@ -562,7 +562,7 @@ catalogo! {
     "`@limiteTempo` só é aplicado pelo `gandr testar`, nas funções marcadas com `@teste`. Numa função comum ele não muda nada: a função roda sem limite. Marque a função com `@teste` ou tire o decorador.\n\nCerto:\n    @teste\n    @limiteTempo(\"1s\")\n    função ordena_rapido() {\n        afirmar.igual(ordenado([3, 1, 2]), [1, 2, 3])\n    }";
 
     "W0113", "divisão inteira com a barra invertida",
-    "Como em C# e Java, `/` entre dois inteiros já é a divisão inteira: corta a parte fracionária em direção a zero (7 / 2 é 3 e -7 / 2 é -3). Basta um dos lados ser real para o resultado ser real (7.0 / 2 é 3.5). A `\\` é a forma antiga da divisão inteira, herdada da outra linguagem e do VisuAlg; ela ainda funciona, mas vai sair da linguagem.\n\nAntes:\n    var meio = (início + fim) \\ 2\n\nAgora:\n    var meio = (início + fim) / 2\n\nPara o resultado real, converta um dos lados:\n    var média = real(soma) / quantidade";
+    "Como em C# e Java, `/` entre dois inteiros já é a divisão inteira: corta a parte fracionária em direção a zero (7 / 2 é 3 e -7 / 2 é -3). Basta um dos lados ser real para o resultado ser real (7.0 / 2 é 3.5). A `\\` é a forma antiga da divisão inteira, herdada do VisuAlg; ela ainda funciona, mas vai sair da linguagem.\n\nAntes:\n    var meio = (início + fim) \\ 2\n\nAgora:\n    var meio = (início + fim) / 2\n\nPara o resultado real, converta um dos lados:\n    var média = real(soma) / quantidade";
 
     "W0114", "real com mais casas do que o float guarda",
     "Um `float` do C# e do Java guarda cerca de 7 dígitos significativos. O Gandr guarda o `float` com a precisão do `real` (só a faixa é conferida), mas o programa traduzido para C# ou Java perde as últimas casas, e o resultado pode mudar. O aviso mostra o número que o C# guardaria.\n\nPara manter todas as casas, use `double` ou `real`.\n\nAntes:\n    var pi: float = 3.14159265;\n\nDepois:\n    var pi: double = 3.14159265;";
@@ -591,23 +591,23 @@ catalogo! {
     "W0122", "falta o `$` no texto",
     "Para pôr o valor de uma variável no meio do texto, o nome vai entre `${` e `}`. Sem o `$`, as chaves e o nome aparecem na tela como estão.\n\nMostra `Oi {nome}`:\n    escreva(\"Oi {nome}\");\n\nMostra `Oi Ana`:\n    escreva(\"Oi ${nome}\");";
 
-    "W0150", "divisão da outra linguagem",
-    "Na outra linguagem, `/` divide e dá um número que pode ter casas decimais (7 / 2 escreve 3.5). No Gandr, como em C# e Java, `/` entre dois inteiros é a divisão inteira (7 / 2 é 3) e basta um lado real para o resultado ser real. Por isso a tradução converte um lado com `real(...)`.\n\noutra linguagem:\n    escreva(7 / 2)\n\nGandr:\n    escreva(real(7) / 2)\n\nPara a divisão inteira, escreva só `/` entre inteiros:\n    escreva(7 / 2)";
+    "W0150", "divisão que pode dar casas decimais",
+    "Nos dialetos dinâmicos, como o Pituguês e o Potigol, `/` divide e dá um número que pode ter casas decimais (7 / 2 escreve 3.5). No Gandr, como em C# e Java, `/` entre dois inteiros é a divisão inteira (7 / 2 é 3) e basta um lado real para o resultado ser real. Por isso a tradução converte um lado com `real(...)`.\n\nPituguês:\n    imprima(7 / 2)\n\nGandr:\n    escreva(real(7) / 2)\n\nPara a divisão inteira, escreva só `/` entre inteiros:\n    escreva(7 / 2)";
 
     "W0151", "objeto criado sem novo",
-    "Na outra linguagem, um objeto é criado chamando a classe como função: `Pessoa(\"Ana\")`. No Gandr, a criação é sempre com `novo`.\n\noutra linguagem:\n    var p = Pessoa(\"Ana\")\n\nGandr:\n    var p = novo Pessoa(\"Ana\")";
+    "No Pituguês, um objeto é criado chamando a classe como função: `Pessoa(\"Ana\")`. No Gandr, a criação é sempre com `novo`.\n\nPituguês:\n    p = Pessoa(\"Ana\")\n\nGandr:\n    var p = novo Pessoa(\"Ana\")";
 
     "W0152", "campos de classe declarados automaticamente",
-    "Na outra linguagem, um campo passa a existir quando o construtor faz `isto.nome = ...`. No Gandr, os campos são declarados no começo da classe, com tipo e valor inicial. O tradutor declarou os campos como `qualquer`.\n\nGandr:\n    classe Pessoa {\n        nome: texto = \"\"\n        construtor(nome: texto) { isto.nome = nome }\n    }";
+    "No Pituguês, um campo passa a existir quando o construtor lhe dá um valor. No Gandr, os campos são declarados no começo da classe, com tipo e valor inicial. O tradutor declarou os campos como `qualquer`.\n\nGandr:\n    classe Pessoa {\n        nome: texto = \"\"\n        construtor(nome: texto) { isto.nome = nome }\n    }";
 
     "W0154", "texto somado com outro valor",
-    "Na outra linguagem, `\"Total: \" + 10` junta o número ao texto. No Gandr, a conversão é sempre explícita: use `texto(...)` ou a interpolação `${...}`.\n\nGandr:\n    escreva(\"Total: \" + texto(total))\n    escreva(\"Total: ${total}\")";
+    "Em alguns dialetos, `\"Total: \" + 10` junta o número ao texto. No Gandr, a conversão é sempre explícita: use `texto(...)` ou a interpolação `${...}`.\n\nGandr:\n    escreva(\"Total: \" + texto(total))\n    escreva(\"Total: ${total}\")";
 
     "W0155", "função com outro nome no Gandr",
-    "A função ou método da outra linguagem existe no Gandr com outro nome (por exemplo, `ordenar` é `ordenado`, `filtrarPor` é `filtrar` e `empilhar` é `adicionar`). O tradutor trocou o nome; ao migrar o programa, use o nome do Gandr. O mesmo aviso aparece para `tipo de`, que no Gandr dá `inteiro` ou `real` em vez de `numero`.";
+    "A função ou o método do dialeto existe no Gandr com outro nome (por exemplo, `ordenar` é `ordenado`, `filtrarPor` é `filtrar` e `empilhar` é `adicionar`). O tradutor trocou o nome; ao migrar o programa, use o nome do Gandr. O mesmo aviso aparece para `tipo de`, que no Gandr dá `inteiro` ou `real` em vez de `numero`.";
 
     "W0156", "variáveis sem tipo",
-    "A outra linguagem deixa uma variável guardar valores de qualquer tipo. O tradutor declarou as variáveis como `qualquer`, o que funciona, mas tira do Gandr a chance de achar erros antes de rodar. Ao migrar, declare o tipo de cada variável.\n\nGandr:\n    var idade: inteiro = 0\n    var nome: texto = \"\"";
+    "Os dialetos dinâmicos deixam uma variável guardar valores de qualquer tipo. O tradutor declarou as variáveis como `qualquer`, o que funciona, mas tira do Gandr a chance de achar erros antes de rodar. Ao migrar, declare o tipo de cada variável.\n\nGandr:\n    var idade: inteiro = 0\n    var nome: texto = \"\"";
 
     "W0157", "erro capturado é um objeto",
     "No `pegue (erro)`, o erro é um objeto. Para ler a mensagem, use `erro.mensagem`.\n\nGandr:\n    tente { ... } pegue (erro) { escreva(erro.mensagem) }";

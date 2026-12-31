@@ -207,7 +207,6 @@ gandr/
 ├─ web/                     o editor web (site estático; a interface, o Assistir e os mascotes ficam em web/ui)
 ├─ site/proposta/           a página do Gandr na internet
 ├─ editores/                gramática tree-sitter e pacotes para VS Code, Neovim, Helix, Zed, JetBrains, Sublime Text e Emacs
-├─ terceiros/               programas de teste de outros projetos, com a licença original de cada um
 ├─ conformidade/            programas com a saída e as mensagens esperadas
 ├─ compatibilidade/         programas da 1.0 que precisam dar o mesmo resultado em toda versão 1.x
 ├─ exemplos/                programas de exemplo, testados
