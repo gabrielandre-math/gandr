@@ -14,8 +14,7 @@ use serde::{Deserialize, Serialize};
 
 /// Extensões lidas da pasta (o resto fica fora do projeto).
 const EXTENSOES: &[&str] = &[
-    "gandr", "alg", "por", "txt", "md", "toml", "json", "csv", "entrada",
-    "saida",
+    "gandr", "alg", "por", "txt", "md", "toml", "json", "csv", "entrada", "saida",
 ];
 /// Pastas que nunca entram.
 const PASTAS_IGNORADAS: &[&str] = &["target", "node_modules", "dist"];
