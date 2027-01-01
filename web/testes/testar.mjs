@@ -206,6 +206,8 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   igual(g.formatar('se verdadeiro {\nescreva(1);\n}\n').codigo, 'se verdadeiro {\n    escreva(1);\n}\n', 'formatar');
   const f = g.formatar('se {\n');
   confere(f.codigo === null && f.diagnosticos.length > 0, 'formatar com erro de sintaxe', f);
+  const deslocado = g.formatar('var a = 1\nvar b = 2\nescreva(a)😀\n').diagnosticos[0];
+  confere(deslocado?.linha === 3 && deslocado.coluna === 11, 'formatar: o erro fica na coluna do que a pessoa escreveu, mesmo faltando `;` antes dele', deslocado);
 
   const classes = g.diagramaClasses('classe Animal {\n    nome: texto = "";\n    falar() { escreva(isto.nome); }\n}\nclasse Cão herda Animal {\n}\n');
   confere(classes.svg && classes.svg.startsWith('<svg') && classes.svg.includes('Animal') && classes.svg.includes('Cão'), 'diagrama de classes em SVG', classes);

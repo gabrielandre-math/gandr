@@ -27,7 +27,7 @@ mod lacunas;
 mod marcas;
 
 use disposicao::{Disposicao, Elem, Linha};
-use gandr_diagnosticos::Diagnostico;
+use gandr_diagnosticos::{Diagnostico, Span};
 use gandr_sintaxe::token::Tk;
 use std::collections::HashSet;
 
@@ -138,15 +138,16 @@ fn formatar_volta(
     segunda: bool,
 ) -> Result<Resultado, Vec<Diagnostico>> {
     // código de antes do `;` obrigatório sai com o `;` no fim das instruções
-    let migrado = gandr_sintaxe::com_pontos_e_virgulas(texto);
+    let faltando = gandr_sintaxe::pontos_e_virgulas_faltando(texto);
+    let migrado = gandr_sintaxe::por_pontos_e_virgulas(texto, &faltando);
     let texto = migrado.as_str();
     let (analise, cst) = gandr_sintaxe::analisar_com_cst(texto);
     if analise.diagnosticos.iter().any(|d| d.eh_erro()) {
-        return Err(analise.diagnosticos);
+        return Err(no_texto_original(analise.diagnosticos, &faltando));
     }
     let (tokens, diags) = gandr_sintaxe::tokenizar(texto, 0);
     if diags.iter().any(|d| d.eh_erro()) {
-        return Err(diags);
+        return Err(no_texto_original(diags, &faltando));
     }
     if tokens
         .iter()
@@ -199,6 +200,25 @@ fn formatar_volta(
         texto: texto.to_string(),
         conferido: false,
     })
+}
+
+/// Os erros saem do texto que já recebeu os `;`, mas quem lê a mensagem vê o
+/// que escreveu: cada posição desconta os `;` postos antes dela.
+fn no_texto_original(mut diags: Vec<Diagnostico>, faltando: &[usize]) -> Vec<Diagnostico> {
+    let voltar = |p: u32| {
+        let p = p as usize;
+        // o `;` de número k foi parar em faltando[k] + k
+        let antes = faltando
+            .iter()
+            .enumerate()
+            .take_while(|(k, f)| *f + k < p)
+            .count();
+        p - antes
+    };
+    for r in diags.iter_mut().flat_map(|d| &mut d.rotulos) {
+        r.span = Span::new(voltar(r.span.inicio), voltar(r.span.fim));
+    }
+    diags
 }
 
 /// Compara os tokens do texto formatado com os que as linhas deveriam produzir.

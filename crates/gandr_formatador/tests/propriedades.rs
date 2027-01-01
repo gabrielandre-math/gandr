@@ -212,3 +212,31 @@ fn arquivos_bem_formatados_quase_nao_mudam() {
     // de conformidade/29_expressoes/regex_literal.gandr, que testa o lexador
     assert!(mudaram.len() <= 5, "{mudaram:?}");
 }
+
+/// Cada programa sem os `;` do fim das linhas e com um erro na última: o erro
+/// aparece onde está, e não tantas colunas adiante quantos `;` faltavam.
+#[test]
+fn erro_no_lugar_certo_mesmo_sem_ponto_e_virgula() {
+    let mut conferidos = 0;
+    for p in todos() {
+        let original = ler(&p).replace("\r\n", "\n");
+        let sem: String = original
+            .lines()
+            .map(|l| format!("{}\n", l.strip_suffix(';').unwrap_or(l)))
+            .collect();
+        if sem == original || formatar(&sem).is_err() {
+            continue;
+        }
+        let quebrado = format!("{sem}escreva(1)😀\n");
+        let erros = formatar(&quebrado).unwrap_err();
+        let primeiro = erros.iter().find(|d| d.eh_erro()).unwrap();
+        assert_eq!(
+            primeiro.span_principal().unwrap().inicio as usize,
+            quebrado.rfind('😀').unwrap(),
+            "{}: {primeiro:#?}",
+            p.display()
+        );
+        conferidos += 1;
+    }
+    assert!(conferidos >= 300, "conferidos: {conferidos}");
+}

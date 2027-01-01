@@ -341,3 +341,21 @@ fn registro_comprido_sai_pronto_na_primeira_vez() {
     assert!(uma.contains("estado: texto;\n}"), "{uma}");
     assert_eq!(f(&uma), uma);
 }
+
+/// O erro é achado depois de o texto receber os `;`, mas aponta para o que a
+/// pessoa escreveu, inclusive com letra que ocupa mais de um byte.
+#[test]
+fn erro_aponta_para_o_texto_que_a_pessoa_escreveu() {
+    for (texto, alvo) in [
+        ("var a = 1\nvar b = 2\nvar c = 3\nvar x = ) + 1\n", ')'),
+        ("var ação = 1\nescreva(ação)\nvar saída = ) + ação\n", ')'),
+        ("escreva(1)😀\n", '😀'),
+        ("escreva(1)\nescreva(2)😀\nescreva(3)\n", '😀'),
+        ("var a = 1;\nvar x = ) + 1;\n", ')'),
+    ] {
+        let erros = formatar(texto).unwrap_err();
+        let trecho = erros.iter().find(|d| d.eh_erro()).unwrap().span_principal();
+        let inicio = trecho.unwrap().inicio as usize;
+        assert_eq!(inicio, texto.rfind(alvo).unwrap(), "{texto}{erros:#?}");
+    }
+}

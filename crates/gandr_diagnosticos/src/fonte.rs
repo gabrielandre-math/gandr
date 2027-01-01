@@ -69,8 +69,17 @@ impl Fonte {
         }
     }
 
+    /// O começo da letra que contém o byte `deslocamento` (ou o fim do texto).
+    fn na_letra(&self, deslocamento: u32) -> usize {
+        let mut d = (deslocamento as usize).min(self.texto.len());
+        while !self.texto.is_char_boundary(d) {
+            d -= 1;
+        }
+        d
+    }
+
     pub fn posicao(&self, deslocamento: u32) -> Posicao {
-        let deslocamento = (deslocamento as usize).min(self.texto.len());
+        let deslocamento = self.na_letra(deslocamento);
         let linha = self.linha_de(deslocamento);
         let inicio = self.inicios[linha];
         let coluna = self.texto[inicio..deslocamento].chars().count() + 1;
@@ -93,8 +102,8 @@ impl Fonte {
     }
 
     pub fn trecho(&self, span: Span) -> &str {
-        let fim = (span.fim as usize).min(self.texto.len());
-        let inicio = (span.inicio as usize).min(fim);
+        let fim = self.na_letra(span.fim);
+        let inicio = self.na_letra(span.inicio).min(fim);
         &self.texto[inicio..fim]
     }
 }
@@ -123,5 +132,22 @@ mod testes {
             }
         );
         assert_eq!(f.linha(2), "escreva(ação);");
+    }
+
+    /// Uma posição no meio de uma letra vale a letra: a mensagem de erro sai
+    /// mesmo quando a conta de outra parte errou por um byte.
+    #[test]
+    fn posicao_no_meio_de_uma_letra() {
+        let f = Fonte::new("t", "a😀b\n");
+        for d in 1..5 {
+            assert_eq!(
+                f.posicao(d),
+                Posicao {
+                    linha: 1,
+                    coluna: 2
+                }
+            );
+        }
+        assert_eq!(f.trecho(Span::new(3, 5)), "😀");
     }
 }

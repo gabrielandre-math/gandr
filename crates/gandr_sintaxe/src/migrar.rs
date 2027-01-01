@@ -29,13 +29,14 @@ pub fn pontos_e_virgulas_faltando(fonte: &str) -> Vec<usize> {
 /// O texto com `;` em cada instrução que não tinha. Um texto que já está
 /// na forma atual volta igual.
 pub fn com_pontos_e_virgulas(fonte: &str) -> String {
-    let pos = pontos_e_virgulas_faltando(fonte);
-    if pos.is_empty() {
-        return fonte.to_string();
-    }
+    por_pontos_e_virgulas(fonte, &pontos_e_virgulas_faltando(fonte))
+}
+
+/// O texto com um `;` em cada posição de `pos` (em ordem crescente).
+pub fn por_pontos_e_virgulas(fonte: &str, pos: &[usize]) -> String {
     let mut s = String::with_capacity(fonte.len() + pos.len());
     let mut de = 0;
-    for p in pos {
+    for &p in pos {
         s.push_str(&fonte[de..p]);
         s.push(';');
         de = p;

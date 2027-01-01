@@ -157,6 +157,21 @@ fn ajuda_lista_as_opcoes() {
     }
 }
 
+/// `gandr <comando> --ajuda` responde em todo comando da ajuda geral.
+#[test]
+fn formatar_mostra_o_erro_na_coluna_certa() {
+    let p = std::env::temp_dir().join(format!("gandr-formatar-{}.gandr", std::process::id()));
+    std::fs::write(&p, "escreva(1)\nescreva(2)😀\n").unwrap();
+    let s = gandr(&["formatar", "--mostrar", p.to_str().unwrap()]);
+    let _ = std::fs::remove_file(&p);
+    let erro = texto(&s.stderr);
+    assert_eq!(s.status.code(), Some(1), "{erro}");
+    assert!(
+        erro.contains("erro[E0001]") && erro.contains(":2:11"),
+        "{erro}"
+    );
+}
+
 #[test]
 fn modo_interativo_com_comandos_e_historico() {
     let hist = std::env::temp_dir().join(format!("gandr-hist-{}", std::process::id()));
