@@ -10,7 +10,7 @@ ScrollTrigger.config({ ignoreMobileResize: true });
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const estreita = () => innerWidth <= 860;
+const emPe = matchMedia('(max-width: 599px), (max-width: 860px) and (orientation: portrait)'), estreita = () => emPe.matches; // a mesma conta do estilo.css: uma janela baixa usa o arranjo de computador, mesmo estreita
 const SAFARI = /AppleWebKit/.test(navigator.userAgent) && !/Chrom|Edg/.test(navigator.userAgent);
 const VERDE = '#34c27f', VERDE_ESCURO = '#1f9e66', CORAL = '#f2806f';
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -1880,7 +1880,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const lente1 = $('.quadra', sec).lente, y = (e) => lugarEm($(e, sec), lente1).y, numero = y('.tempo-numero'), alto = Math.min(parseFloat(getComputedStyle($('.tempo-numero', sec)).fontSize) * 0.36, 68);
     cv.style.height = '';
     cv.style.height = `${Math.max(120, Math.min(cv.clientHeight, y('.tempo-texto') - y('#pontos') - 8, numero - y('#pontos') - alto))}px`;
-    const w = cv.clientWidth, h = Math.min(cv.clientHeight * 0.9, Math.min(numero, y('.tempo-texto h2')) - y('#pontos') - 78), dpr = Math.min(2, devicePixelRatio), lado = parseFloat(getComputedStyle($('.topo')).paddingLeft);
+    const w = cv.clientWidth, h = Math.max(30, Math.min(cv.clientHeight * 0.9, Math.min(numero, y('.tempo-texto h2')) - y('#pontos') - 78)), dpr = Math.min(2, devicePixelRatio), lado = parseFloat(getComputedStyle($('.topo')).paddingLeft);
     cv.width = w * dpr; cv.height = cv.clientHeight * dpr;
     const larg = w - 2 * lado;
     let cols = Math.ceil(Math.sqrt((N * larg) / h));

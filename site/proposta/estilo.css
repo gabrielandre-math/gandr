@@ -197,7 +197,7 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .em-pe { display: grid; grid-template-columns: minmax(0, 40fr) minmax(0, 56fr); gap: 4vw; padding: 0 var(--lado) 40px; align-items: center; }
 .em-pe .assiste-cena { position: relative; height: 100%; width: calc(100% + 0.35 * var(--lado)); } .em-pe .assiste-fala { display: grid; gap: clamp(24px, 4.4vh, 46px); }
 .em-pe .assiste-frase { font-size: clamp(18px, min(1.7vw, 3vh), 28px); min-height: 3.6em; }
-@media (min-width: 861px) { .em-pe h2 { font-size: clamp(27px, min(3.5vw, 5.8vh), 54px); } .em-pe .assiste-codigo { font-size: clamp(13px, min(1.42vw, 2.5vh), 23px); } } /* em janela baixa o título encostava na logo */
+@media (min-width: 861px), (min-width: 600px) and (orientation: landscape) { .em-pe h2 { font-size: clamp(27px, min(3.5vw, 5.8vh), 54px); } .em-pe .assiste-codigo { font-size: clamp(13px, min(1.42vw, 2.5vh), 23px); } } /* em janela baixa o título encostava na logo */
 
 /* árvore: a cena ocupa a largura toda, e o título e a frase ficam embaixo */
 .no-alto .assiste-fala { position: absolute; left: var(--lado); right: var(--lado); bottom: calc(76px + 3vh); display: grid; grid-template: 'titulo linha' auto 'titulo frase' auto / minmax(0, 11fr) minmax(0, 9fr); gap: 0.6em 5vw; align-items: start; }
@@ -307,7 +307,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .uso-parada { display: none; }
 /* a plataforma de turmas: o fundo da cena é a cor da turma */
 #turma .quadra { background: var(--turma, #0c0c0b); transition: background-color 0.35s; } .calmo #turma .quadra { transition: none; } #turma .falas { z-index: 3; }
-@media (min-width: 861px) { #turma .fala { max-width: min(34em, calc(50vw + 58vh - var(--lado) - 158px)); } } /* a Pasta fica no canto do cartão: a frase acaba antes dela */
+@media (min-width: 861px), (min-width: 600px) and (orientation: landscape) { #turma .fala { max-width: min(34em, calc(50vw + 58vh - var(--lado) - 158px)); } } /* a Pasta fica no canto do cartão: a frase acaba antes dela */
 .folha-nota { position: absolute; left: 0; top: 0; z-index: 5; width: 40px; height: 50px; padding: 5px 7px; border-radius: 3px; background: #fff; color: #161614; opacity: 0; pointer-events: none; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22); } .folha-nota b { display: block; font: 640 20px/1 'Onest', sans-serif; } .folha-nota i { display: block; height: 3px; margin-top: 6px; background: #d9d6cd; border-radius: 2px; } .folha-nota i + i { width: 60%; margin-top: 4px; }
 #mesa { position: absolute; left: 50%; bottom: 3.5%; height: 72.5%; aspect-ratio: 8 / 5; max-width: calc(100% - 2 * var(--lado)); transform: translateX(-50%); border-radius: 14px; background: #f1eee7; box-shadow: 0 50px 90px -40px rgba(0, 0, 0, 0.7); }
 #editor .veu { height: 24%; background: linear-gradient(var(--fundo) 84%, transparent); }
@@ -330,7 +330,8 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .sistemas svg { width: 1.5em; height: 1.5em; fill: currentColor; flex: none; } .sistemas [value='windows'] + span svg { width: 1.26em; height: 1.26em; }
 .sistemas input:checked + span { color: var(--f); } @media (hover: hover) { .sistemas label:hover span { color: var(--f); } } .sistemas input:checked + span { border-color: var(--ponto-claro); }
 .sistemas input:focus-visible + span { outline: 2px solid var(--ponto-claro); outline-offset: 6px; border-radius: 4px; }
-.baixar-quando { margin-top: 26px; font-size: clamp(17px, 1.4vw, 21px); color: var(--f2); max-width: 44em; } .baixar-quando a { color: var(--f); } .saiu .baixar-quando { display: none; }
+.baixar-quando { margin-top: 26px; font-size: clamp(17px, 1.4vw, 21px); color: var(--f2); max-width: 44em; } .baixar-quando a { color: var(--f); }
+@media (min-width: 861px), (min-width: 600px) and (orientation: landscape) { .baixar-quando { max-width: min(44em, 100% - 158px - 11vw); } } /* a Pasta fica em pé no terminal, à direita */ .saiu .baixar-quando { display: none; }
 .sistema { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: 40px 6vw; margin-top: clamp(26px, 4vh, 44px); align-items: start; } .sistema[hidden] { display: none; }
 .arquivos { list-style: none; } .arquivos li { border-bottom: 1px solid var(--linha); }
 .baixa { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 20px; padding: 16px 0 17px; text-decoration: none; line-height: 1.35; }
@@ -390,7 +391,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .masc-fim { position: absolute; z-index: 5; left: var(--lado); right: var(--lado); top: clamp(92px, 14vh, 160px); opacity: 0; display: grid; justify-items: start; gap: 16px; } .masc-fim h2 { max-width: 17em; } .masc-fim p { color: var(--f2); } 
 
 @media (prefers-reduced-motion: no-preference) { .telas-dele img, .janela { animation: chega-tela 0.6s var(--chega) both; } .telas-dele img + img { animation-delay: 0.09s; } @keyframes chega-tela { from { opacity: 0; transform: translateY(26px); } } }
-@media (max-width: 860px) {
+@media (max-width: 599px), (max-width: 860px) and (orientation: portrait) {
   .sistemas { gap: 26px; } .sistemas span { gap: 9px; font-size: 18px; padding-bottom: 14px; }
   .sistema { grid-template-columns: minmax(0, 1fr); } .baixa[href]::after { padding: 10px 16px; font-size: 15px; }
   .telas-dele img + img { margin-top: -22%; }
@@ -410,7 +411,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .fim footer img { vertical-align: -2px; margin-right: 6px; }
 
 /* ------------------------------------------------------- telas em pé */
-@media (max-width: 860px) {
+@media (max-width: 599px), (max-width: 860px) and (orientation: portrait) {
   #tomada .quadra { --qe: max(100vw / 1560, 37svh / 1080); --qx: calc(100vw - 1890 * var(--qe)); --qy: 28svh; }
   .topo { padding-block: 10px; } .topo nav { gap: 0; } .topo nav a:not(.botao) { display: none; } .topo-logo { width: 74px; }
   .cena-filmada { -webkit-mask-image: linear-gradient(transparent, #000 12% 84%, transparent); mask-image: linear-gradient(transparent, #000 12% 84%, transparent); } .penumbra { display: none; }
@@ -438,7 +439,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
   #uso, #mesa { height: auto; bottom: auto; top: 25%; width: min(calc(100% - 2 * var(--lado)), 41svh); max-width: none; aspect-ratio: 500 / 860; } #mesa { top: 23.6%; aspect-ratio: 447 / 860; width: min(calc(100% - 2 * var(--lado)), 37.4svh); } .falas-uso { top: 74px; } .falas-uso .fala { font-size: clamp(18px, 5.1vw, 29px); line-height: 1.14; }
   .quem { grid-template-columns: 1fr; }
 }
-@media (max-width: 860px) {
+@media (max-width: 599px), (max-width: 860px) and (orientation: portrait) {
   .assiste-frase { font-size: clamp(20px, 5.4vw, 30px); }
   .legenda-chamada, .legenda-dentro { left: var(--lado); right: var(--lado); top: auto; bottom: 5svh; width: auto; height: auto; font-size: clamp(22px, 6.2vw, 34px); }
   /* a tela do editor no celular, com o dedo tocando no Assistir */
@@ -456,19 +457,35 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
   .sua-lado { display: contents; } .sua-codigo { flex: 1 1 46%; } .sua-codigo pre { min-height: 0; } .sua-codigo pre, .sua-codigo textarea { position: absolute; font-size: 16px; line-height: 1.5; padding: 14px 14px 14px 46px; width: 125%; height: 125%; transform: scale(0.8); transform-origin: 0 0; } .sua-codigo .l::before { left: -34px; width: 22px; }
   .sua-cena { flex: 1 1 36%; height: auto; width: calc(100% + 2 * var(--lado)); margin: 0 calc(-1 * var(--lado)); order: 2; } .sua-palco { display: contents; } .sua-controles { order: 2; } .sua-controles div { margin-top: 0; } .sua-codigo { order: 3; } .sua-pe { order: 4; flex: none; min-height: 0; gap: 8px 12px; }
 }
-@media (max-width: 860px) {
+@media (max-width: 599px), (max-width: 860px) and (orientation: portrait) {
   .masc-falas .fala { max-width: 13em; } .masc-falas [data-fala='m0'] { text-align: left; } .masc-falas [data-fala='m3'] { text-align: left; } .masc-nome { top: 51%; } .masc-conversa { --fl: calc((100vw - 2 * var(--lado)) / 20.6); --quem: max(74px, calc(var(--fl) * 2.9)); top: 48%; } .masc-linha { font-size: var(--fl); } .masc-quem, .masc-ouvir { top: var(--quem); } .masc-ditos { top: calc(var(--quem) + 30px); font-size: clamp(21px, 6.2vw, 30px); } .masc-ouvir { top: auto; bottom: calc(-30px - var(--quem) - 7.4em); right: auto; } .masc-fim h2 { font-size: clamp(25px, 7vw, 36px); }
 }
-@media (max-width: 860px) and (max-height: 700px) { #objetos .cabeca h2 { font-size: 22px; } .heroi-nota { display: none; } #uso { top: 26.5%; } #mesa { top: 27.5%; width: min(calc(100% - 2 * var(--lado)), 36svh); } .sua-controles p:not(.sua-frase) { display: none; } .sua-cena { flex-basis: 46%; } .sua-codigo { flex-basis: 36%; } #uso { width: min(calc(100% - 2 * var(--lado)), 40svh); } .falas-uso .fala { font-size: 18px; } #volta .fala { font-size: 22px; } .cabeca[data-cabeca] p { font-size: 13px; line-height: 1.32; } .tempo-texto h2 + p { font-size: 13px; } }
+@media (max-width: 599px) and (max-height: 700px), (max-width: 860px) and (orientation: portrait) and (max-height: 700px) { #objetos .cabeca h2 { font-size: 22px; } .heroi-nota { display: none; } #uso { top: 26.5%; } #mesa { top: 27.5%; width: min(calc(100% - 2 * var(--lado)), 36svh); } .sua-controles p:not(.sua-frase) { display: none; } .sua-cena { flex-basis: 46%; } .sua-codigo { flex-basis: 36%; } #uso { width: min(calc(100% - 2 * var(--lado)), 40svh); } .falas-uso .fala { font-size: 18px; } #volta .fala { font-size: 22px; } .cabeca[data-cabeca] p { font-size: 13px; line-height: 1.32; } .tempo-texto h2 + p { font-size: 13px; } }
 /* janela larga e baixa, como a do celular deitado: os títulos diminuem para não encostar na logo nem no desenho */
-@media (min-width: 861px) and (max-height: 620px) {
-  .cena h2 { font-size: clamp(24px, 6.2vh, 36px); } .cena .falas-uso .fala, .cena .tempo-texto h2 { font-size: clamp(18px, 4vh, 24px); }
+@media (min-width: 861px) and (max-height: 620px), (min-width: 600px) and (orientation: landscape) and (max-height: 620px) {
+  .cena h2 { font-size: clamp(24px, min(6.2vh, 4.1vw), 36px); } .cena .falas-uso .fala, .cena .tempo-texto h2 { font-size: clamp(18px, 4vh, 24px); }
   .falas, .masc-falas { top: 72px; } .cabeca, #erro .cabeca { top: 70px; } .cabeca h2, #erro .cabeca h2 { max-width: 24em; }
   #uso, #mesa { height: 66%; }
   .em-pe { padding-top: 62px; } .cena .em-pe h2 { font-size: clamp(22px, 5.2vh, 32px); } .em-pe .assiste-fala { gap: clamp(14px, 3.4vh, 24px); } .em-pe .assiste-frase { min-height: 2.4em; }
   .panorama { padding-top: 72px; } .no-alto h2 { max-width: 15em; }
   .sua { padding-top: 70px; }
   .masc-fim { top: 80px; gap: 12px; } .masc-nome { top: 61%; gap: 6px; } .masc-nome input { font-size: clamp(40px, 12vh, 72px); } .erro-pe { bottom: 26px; }
+}
+/* janela pequena no computador, ou o zoom do navegador em 150% ou mais */
+@media (min-width: 600px) and (max-width: 940px) and (orientation: landscape) {
+  .sua { grid-template-columns: 10.4em minmax(0, 11fr) minmax(0, 12fr); column-gap: 2.4vw; } .sua-controles button { min-width: 36px; padding: 0 6px; } .sua-pausa { margin-right: 4px; }
+  .barra { gap: 12px; } .barra button { min-width: 38px; padding: 0 5px; } .barra-frase { font-size: 15px; }
+  .janela-linha { grid-template-columns: minmax(0, 1fr); gap: 14px; } .copiar { width: 100%; }
+}
+@media (min-width: 600px) and (orientation: landscape) and (max-height: 470px) {
+  .em-pe { padding: 58px var(--lado) 70px; } .cena .em-pe h2 { font-size: 21px; } .em-pe .assiste-fala { gap: 10px; } .em-pe .assiste-codigo { font-size: 12px; line-height: 1.5; } .cena .em-pe .assiste-frase { font-size: 16px; }
+  .sua { padding: 62px var(--lado) 14px; row-gap: 10px; } .sua-nomes label { min-height: 36px; font-size: 16px; } .sua-lado, .sua-palco { gap: 10px; }
+  .tempo-texto h2 + p { font-size: 15px; line-height: 1.35; margin-top: 0.5em; }
+}
+@media (min-width: 600px) and (orientation: landscape) and (max-height: 400px) {
+  .em-pe { padding-top: 46px; } .cena .em-pe h2 { font-size: 18px; } .em-pe .assiste-fala { gap: 6px; } .em-pe .assiste-codigo { font-size: 11px; line-height: 1.4; }
+  .sua { padding-top: 54px; row-gap: 6px; } .cena .sua h2 { font-size: 20px; } .sua-nomes label { min-height: 31px; }
+  #uso, #mesa { height: 62%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } }
 
