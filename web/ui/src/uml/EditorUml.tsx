@@ -163,6 +163,9 @@ function lerGuardado(tipo: string): { d: Diagrama; texto: string | null; erro: s
   }
 }
 
+/** O que o núcleo avisa sobre o diagrama ("nenhum objeto teve..."), como uma frase da tela. */
+const emFrase = (a: string) => `${a.charAt(0).toUpperCase()}${a.slice(1)}${/[.!?]$/.test(a) ? '' : '.'}`;
+
 const PLACEHOLDER: Record<string, string> = {
   objetos: 'função ou Classe.metodo',
   estrutura: 'Classe',
@@ -398,13 +401,12 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
     const ficaram = new Set(juntado.nos.map((n) => `${n.forma}\u0000${n.nome}`));
     const sairam = antes.nos.filter((n) => n.forma !== 'ativacao' && !ficaram.has(`${n.forma}\u0000${n.nome}`)).length;
     const onde = t.execucao ? 'na execução' : 'no código';
-    setAviso(
-      !antes.nos.length
-        ? ''
-        : sairam
-          ? `Diagrama gerado de novo. ${sairam === 1 ? `1 elemento que não está ${onde} saiu` : `${sairam} elementos que não estão ${onde} saíram`}; Ctrl+Z traz de volta.`
-          : 'Diagrama gerado de novo. As posições que você ajustou ficaram; Ctrl+Z volta ao anterior.',
-    );
+    const deNovo = !antes.nos.length
+      ? ''
+      : sairam
+        ? `Diagrama gerado de novo. ${sairam === 1 ? `1 elemento que não está ${onde} saiu` : `${sairam} elementos que não estão ${onde} saíram`}; Ctrl+Z traz de volta.`
+        : 'Diagrama gerado de novo. As posições que você ajustou ficaram; Ctrl+Z volta ao anterior.';
+    setAviso([deNovo, ...novo.avisos.map(emFrase)].filter(Boolean).join(' '));
     aplicar(juntado, antes);
   }, [gerando, tipo, foco, aplicar]);
 

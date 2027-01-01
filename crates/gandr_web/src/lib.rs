@@ -504,7 +504,13 @@ pub fn funcoes(codigo: &str) -> Json {
             }
             InstrK::Classe(c) => {
                 for m in &c.membros {
-                    if let MembroK::Metodo { funcao, .. } = &m.k {
+                    // um método abstrato não tem corpo para desenhar
+                    if let MembroK::Metodo {
+                        funcao,
+                        sem_corpo: false,
+                        ..
+                    } = &m.k
+                    {
                         if let Some(d) = &funcao.nome {
                             nomes.push(Json::from(format!("{}.{}", c.nome.nome, d.nome)));
                         }

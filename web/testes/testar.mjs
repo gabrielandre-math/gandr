@@ -217,6 +217,9 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   const semFuncao = g.fluxograma('escreva(1);\n', 'naoTem');
   confere(semFuncao.svg === null && semFuncao.erro, 'fluxograma de função inexistente', semFuncao);
   confere(JSON.stringify(g.funcoes('função a() {}\nclasse C {\n    m() {}\n}\n')) === '["a","C.m"]', 'lista de funções');
+  const comAbstrato = 'classe abstrata Animal {\n    abstrato som(): texto;\n    falar() { escreva(isto.som()); }\n}\n';
+  const comCorpo = g.funcoes(comAbstrato);
+  confere(JSON.stringify(comCorpo) === '["Animal.falar"]' && comCorpo.every((n) => g.fluxograma(comAbstrato, n).svg), 'a lista de fluxogramas só tem o que dá para desenhar', comCorpo);
 
   const tiposUml = g.umlTipos().tipos;
   confere(tiposUml.length === 14 && tiposUml[0].id === 'classes' && tiposUml.filter((t) => t.execucao).length === 5, 'os 14 diagramas da UML, cinco pela execução', tiposUml);

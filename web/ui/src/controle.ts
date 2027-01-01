@@ -2290,8 +2290,9 @@ export async function gerarUml(tipo: string, foco: string): Promise<ResultadoUml
       if (pelaExecucao) definirRodando(false, r.erro || 'Não foi possível gerar o diagrama.', 'ruim');
       return { erro: r.erro || 'Não foi possível gerar o diagrama.', erros: [] };
     }
-    if (pelaExecucao) definirRodando(false, 'Diagrama gerado pela execução.');
-    return { diagrama: typeof r.diagrama === 'string' ? JSON.parse(r.diagrama) : r.diagrama };
+    const diagrama = typeof r.diagrama === 'string' ? JSON.parse(r.diagrama) : r.diagrama;
+    if (pelaExecucao) definirRodando(false, diagrama.nos?.length ? 'Diagrama gerado pela execução.' : 'O programa rodou, mas não há o que desenhar neste diagrama.');
+    return { diagrama };
   } catch (e) {
     if ((e as ErroParado).parado) {
       definirRodando(false, 'Execução interrompida.');

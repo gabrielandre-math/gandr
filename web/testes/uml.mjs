@@ -605,6 +605,19 @@ const banco = readFileSync(join(web, 'dist', 'exemplos', 'poo', 'banco.gandr'), 
   await espera(450);
   confere(!!c.textoUml('classes'), 'Ctrl+Z desfaz o apagar o diagrama');
 
+  // um programa sem campo de enumeração não tem estados: a tela diz isso em vez de não fazer nada
+  principal.texto = 'classe Porta {\n    aberta: logico = falso;\n    abrir() { isto.aberta = verdadeiro; }\n}\nvar p = novo Porta();\np.abrir();\n';
+  for (const tipo of ['estados', 'tempo']) {
+    est.setState({ diagramaEscolha: `uml:${tipo}` });
+    await espera(150);
+    doc.getElementById('btGerarUml').click();
+    await espera(400);
+    const nota = doc.getElementById('notaUml')?.textContent || '';
+    confere(/^Nenhum objeto teve um campo de enumeração.*\.$/.test(nota), `${tipo}: o diagrama que sai vazio explica por quê`, nota);
+    confere(/não há o que desenhar neste diagrama/.test(est.getState().situacao?.texto || ''), `${tipo}: o rodapé não diz que gerou um diagrama`, est.getState().situacao);
+  }
+  principal.texto = banco;
+
   // máquina de estados à mão: inicial, dois estados, transições e um laço
   est.setState({ diagramaEscolha: 'uml:estados' });
   await espera(150);
