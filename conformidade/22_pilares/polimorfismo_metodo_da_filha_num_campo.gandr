@@ -1,0 +1,8 @@
+#nivel poo
+classe Animal { nome: texto = "a"; }
+classe Gato herda Animal {
+    miar() { escreva("miau"); }
+}
+classe Dono { bicho: Animal = novo Gato(); }
+var dono = novo Dono();
+se dono.bicho é Gato { dono.bicho.miar(); }

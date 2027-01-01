@@ -1,0 +1,9 @@
+erro[E3001]: não dá para deslocar 64 casas: o inteiro tem 64 bits
+ --> deslocar_casas_demais.gandr:4:9
+  |
+4 | escreva(1 >> casas);
+  |         ^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: `<<` e `>>` andam de 0 a 63 casas
+  = saiba mais: gandr explicar E3001
+

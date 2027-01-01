@@ -1,0 +1,4 @@
+escreva(1 << 62);
+escreva(-8 >> 63);
+var casas = 64;
+escreva(1 >> casas);

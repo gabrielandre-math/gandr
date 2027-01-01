@@ -1,0 +1,20 @@
+erro[E2034]: `iterador` não tem a mesma forma que em `Iteravel`
+ --> iterador_sem_tipo.gandr:4:5
+  |
+4 |     iterador() {
+  |     ^^^^^^^^ aqui: iterador(): vazio
+  |
+  = explicação: quem usa o tipo da mãe espera os mesmos parâmetros e o mesmo retorno
+  = nota: em Iteravel: iterador(): Iterador<inteiro>
+  = saiba mais: gandr explicar E2034
+
+erro[E2213]: `iterador` tem `produzir`, então devolve `Iterador<T>`, não vazio
+ --> iterador_sem_tipo.gandr:4:5
+  |
+4 |     iterador() {
+  |     ^^^^^^^^ tipo de retorno de um gerador
+  |
+  = explicação: uma função com `produzir` entrega os itens um de cada vez para quem a percorre com `para cada`
+  = sugestão: declare o retorno como `Iterador<inteiro>` (com o tipo dos itens)
+  = saiba mais: gandr explicar E2213
+

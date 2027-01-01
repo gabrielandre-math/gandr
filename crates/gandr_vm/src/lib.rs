@@ -3303,20 +3303,22 @@ pub fn aritmetica(op: Op, a: &Valor, b: &Valor) -> Resultado<Valor> {
         (Op::BitE, Inteiro(x), Inteiro(y)) => Inteiro(x & y),
         (Op::BitOu, Inteiro(x), Inteiro(y)) => Inteiro(x | y),
         (Op::BitXou, Inteiro(x), Inteiro(y)) => Inteiro(x ^ y),
-        (Op::DeslEsq, Inteiro(x), Inteiro(y)) => Inteiro(
-            u32::try_from(*y)
-                .ok()
-                .and_then(|y| x.checked_shl(y))
-                .ok_or_else(estouro)?,
-        ),
-        (Op::DeslDir, Inteiro(x), Inteiro(y)) => Inteiro(
-            u32::try_from(*y)
-                .ok()
-                .and_then(|y| x.checked_shr(y))
-                .ok_or_else(estouro)?,
-        ),
+        (Op::DeslEsq, Inteiro(x), Inteiro(y)) => Inteiro(x << casas(*y)?),
+        (Op::DeslDir, Inteiro(x), Inteiro(y)) => Inteiro(x >> casas(*y)?),
         _ => return Err(erro_tipo()),
     })
+}
+
+/// Quantas casas `<<` e `>>` andam: de 0 a 63, porque o inteiro tem 64 bits.
+fn casas(n: i64) -> Resultado<u32> {
+    match u32::try_from(n) {
+        Ok(c) if c < 64 => Ok(c),
+        _ => Err(ErroExec::novo(
+            "E3001",
+            format!("não dá para deslocar {n} casas: o inteiro tem 64 bits"),
+        )
+        .explicando("`<<` e `>>` andam de 0 a 63 casas")),
+    }
 }
 
 pub fn contem(colecao: &Valor, item: &Valor) -> Resultado<bool> {

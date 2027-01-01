@@ -1,0 +1,10 @@
+erro[E2009]: `Animal` não tem o método `miar`
+ --> polimorfismo_metodo_da_filha_num_campo.gandr:8:35
+  |
+8 | se dono.bicho é Gato { dono.bicho.miar(); }
+  |                                   ^^^^ método desconhecido
+  |
+  = explicação: a variável é do tipo `Animal`; mesmo que o objeto seja um `Gato`, só os métodos de `Animal` podem ser chamados por ela
+  = sugestão: guarde o objeto numa variável (`var objeto = ...;`) e teste o tipo dela: `se objeto é Gato { objeto.miar(...) }`
+  = saiba mais: gandr explicar E2009
+

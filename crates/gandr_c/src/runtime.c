@@ -174,13 +174,17 @@ GD_APOIO int64_t gd_pot_i(int64_t base, int64_t exp, const char *onde) {
     return r;
 }
 
+GD_APOIO void gd_casas(int64_t n, const char *onde) {
+    if (n < 0 || n > 63) gd_falhar("E3001", onde, "não dá para deslocar %lld casas: o inteiro tem 64 bits", (long long)n);
+}
+
 GD_APOIO int64_t gd_desl_esq(int64_t a, int64_t b, const char *onde) {
-    if (b < 0 || b > 63) gd_estouro(onde);
+    gd_casas(b, onde);
     return (int64_t)((uint64_t)a << b);
 }
 
 GD_APOIO int64_t gd_desl_dir(int64_t a, int64_t b, const char *onde) {
-    if (b < 0 || b > 63) gd_estouro(onde);
+    gd_casas(b, onde);
     return a >> b;
 }
 

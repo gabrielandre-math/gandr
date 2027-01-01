@@ -135,7 +135,7 @@ Os 11 programas de [`benchmarks/`](benchmarks) fazem a mesma coisa nas três lin
 - **Para ensinar:** [testes e corretor](docs/testes-e-corretor.md), [turmas](docs/turmas.md) e [painel do professor](docs/painel-do-professor.md).
 - **A linguagem:** [recursos](docs/recursos.md), [especificação](docs/especificacao.md), [gramática](gramatica/gandr.ebnf), [dialetos](docs/dialetos.md) e [tradução](docs/traducao.md).
 - **As ferramentas:** [linha de comando](docs/linha-de-comando.md), [compilação](docs/compilacao.md), [pacotes](docs/pacotes.md), [editor web](web/LEIA-ME.md), [app de computador](desktop/LEIA-ME.md), [Assistir e mascotes em outra página](web/imersivo/LEIA-ME.md), [outros editores](editores/LEIA-ME.md) e [Linguist](docs/linguist.md).
-- **O projeto:** [mudanças de cada versão](CHANGELOG.md), [compatibilidade entre versões](docs/compatibilidade.md), [o que cada fase entregou](docs/recursos.md#o-que-cada-fase-entregou) e [conformidade](conformidade), com 773 programas que fixam o comportamento da linguagem.
+- **O projeto:** [mudanças de cada versão](CHANGELOG.md), [compatibilidade entre versões](docs/compatibilidade.md), [o que cada fase entregou](docs/recursos.md#o-que-cada-fase-entregou) e [conformidade](conformidade), com 776 programas que fixam o comportamento da linguagem.
 
 <details>
 <summary><b>Comandos mais usados</b></summary>

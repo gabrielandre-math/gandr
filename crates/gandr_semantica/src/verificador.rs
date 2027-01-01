@@ -2194,13 +2194,19 @@ impl<'c> Verificador<'c> {
                     .map(|t| t.span())
                     .or(f.nome.as_ref().map(|d| d.span))
                     .unwrap_or_default();
+                // o `iterador()` que a interface Iteravel pede devolve um Iterador
+                let tipo = if nome == "iterador" {
+                    "Iterador"
+                } else {
+                    "Iteravel"
+                };
                 let d = Diagnostico::erro(
                     "E2213",
-                    format!("`{nome}` tem `produzir`, então devolve `Iteravel<T>`, não {r}"),
+                    format!("`{nome}` tem `produzir`, então devolve `{tipo}<T>`, não {r}"),
                 )
                 .em(span, "tipo de retorno de um gerador")
                 .explicando("uma função com `produzir` entrega os itens um de cada vez para quem a percorre com `para cada`")
-                .sugerindo("declare o retorno como `Iteravel<inteiro>` (com o tipo dos itens)");
+                .sugerindo(format!("declare o retorno como `{tipo}<inteiro>` (com o tipo dos itens)"));
                 self.erro(d);
                 Tipo::Erro
             }

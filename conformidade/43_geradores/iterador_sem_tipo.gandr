@@ -1,0 +1,7 @@
+#nivel poo
+classe Lista implementa Iteravel<inteiro> {
+    itens: inteiro[] = [1, 2, 3];
+    iterador() {
+        para cada x em isto.itens { produzir x; }
+    }
+}

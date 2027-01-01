@@ -1172,13 +1172,19 @@ impl<'c> Verificador<'c> {
                 .map(|c| self.ctx.classes[c as usize].nome.clone())
                 .collect();
             if let Some(f) = filhas.first() {
+                // `se a.b é F` não muda o tipo de `a.b`, que pode trocar de objeto
+                let antes = if matches!(objeto.tipo, ExprK::Nome(_)) {
+                    "teste o tipo antes"
+                } else {
+                    "guarde o objeto numa variável (`var objeto = ...;`) e teste o tipo dela"
+                };
                 d = d
                     .explicando(format!(
                         "a variável é do tipo `{}`; mesmo que o objeto seja um `{f}`, só os métodos de `{}` podem ser chamados por ela",
                         info.nome, info.nome
                     ))
                     .sugerindo(format!(
-                        "teste o tipo antes: `se {o} é {f} {{ {o}.{nome}(...) }}`",
+                        "{antes}: `se {o} é {f} {{ {o}.{nome}(...) }}`",
                         o = objeto_nome(objeto)
                     ));
             }
