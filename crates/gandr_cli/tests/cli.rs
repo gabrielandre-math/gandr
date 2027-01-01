@@ -159,6 +159,48 @@ fn ajuda_lista_as_opcoes() {
 
 /// `gandr <comando> --ajuda` responde em todo comando da ajuda geral.
 #[test]
+fn ajuda_de_cada_comando() {
+    let geral = texto(&gandr(&["--ajuda"]).stdout);
+    let mut comandos: Vec<&str> = geral
+        .lines()
+        .filter_map(|l| l.strip_prefix("  gandr ")?.split_whitespace().next())
+        .filter(|c| c.chars().all(|x| x.is_ascii_lowercase() || x == '-') && !c.starts_with('-'))
+        .collect();
+    comandos.dedup();
+    assert!(comandos.len() >= 25, "{comandos:?}");
+    for c in comandos {
+        for o in ["--ajuda", "--help", "-h"] {
+            let s = gandr(&[c, o]);
+            let t = texto(&s.stdout);
+            assert_eq!(
+                s.status.code(),
+                Some(0),
+                "gandr {c} {o}: {}",
+                texto(&s.stderr)
+            );
+            assert!(t.contains(&format!("gandr {c}")), "gandr {c} {o}: {t}");
+            assert!(t.lines().count() < geral.lines().count() / 2, "{c}: {t}");
+        }
+    }
+    // depois do arquivo, a opção é do programa
+    let s = gandr(&["nao-existe.gandr", "--ajuda"]);
+    assert_eq!(s.status.code(), Some(66));
+}
+
+#[test]
+fn versao_pelas_formas_comuns() {
+    for o in ["--versão", "--versao", "--version", "-V", "-v"] {
+        let s = gandr(&[o]);
+        assert_eq!(s.status.code(), Some(0), "{o}");
+        assert_eq!(
+            texto(&s.stdout).trim(),
+            format!("gandr {}", env!("CARGO_PKG_VERSION"))
+        );
+    }
+}
+
+/// O emoji logo depois de uma instrução sem `;` dava erro interno (E3099).
+#[test]
 fn formatar_mostra_o_erro_na_coluna_certa() {
     let p = std::env::temp_dir().join(format!("gandr-formatar-{}.gandr", std::process::id()));
     std::fs::write(&p, "escreva(1)\nescreva(2)😀\n").unwrap();

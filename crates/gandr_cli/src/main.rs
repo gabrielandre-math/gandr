@@ -24,7 +24,7 @@ Uso:
   gandr <arquivo.gandr> [args...]    executa o programa (args vão para sistema.argumentos())
   gandr -c <código> [args...]        executa o código escrito na própria linha
   gandr - [args...]                  executa o programa lido da entrada padrão
-  gandr executar <arquivo.gandr>     o mesmo, com opções (antes ou logo depois do arquivo):
+  gandr executar <arquivo.gandr>     executa com opções (antes ou logo depois do arquivo):
         --entrada <arquivo>          lê a entrada de um arquivo em vez do teclado
         --passos <n>                 para o programa depois de n instruções
         --nível <nível>              impõe um nível (algoritmos1, algoritmos2, poo,
@@ -157,8 +157,37 @@ Uso:
                                      <linha>, voltar); digite ajuda para a lista
         --porta <n>                  atende por TCP em 127.0.0.1:n em vez do teclado
         --entrada <arquivo>          entrada do programa
+  gandr <comando> --ajuda            só a parte desta ajuda que fala do comando
   gandr --versão                     mostra a versão
 ";
+
+/// Comandos com uma ajuda própria, mais completa que o trecho da geral.
+const COM_AJUDA_PROPRIA: [&str; 8] = [
+    "testar",
+    "corrigir",
+    "similaridade",
+    "documentar",
+    "pacote",
+    "pacotes",
+    "turmas",
+    "medir-desempenho",
+];
+
+/// O trecho da ajuda geral que fala de `comando`, com as opções dele.
+fn ajuda_do_comando(comando: &str) -> String {
+    let mut trecho = String::new();
+    let mut dentro = false;
+    for linha in AJUDA.lines() {
+        if let Some(uso) = linha.strip_prefix("  gandr ") {
+            dentro = uso.split_whitespace().next() == Some(comando);
+        }
+        if dentro {
+            trecho.push_str(linha);
+            trecho.push('\n');
+        }
+    }
+    trecho
+}
 
 fn estilo() -> Estilo {
     if std::env::var_os("NO_COLOR").is_none() && std::io::stderr().is_terminal() {
@@ -616,7 +645,17 @@ fn principal() -> ExitCode {
     if let Some(programa) = gandr_cli::executavel::programa_embutido() {
         return comandos::compilar::executar_embutido(programa);
     }
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args.len() > 1 && ["--ajuda", "--help", "-h"].contains(&args[1].as_str()) {
+        let comando = gandr_diagnosticos::sem_acentos(&args[0]);
+        let trecho = ajuda_do_comando(&comando);
+        if COM_AJUDA_PROPRIA.contains(&comando.as_str()) {
+            args[1] = "--ajuda".into();
+        } else if !trecho.is_empty() {
+            print!("Uso:\n{trecho}");
+            return ExitCode::SUCCESS;
+        }
+    }
     match args.first().map(String::as_str) {
         None | Some("repl") => repl::cmd_repl(),
         Some("executar") => cmd_executar(&args[1..]),
@@ -646,7 +685,7 @@ fn principal() -> ExitCode {
         Some("pacote") | Some("pacotes") => comandos::pacotes::cmd_pacote(&args[1..]),
         Some("depurar") => comandos::depurar::cmd_depurar(&args[1..]),
         Some("medir-desempenho") => ExitCode::from(gandr_cli::desempenho::cmd(&args[1..])),
-        Some("--versão") | Some("--versao") | Some("-V") => {
+        Some("--versão" | "--versao" | "--version" | "-V" | "-v") => {
             println!("gandr {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
