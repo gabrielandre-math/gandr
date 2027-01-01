@@ -24,7 +24,7 @@ pub(crate) mod visita;
 
 use crate::ModuloEntrada;
 use gandr_diagnosticos::{Diagnostico, Span};
-use gandr_semantica::{Analise, Ref, Tipo};
+use gandr_semantica::{Analise, Conversao, Ref, Tipo};
 use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
 use visita::No;
@@ -146,6 +146,14 @@ pub(crate) struct Emissor<'a> {
     pub espalhados: HashMap<Id, bool>,
     /// Nomes trocados por um tempo (a cópia da variável do laço).
     pub troca: HashMap<Id, String>,
+    /// Parâmetros que chegam com outro tipo de número: o código de cada uso
+    /// (`(double) x`).
+    pub usos: HashMap<Id, Cod>,
+    /// Partes de um alvo que já foram para uma variável (`v[próximo()] += 1`).
+    pub lugares: HashMap<Id, Cod>,
+    /// Métodos (classe e nome) que no Java devolvem o que a mãe ou a interface
+    /// diz (real), e não o que a classe escreve (inteiro).
+    pub alargados: HashMap<(String, String), Tipo>,
     /// Funções do programa pela declaração do nome.
     pub funcoes: HashMap<Id, &'a Funcao>,
     pub diags: Vec<Diagnostico>,
@@ -376,6 +384,13 @@ impl<'a> Emissor<'a> {
             copias_laco: HashSet::new(),
             espalhados: HashMap::new(),
             troca: HashMap::new(),
+            usos: HashMap::new(),
+            lugares: HashMap::new(),
+            alargados: todos
+                .iter()
+                .flat_map(|m| &m.analise.retornos_alargados)
+                .map(|(k, t)| (k.clone(), t.sem_nativos()))
+                .collect(),
             funcoes,
             diags: Vec::new(),
             linhas: Vec::new(),
@@ -791,6 +806,8 @@ impl<'a> Emissor<'a> {
                 }
             }
             Tipo::Funcao(ps, r) => self.tipo_funcao(ps, r),
+            // uma classe guardada num valor
+            Tipo::Classe(c) if java => format!("Class<? extends {}>", self.nome_classe(&c.nome)),
             Tipo::Objeto(c) | Tipo::Classe(c) => {
                 let n = self.nome_classe(&c.nome);
                 if c.args.is_empty() {

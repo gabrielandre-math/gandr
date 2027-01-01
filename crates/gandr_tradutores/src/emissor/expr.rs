@@ -1,9 +1,9 @@
 //! Expressões. `ex` devolve o texto e a precedência; `exp` põe parênteses
 //! quando a precedência é menor que a pedida.
 
-use super::{embutida, Emissor, SEM_TRADUCAO};
+use super::{embutida, escrito_real, Emissor, SEM_TRADUCAO};
 use crate::comum::{literal_real, literal_texto};
-use gandr_semantica::{FonteArg, Ref, Tipo, METODOS, NATIVAS};
+use gandr_semantica::{Conversao, FonteArg, Ref, Tipo, METODOS, NATIVAS};
 use gandr_sintaxe::ast::*;
 
 pub const P_LAMBDA: u8 = 1;
@@ -51,6 +51,9 @@ impl Emissor<'_> {
     }
 
     pub fn ex(&mut self, e: &Expr) -> (String, u8) {
+        if let Some(t) = self.lugares.get(&e.id) {
+            return (t.clone(), P_PRIM);
+        }
         let (s, p) = self.ex_com_real(e);
         match self.a.faixas_valor.get(&e.id).copied() {
             Some(f) => (self.com_faixa(f, s), P_PRIM),
@@ -71,17 +74,197 @@ impl Emissor<'_> {
 
     fn ex_com_real(&mut self, e: &Expr) -> (String, u8) {
         let (s, p) = self.ex_cru(e);
-        if self.a.para_real.contains(&e.id) && matches!(self.tipo(e), Tipo::Inteiro | Tipo::Grande)
-        {
-            if let ExprK::Inteiro(n) = e.tipo {
-                return (literal_real(n as f64, self.py), P_PRIM);
-            }
-            if self.py {
-                return (format!("float({s})"), P_PRIM);
-            }
-            return (format!("Number({s})"), P_PRIM);
+        let t = self.tipo(e);
+        if let Some((c, para)) = self.a.conversoes.get(&e.id) {
+            let quais = match self.a.refs.get(&e.id) {
+                // as funções da biblioteca já recebem os dois números
+                Some(Ref::Nativa(_)) => return (s, p),
+                // sem tipo, a chamada pode passar mais ou menos argumentos
+                Some(Ref::Global(g)) if para.eh_aberto() => self.argumentos_reais(*g),
+                _ => None,
+            };
+            return match quais {
+                Some(quais) => (format!("gandr.com_reais({s}, {quais})"), P_PRIM),
+                None => self.converter(c, s, p, &t),
+            };
         }
-        (s, p)
+        if !self.a.para_real.contains(&e.id) {
+            return (s, p);
+        }
+        match (&e.tipo, &t) {
+            (ExprK::Inteiro(n), _) => (literal_real(*n as f64, self.py), P_PRIM),
+            // um método `real` só devolve inteiro quando uma classe o
+            // escreve assim; `somar` trata o vetor vazio sozinho
+            (ExprK::Chamada { funcao, .. }, Tipo::Real) => match &funcao.tipo {
+                ExprK::Membro { nome, .. } if self.alargados.contains(nome.as_str()) => {
+                    self.converter(&Conversao::Real, s, p, &Tipo::Qualquer)
+                }
+                _ => (s, p),
+            },
+            _ => self.converter(&Conversao::Real, s, p, &t),
+        }
+    }
+
+    /// As posições dos parâmetros `real` de uma função com valor padrão ou
+    /// parâmetro variádico (e a partir de qual o resto é real).
+    fn argumentos_reais(&self, global: u32) -> Option<String> {
+        let f = self.funcoes_globais.get(&global)?;
+        let variadico = f.params.iter().position(|p| p.variadico);
+        if variadico.is_none() && f.params.iter().all(|p| p.padrao.is_none()) {
+            return None;
+        }
+        let quais: Vec<String> = (0..f.params.len())
+            .filter(|i| escrito_real(&f.params[*i].tipo))
+            .map(|i| i.to_string())
+            .collect();
+        let resto = variadico.filter(|i| match &f.params[*i].tipo {
+            Some(TipoAst::Vetor(t, _)) => escrito_real(&Some((**t).clone())),
+            t => escrito_real(t),
+        });
+        Some(match resto {
+            Some(i) => format!("[{}], {i}", quais.join(", ")),
+            None => format!("[{}]", quais.join(", ")),
+        })
+    }
+
+    /// O código `s`, de um valor do tipo `de`, com a conversão que o lugar
+    /// para onde ele vai pede.
+    fn converter(&self, c: &Conversao, s: String, p: u8, de: &Tipo) -> (String, u8) {
+        let inteiro = matches!(de, Tipo::Inteiro | Tipo::Grande);
+        match c {
+            Conversao::Real if inteiro && self.py => (format!("float({s})"), P_PRIM),
+            Conversao::Real if inteiro => (format!("Number({s})"), P_PRIM),
+            Conversao::Real => (format!("gandr.como_real({s})"), P_PRIM),
+            // o inteiro das duas linguagens já não tem limite, e o decimal
+            // não tem tradução
+            Conversao::Grande | Conversao::Decimal => (s, p),
+            Conversao::Opcional(c) => {
+                let dentro = match de {
+                    Tipo::Opcional(t) => t,
+                    t => t,
+                };
+                self.com_nome("v", s, |n| {
+                    let (x, _) = self.converter(c, n.to_string(), P_PRIM, dentro);
+                    if self.py {
+                        format!("None if {n} is None else {x}")
+                    } else {
+                        format!("{n} === null ? null : {x}")
+                    }
+                })
+            }
+            Conversao::Tupla(itens) => self.com_nome("t", s, |n| {
+                let v: Vec<String> = itens
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| {
+                        let x = format!("{n}[{i}]");
+                        let t = match de {
+                            Tipo::Tupla(ts) => ts.get(i).cloned().unwrap_or(Tipo::Qualquer),
+                            _ => Tipo::Qualquer,
+                        };
+                        match c {
+                            Some(c) => self.converter(c, x, P_PRIM, &t).0,
+                            None => x,
+                        }
+                    })
+                    .collect();
+                if !self.py {
+                    format!("gandr.tup({})", v.join(", "))
+                } else if v.len() == 1 {
+                    format!("({},)", v[0])
+                } else {
+                    format!("({})", v.join(", "))
+                }
+            }),
+            Conversao::Funcao(params, retorno) => self.com_nome("f", s, |n| {
+                let nomes: Vec<String> = match params.len() {
+                    k @ 0..=3 => ["x", "y", "z"][..k]
+                        .iter()
+                        .map(|x| {
+                            if *x == n {
+                                format!("_{x}")
+                            } else {
+                                x.to_string()
+                            }
+                        })
+                        .collect(),
+                    k => (1..=k).map(|i| format!("x{i}")).collect(),
+                };
+                let args: Vec<String> = nomes
+                    .iter()
+                    .zip(params)
+                    .map(|(x, c)| match c {
+                        Some(c) => self.converter(c, x.clone(), P_PRIM, &Tipo::Qualquer).0,
+                        None => x.clone(),
+                    })
+                    .collect();
+                let chamada = format!("{n}({})", args.join(", "));
+                let corpo = match (retorno, de) {
+                    (Some(c), Tipo::Funcao(_, r)) => self.converter(c, chamada, P_PRIM, r).0,
+                    (Some(c), _) => self.converter(c, chamada, P_PRIM, &Tipo::Qualquer).0,
+                    (None, _) => chamada,
+                };
+                if !self.py {
+                    format!("({}) => {corpo}", nomes.join(", "))
+                } else if nomes.is_empty() {
+                    format!("lambda: {corpo}")
+                } else {
+                    format!("lambda {}: {corpo}", nomes.join(", "))
+                }
+            }),
+        }
+    }
+
+    /// O valor que vai para `objeto.nome`. Num objeto de tipo desconhecido, o
+    /// inteiro vira real quando todas as classes declaram o campo `real`.
+    pub fn valor_do_campo(&mut self, objeto: &Expr, nome: &str, valor: &Expr) -> String {
+        let (s, p) = self.ex(valor);
+        let t = self.tipo(valor);
+        let sem_marca = !self.a.para_real.contains(&valor.id);
+        if !self.tipo(objeto).eh_aberto() || !matches!(t, Tipo::Inteiro | Tipo::Qualquer) {
+            return s;
+        }
+        let mut campos = self
+            .classes
+            .values()
+            .flat_map(|c| &c.classe.membros)
+            .filter_map(|m| match &m.k {
+                MembroK::Campo { decl, tipo, .. } if decl.nome == nome => Some(escrito_real(tipo)),
+                MembroK::Metodo {
+                    tipo: TipoMetodo::Definir,
+                    funcao,
+                    ..
+                } if m.nome() == nome => {
+                    Some(funcao.params.last().is_some_and(|p| escrito_real(&p.tipo)))
+                }
+                _ => None,
+            });
+        if sem_marca && campos.next() == Some(true) && campos.all(|r| r) {
+            return match valor.tipo {
+                ExprK::Inteiro(n) => literal_real(n as f64, self.py),
+                _ => self.converter(&Conversao::Real, s, p, &t).0,
+            };
+        }
+        s
+    }
+
+    /// `corpo` com o valor `s` num nome: o próprio `s`, quando ele é um nome,
+    /// ou o parâmetro de uma função chamada na hora, para `s` rodar uma vez só.
+    fn com_nome(&self, nome: &str, s: String, corpo: impl Fn(&str) -> String) -> (String, u8) {
+        let simples = s
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '_' | '$' | '.'));
+        if simples {
+            let c = corpo(&s);
+            let fechado = c.starts_with("gandr.") || c.starts_with("(") && c.ends_with(')');
+            return (c, if fechado { P_PRIM } else { P_LAMBDA });
+        }
+        let c = corpo(nome);
+        if self.py {
+            (format!("(lambda {nome}: {c})({s})"), P_PRIM)
+        } else {
+            (format!("(({nome}) => {c})({s})"), P_PRIM)
+        }
     }
 
     fn ex_cru(&mut self, e: &Expr) -> (String, u8) {
@@ -158,7 +341,7 @@ impl Emissor<'_> {
             ExprK::Unaria(op, x) => self.unaria(*op, x),
             ExprK::Binaria(op, a, b) => {
                 if py {
-                    self.binaria_py(*op, a, b, e)
+                    self.binaria_py(*op, a, b)
                 } else {
                     let t = self.tipo(e);
                     let s = self.binaria_js(*op, a, b, &t);
@@ -193,7 +376,7 @@ impl Emissor<'_> {
             ExprK::Coalescencia(a, b) => {
                 if py {
                     let sb = self.exp(b, P_TERN);
-                    if super::instr::eh_simples(a) {
+                    if crate::comum::eh_simples(a) {
                         let sa = self.e(a);
                         (format!("{sa} if {sa} is not None else {sb}"), P_TERN)
                     } else {
@@ -604,26 +787,8 @@ impl Emissor<'_> {
         }
     }
 
-    fn binaria_py(&mut self, op: OpBin, a: &Expr, b: &Expr, e: &Expr) -> (String, u8) {
+    pub fn binaria_py(&mut self, op: OpBin, a: &Expr, b: &Expr) -> (String, u8) {
         let p = prec_bin(op);
-        // texto + outra coisa: o Gandr converte o outro lado
-        if op == OpBin::Soma && (self.eh_texto(a) != self.eh_texto(b)) {
-            let tem_texto = self.eh_texto(a) || self.eh_texto(b);
-            let resultado_texto = matches!(self.tipo(e), Tipo::Texto);
-            if tem_texto && resultado_texto {
-                let sa = if self.eh_texto(a) {
-                    self.exp(a, P_SOMA)
-                } else {
-                    format!("gandr.texto({})", self.e(a))
-                };
-                let sb = if self.eh_texto(b) {
-                    self.exp(b, P_SOMA + 1)
-                } else {
-                    format!("gandr.texto({})", self.e(b))
-                };
-                return (format!("{sa} + {sb}"), P_SOMA);
-            }
-        }
         // `/` como em C# e Java: entre dois inteiros é a divisão inteira;
         // com um real conhecido é a divisão comum do Python; sem saber, o apoio decide
         let op = if op == OpBin::Div && self.eh_inteiro(a) && self.eh_inteiro(b) {
@@ -638,6 +803,11 @@ impl Emissor<'_> {
             return (format!("gandr.div({sa}, {sb})"), P_PRIM);
         }
         match op {
+            OpBin::DeslEsq | OpBin::DeslDir if !casas_certas(b) && self.classe_de(a).is_none() => {
+                let sa = self.e(a);
+                let sb = self.e(b);
+                (format!("gandr.{}({sa}, {sb})", funcao_desl(op)), P_PRIM)
+            }
             OpBin::DivInt | OpBin::Resto => {
                 let tem_classe = self.classe_de(a).is_some_and(|c| {
                     self.classe_tem_operador(&c, &format!("operador {}", op.simbolo()))
@@ -656,6 +826,12 @@ impl Emissor<'_> {
                     "resto"
                 };
                 (format!("gandr.{f}({sa}, {sb})"), P_PRIM)
+            }
+            // expoente negativo entre inteiros é erro, e entre reais não há exceção
+            OpBin::Pot if !expoente_simples(b) && self.classe_de(a).is_none() => {
+                let sa = self.e(a);
+                let sb = self.e(b);
+                (format!("gandr.pot({sa}, {sb})"), P_PRIM)
             }
             OpBin::Pot => {
                 let sa = self.exp(a, P_PRIM);
@@ -689,21 +865,11 @@ impl Emissor<'_> {
         let (ta, tb) = (self.tipo(a), self.tipo(b));
         let ia = self.eh_inteiro(a);
         let ib = self.eh_inteiro(b);
-        let ra = matches!(ta, Tipo::Real) || (ia && self.a.para_real.contains(&a.id));
-        let rb = matches!(tb, Tipo::Real) || (ib && self.a.para_real.contains(&b.id));
+        let ra = self.eh_real(a);
+        let rb = self.eh_real(b);
         let texto = matches!(t, Tipo::Texto);
-        if op == OpBin::Soma && texto {
-            let sa = if self.eh_texto(a) {
-                self.exp(a, P_SOMA)
-            } else {
-                format!("gandr.texto({})", self.e(a))
-            };
-            let sb = if self.eh_texto(b) {
-                self.exp(b, P_SOMA + 1)
-            } else {
-                format!("gandr.texto({})", self.e(b))
-            };
-            return format!("{sa} + {sb}");
+        if op == OpBin::Soma && texto && self.eh_texto(a) && self.eh_texto(b) {
+            return format!("{} + {}", self.exp(a, P_SOMA), self.exp(b, P_SOMA + 1));
         }
         if op == OpBin::Soma && matches!(ta, Tipo::Vetor(_)) && matches!(tb, Tipo::Vetor(_)) {
             let sa = self.e(a);
@@ -718,14 +884,18 @@ impl Emissor<'_> {
                 let sb = self.exp(b, P_PRIM);
                 return format!("{sa} ** {sb}");
             }
+            if matches!(op, OpBin::DeslEsq | OpBin::DeslDir) && !casas_certas(b) {
+                let sa = self.e(a);
+                let sb = self.e(b);
+                return format!("gandr.{}({sa}, {sb})", funcao_desl(op));
+            }
             let sa = self.exp(a, p);
             let sb = self.exp(b, p + 1);
             return format!("{sa} {o} {sb}");
         }
         let numericos = (ia || ra) && (ib || rb);
         if numericos {
-            let divisor_seguro = matches!(&b.tipo, ExprK::Real(x) if *x != 0.0)
-                || matches!(&b.tipo, ExprK::Inteiro(x) if *x != 0);
+            let divisor_seguro = divisor_certo(b);
             if op == OpBin::DivInt {
                 let sa = self.num(a);
                 let sb = self.num(b);
@@ -760,6 +930,10 @@ impl Emissor<'_> {
             OpBin::DivInt => "divint",
             OpBin::Resto => "resto",
             OpBin::Pot => "pot",
+            OpBin::DeslEsq | OpBin::DeslDir => funcao_desl(op),
+            OpBin::BitE | OpBin::BitOu | OpBin::BitXou if !(ia && ib) => {
+                return format!("gandr.bits(\"{o}\", {sa}, {sb})");
+            }
             _ => {
                 let sa2 = format!("({sa})");
                 let sb2 = format!("({sb})");
@@ -875,7 +1049,9 @@ impl Emissor<'_> {
             }
             OpCmp::Igual | OpCmp::Diferente => {
                 let neg = op == OpCmp::Diferente;
-                if let Some(c) = self.classe_de(a) {
+                // um dos dois pode ser nulo ou não ser objeto: aí decide o apoio
+                let objetos = [a, b].map(|x| matches!(self.tipo(x), Tipo::Objeto(_)));
+                if let (Some(c), [true, true]) = (self.classe_de(a), objetos) {
                     if self.classe_tem_operador(&c, "operador ==") {
                         let sa = self.exp(a, P_PRIM);
                         let sb = self.e(b);
@@ -950,9 +1126,9 @@ impl Emissor<'_> {
                 let sb = self.e(b);
                 match op {
                     OpCmp::Menor => format!("gandr.menor({sa}, {sb})"),
-                    OpCmp::Maior => format!("gandr.menor({sb}, {sa})"),
-                    OpCmp::MenorIgual => format!("!gandr.menor({sb}, {sa})"),
-                    _ => format!("!gandr.menor({sa}, {sb})"),
+                    OpCmp::Maior => format!("gandr.maior({sa}, {sb})"),
+                    OpCmp::MenorIgual => format!("gandr.menor_igual({sa}, {sb})"),
+                    _ => format!("gandr.maior_igual({sa}, {sb})"),
                 }
             }
         }
@@ -1008,7 +1184,7 @@ impl Emissor<'_> {
     // ----- `?.` ------------------------------------------------------------------------
 
     fn seguro(&mut self, objeto: &Expr, corpo: &Expr) -> (String, u8) {
-        let simples = super::instr::eh_simples(objeto);
+        let simples = crate::comum::eh_simples(objeto);
         let o = self.e(objeto);
         if self.py {
             let (alvo, teste) = if simples {
@@ -1150,7 +1326,7 @@ impl Emissor<'_> {
             for cl in &c.clausulas {
                 match cl {
                     Clausula::Para { alvo, iteravel } => {
-                        let it = self.iteravel(alvo, iteravel);
+                        let it = self.iteravel(alvo, iteravel, None);
                         if tem_registro(alvo) {
                             let t = self.novo_temp("item");
                             let mut pares = Vec::new();
@@ -1209,7 +1385,7 @@ impl Emissor<'_> {
             for cl in &c.clausulas {
                 match cl {
                     Clausula::Para { alvo, iteravel } => {
-                        let it = s.iteravel(alvo, iteravel);
+                        let it = s.iteravel(alvo, iteravel, None);
                         let a = s.alvo_js(alvo);
                         marcas.push(s.abrir(format!("for (const {a} of {it})")));
                     }
@@ -1381,6 +1557,14 @@ impl Emissor<'_> {
         if construcao && !self.py {
             return (format!("new {f}({})", a.join(", ")), P_PRIM);
         }
+        let metodo = matches!(funcao.tipo, ExprK::Membro { .. } | ExprK::Super { .. });
+        let conferir = self.classes_soltas || self.chamaveis && !self.py;
+        if conferir && !metodo && self.tipo(funcao).eh_aberto() {
+            // pode ser uma classe ou um objeto com `operador chamar`
+            let mut todos = vec![f];
+            todos.extend(a);
+            return (format!("gandr.chamar({})", todos.join(", ")), P_PRIM);
+        }
         (format!("{f}({})", a.join(", ")), P_PRIM)
     }
 
@@ -1525,8 +1709,16 @@ impl Emissor<'_> {
             return (format!("gandr.com_tamanho(\"{}\", {v})", def.nome), P_PRIM);
         }
         let f = self.nativa_valor(i, e.span);
-        let a = self.argumentos_nativa(e.id, args, def.assinatura, def.variadico);
+        let mut a = self.argumentos_nativa(e.id, args, def.assinatura, def.variadico);
+        if def.nome == "somar" {
+            a.extend(self.zero_da_soma(e));
+        }
         (format!("{f}({})", a.join(", ")), P_PRIM)
+    }
+
+    /// A soma de um vetor de reais vazio é 0.0, e não 0.
+    fn zero_da_soma(&self, e: &Expr) -> Option<String> {
+        matches!(self.tipo(e), Tipo::Real).then(|| literal_real(0.0, self.py))
     }
 
     fn metodo_biblioteca(&mut self, e: &Expr, m: u32, objeto: &Expr, args: &[Arg]) -> (String, u8) {
@@ -1534,7 +1726,10 @@ impl Emissor<'_> {
         let rec = def.receptor.nome();
         let chave = format!("{rec}.{}", def.nome);
         let o = self.exp(objeto, P_PRIM);
-        let a = self.argumentos_nativa(e.id, args, def.assinatura, def.variadico);
+        let mut a = self.argumentos_nativa(e.id, args, def.assinatura, def.variadico);
+        if chave == "vetor.somar" {
+            a.extend(self.zero_da_soma(e));
+        }
         let dinamico = matches!(
             self.tipo(objeto),
             Tipo::Qualquer | Tipo::Var(_) | Tipo::Generico(..)
@@ -1655,14 +1850,14 @@ pub fn nome_primitivo(k: u8) -> &'static str {
         0 => "inteiro",
         1 => "real",
         2 => "texto",
-        3 => "logico",
+        3 => "lógico",
         4 => "caractere",
         5 => "vetor",
-        6 => "dicionario",
+        6 => "dicionário",
         7 => "tupla",
         8 => "conjunto",
         9 => "nulo",
-        _ => "funcao",
+        _ => "função",
     }
 }
 
@@ -1794,4 +1989,28 @@ pub(crate) fn nome_de_versao(interno: &str) -> String {
         }
     }
     s.trim_end_matches('_').to_string()
+}
+
+/// As casas de um `<<` ou `>>` são um literal de 0 a 63: não há o que conferir.
+pub fn casas_certas(e: &Expr) -> bool {
+    matches!(&e.tipo, ExprK::Inteiro(n) if (0..64).contains(n))
+}
+
+/// O divisor é um literal diferente de zero.
+pub fn divisor_certo(e: &Expr) -> bool {
+    matches!(&e.tipo, ExprK::Real(x) if *x != 0.0)
+        || matches!(&e.tipo, ExprK::Inteiro(n) if *n != 0)
+}
+
+fn funcao_desl(op: OpBin) -> &'static str {
+    if op == OpBin::DeslEsq {
+        "desl_esq"
+    } else {
+        "desl_dir"
+    }
+}
+
+/// Um expoente escrito no programa como inteiro não negativo: `x ** 2`.
+pub fn expoente_simples(e: &Expr) -> bool {
+    matches!(e.tipo, ExprK::Inteiro(n) if n >= 0)
 }

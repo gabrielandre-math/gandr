@@ -106,6 +106,8 @@ pub(crate) struct Emissor<'a> {
     pub lacos: Vec<Laco>,
     /// Objeto de cada `?.` aberto.
     pub alvos: Vec<String>,
+    /// Partes de um alvo que já foram para uma variável (`v[próximo()] += 1`).
+    pub lugares: HashMap<Id, String>,
     /// Funções (e laços como valor) abertas, para `global`/`nonlocal`.
     pub funcoes: Vec<Id>,
     /// Classe aberta: nome e se tem classe mãe.
@@ -124,6 +126,20 @@ pub(crate) struct Emissor<'a> {
     /// Variáveis de laço (Python) capturadas por funções anônimas: no Gandr
     /// cada volta tem a sua, então a função recebe o valor da volta.
     pub capturas_laco: Vec<(Id, String)>,
+    /// Métodos que uma classe escreve com retorno inteiro onde a mãe ou a
+    /// interface diz real.
+    pub alargados: HashSet<String>,
+    /// Alguma classe do programa vai para um lugar sem tipo: as chamadas de um
+    /// valor sem tipo podem criar objetos.
+    pub classes_soltas: bool,
+    /// Algum `v * 2` com `v` sem tipo pode chamar o operador de uma classe: o
+    /// parâmetro `real` dele recebe um inteiro, que vira real na entrada.
+    pub operadores_soltos: bool,
+    /// Alguma classe do programa tem `operador chamar`: no JavaScript um objeto
+    /// não se chama como função, então a chamada de um valor sem tipo confere.
+    pub chamaveis: bool,
+    /// Funções do topo de todos os arquivos, pelo global.
+    pub funcoes_globais: HashMap<u32, &'a Funcao>,
     /// O que vem depois de uma classe aninhada (campos estáticos, variantes):
     /// sai depois da classe de fora inteira, com o nome completo.
     pub depois_aninhadas: Vec<String>,
@@ -147,7 +163,7 @@ impl<'a> Emissor<'a> {
                 classes.insert(c.nome.nome.clone(), InfoClasse { classe: c });
             });
         }
-        Emissor {
+        let mut em = Emissor {
             py,
             m,
             a: m.analise,
@@ -159,6 +175,7 @@ impl<'a> Emissor<'a> {
             temp: 0,
             lacos: Vec::new(),
             alvos: Vec::new(),
+            lugares: HashMap::new(),
             funcoes: Vec::new(),
             classe_atual: Vec::new(),
             pre: Vec::new(),
@@ -167,8 +184,20 @@ impl<'a> Emissor<'a> {
             extensoes: HashMap::new(),
             usa_importlib: false,
             capturas_laco: Vec::new(),
+            alargados: todos
+                .iter()
+                .flat_map(|m| m.analise.retornos_alargados.keys())
+                .map(|(_, metodo)| metodo.clone())
+                .collect(),
+            classes_soltas: todos.iter().any(|m| m.analise.classes_soltas),
+            operadores_soltos: todos.iter().any(|m| m.analise.operadores_soltos),
+            chamaveis: false,
+            funcoes_globais: todos.iter().flat_map(funcoes_do_topo).collect(),
             depois_aninhadas: Vec::new(),
-        }
+        };
+        let mut nomes = em.classes.keys();
+        em.chamaveis = nomes.any(|c| em.classe_tem_operador(c, "operador chamar"));
+        em
     }
 
     // ----- saída -----------------------------------------------------------------------
@@ -360,7 +389,7 @@ impl<'a> Emissor<'a> {
     pub fn eh_real(&self, e: &Expr) -> bool {
         match self.tipo(e) {
             Tipo::Real => true,
-            Tipo::Inteiro => self.a.para_real.contains(&e.id),
+            Tipo::Inteiro | Tipo::Qualquer => self.a.para_real.contains(&e.id),
             _ => false,
         }
     }
@@ -792,6 +821,33 @@ fn ordenar_classes(decls: Vec<&Instr>) -> Vec<&Instr> {
         visitar(k, &decls, &nomes, &deps, &mut feitos, &mut ordem, 0);
     }
     ordem
+}
+
+fn funcoes_do_topo<'a>(m: &'a ModuloEntrada<'a>) -> Vec<(u32, &'a Funcao)> {
+    let mut v = Vec::new();
+    for i in &m.programa.instrucoes {
+        let i = match &i.tipo {
+            InstrK::Exportar(dentro) => &dentro.tipo,
+            i => i,
+        };
+        if let InstrK::Funcao(f) = i {
+            let g = f
+                .nome
+                .as_ref()
+                .and_then(|n| m.analise.globais_decl.get(&n.id));
+            v.extend(g.map(|g| (*g, &**f)));
+        }
+    }
+    v
+}
+
+/// O tipo escrito é `real` ou `real?`.
+fn escrito_real(t: &Option<TipoAst>) -> bool {
+    let t = match t {
+        Some(TipoAst::Opcional(t, _)) => Some(&**t),
+        t => t.as_ref(),
+    };
+    matches!(t, Some(TipoAst::Nome { nome, .. }) if nome == "real")
 }
 
 fn coletar_classes<'a>(instrs: &'a [Instr], f: &mut dyn FnMut(&'a Classe)) {

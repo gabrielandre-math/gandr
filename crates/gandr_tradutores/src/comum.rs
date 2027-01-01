@@ -840,3 +840,262 @@ impl Escopos<'_> {
         }
     }
 }
+
+pub fn eh_simples(e: &Expr) -> bool {
+    match &e.tipo {
+        ExprK::Nome(_) | ExprK::Inteiro(_) | ExprK::Real(_) | ExprK::Texto(_) => true,
+        ExprK::Unaria(OpUn::Neg, x) => matches!(x.tipo, ExprK::Inteiro(_) | ExprK::Real(_)),
+        ExprK::Membro { objeto, .. } => eh_simples(objeto),
+        _ => false,
+    }
+}
+
+/// Os métodos da biblioteca que não mudam o tamanho de quem os chama.
+const SEM_MUDAR_O_TAMANHO: &[&str] = &[
+    "absoluto",
+    "algum",
+    "arredondar",
+    "chaves",
+    "codigo",
+    "comecaCom",
+    "contar",
+    "contem",
+    "copiar",
+    "dividir",
+    "enumerar",
+    "fatiar",
+    "filtrar",
+    "formatar",
+    "inclui",
+    "indice",
+    "itens",
+    "juntar",
+    "maiusculo",
+    "mapear",
+    "maximo",
+    "media",
+    "minimo",
+    "minusculo",
+    "obter",
+    "ordenar",
+    "paraInteiro",
+    "paraReal",
+    "paraTexto",
+    "primeiro",
+    "reduzir",
+    "somar",
+    "tamanho",
+    "terminaCom",
+    "todos",
+    "trocar",
+    "ultimo",
+    "valores",
+    "vazio",
+];
+
+/// `e` vale o mesmo em todas as voltas do laço que tem este corpo? O Gandr
+/// calcula o fim e o passo do `para` uma vez só, antes da primeira volta; o
+/// `for` do Java e do JavaScript calcularia de novo a cada volta.
+pub(crate) fn fixo_no_laco(e: &Expr, corpo: Option<&Bloco>, a: &Analise) -> bool {
+    /// O que `e` lê: uma variável, um campo, ou só o tamanho de uma coleção.
+    #[derive(PartialEq)]
+    enum Le {
+        Valor,
+        Campo,
+        Tamanho,
+        /// O tamanho de um item (`tamanho(m[0])`).
+        TamanhoDoItem,
+    }
+    let de_fora = |x: &Expr| match a.refs.get(&x.id) {
+        Some(Ref::Local(d)) => a.capturadas.contains(d),
+        _ => true,
+    };
+    fn ler<'x>(e: &'x Expr, a: &Analise, l: &mut Vec<(Le, &'x Expr, &'x str)>) -> bool {
+        match &e.tipo {
+            ExprK::Inteiro(_) | ExprK::Real(_) => true,
+            ExprK::Nome(n) => {
+                l.push((Le::Valor, e, n));
+                true
+            }
+            ExprK::Unaria(OpUn::Neg, x) => ler(x, a, l),
+            ExprK::Binaria(_, x, y) => ler(x, a, l) && ler(y, a, l),
+            ExprK::Membro { objeto, nome, .. } => {
+                l.push((Le::Campo, objeto, nome));
+                matches!(objeto.tipo, ExprK::Nome(_))
+            }
+            ExprK::Chamada { funcao, args } => {
+                let de = match (&funcao.tipo, args.as_slice()) {
+                    (ExprK::Nome(f), [x])
+                        if f == "tamanho"
+                            && matches!(a.refs.get(&funcao.id), Some(Ref::Nativa(_))) =>
+                    {
+                        &x.valor
+                    }
+                    (ExprK::Membro { objeto, nome, .. }, [])
+                        if nome == "tamanho" && a.metodos.contains_key(&e.id) =>
+                    {
+                        objeto
+                    }
+                    _ => return false,
+                };
+                match &de.tipo {
+                    ExprK::Nome(n) => {
+                        l.push((Le::Tamanho, de, n));
+                        true
+                    }
+                    ExprK::Indice(m, i) => {
+                        let ExprK::Nome(n) = &m.tipo else {
+                            return false;
+                        };
+                        l.push((Le::TamanhoDoItem, m, n));
+                        ler(i, a, l)
+                    }
+                    _ => false,
+                }
+            }
+            _ => false,
+        }
+    }
+    let mut lidos = Vec::new();
+    if !ler(e, a, &mut lidos) {
+        return false;
+    }
+    let Some(corpo) = corpo else {
+        return true;
+    };
+    fn escreve(alvo: &Expr, lidos: &[(Le, &Expr, &str)]) -> bool {
+        match &alvo.tipo {
+            ExprK::Nome(n) => lidos.iter().any(|(k, _, m)| *k != Le::Campo && n == m),
+            ExprK::Membro { nome, .. } => {
+                lidos.iter().any(|(k, _, m)| *k == Le::Campo && nome == m)
+            }
+            ExprK::Tupla(v) => v.iter().any(|x| escreve(x, lidos)),
+            ExprK::Indice(v, _) => {
+                matches!(&v.tipo, ExprK::Nome(n)
+                    if lidos.iter().any(|(k, _, m)| *k == Le::TamanhoDoItem && n == m))
+            }
+            _ => true,
+        }
+    }
+    // uma função do programa pode mudar uma global, um campo ou uma coleção
+    let chamada_muda = lidos.iter().any(|(k, x, _)| *k != Le::Valor || de_fora(x));
+    let mut fixo = true;
+    crate::tipado::visita::instrs(&corpo.instrucoes, 0, &mut |no, _| match no {
+        crate::tipado::visita::No::Instr(i) => {
+            if let InstrK::Atribuicao { alvo, .. } | InstrK::Incremento { alvo, .. } = &i.tipo {
+                fixo &= !escreve(alvo, &lidos);
+            }
+        }
+        crate::tipado::visita::No::Expr(x) if chamada_muda => match &x.tipo {
+            ExprK::Chamada { funcao, .. } => {
+                fixo &= match a.metodos.get(&x.id) {
+                    Some(m) => {
+                        let nome = gandr_semantica::nativas::METODOS[*m as usize].nome;
+                        SEM_MUDAR_O_TAMANHO.contains(&nome)
+                    }
+                    None => matches!(a.refs.get(&funcao.id), Some(Ref::Nativa(_))),
+                };
+            }
+            ExprK::Novo { .. } => fixo = false,
+            _ => {}
+        },
+        _ => {}
+    });
+    fixo
+}
+
+/// Os métodos que põem, tiram ou mudam de lugar os itens da própria coleção.
+const MUDAM_A_COLECAO: &[&str] = &[
+    "adicionar",
+    "definirSeAusente",
+    "embaralhar",
+    "empilhar",
+    "encaixar",
+    "inserir",
+    "limpar",
+    "ordenar",
+    "ordenarPor",
+    "remover",
+    "removerPrimeiro",
+    "removerUltimo",
+];
+
+/// O corpo do laço muda a coleção que ele percorre? No dicionário e no
+/// conjunto, o Gandr percorre o que havia no começo; no vetor, o laço vê os
+/// itens que entram e saem. O `for` das outras linguagens para com um erro ou
+/// não termina.
+pub(crate) fn muda_no_laco(
+    alvo: &Alvo,
+    colecao: &Expr,
+    corpo: Option<&Bloco>,
+    a: &Analise,
+) -> bool {
+    fn mesma(x: &Expr, y: &Expr, a: &Analise) -> bool {
+        match (&x.tipo, &y.tipo) {
+            (ExprK::Nome(n), ExprK::Nome(m)) => n == m && a.refs.get(&x.id) == a.refs.get(&y.id),
+            (
+                ExprK::Membro {
+                    objeto: o, nome: n, ..
+                },
+                ExprK::Membro {
+                    objeto: p, nome: m, ..
+                },
+            ) => n == m && mesma(o, p, a),
+            _ => false,
+        }
+    }
+    let Some(corpo) = corpo else {
+        return false;
+    };
+    let vetor = matches!(
+        a.tipos.get(&colecao.id),
+        Some(gandr_semantica::Tipo::Vetor(_))
+    );
+    // `d[k] = ...` com a chave da volta não mexe no que falta percorrer
+    let chave = match alvo {
+        Alvo::Nome(d) => Some(&d.nome),
+        Alvo::Tupla(v, _) => match v.first() {
+            Some(Alvo::Nome(d)) => Some(&d.nome),
+            _ => None,
+        },
+        _ => None,
+    };
+    let mut muda = false;
+    crate::tipado::visita::instrs(&corpo.instrucoes, 0, &mut |no, _| match no {
+        crate::tipado::visita::No::Instr(i) => {
+            let (InstrK::Atribuicao { alvo, .. } | InstrK::Incremento { alvo, .. }) = &i.tipo
+            else {
+                return;
+            };
+            if let (false, ExprK::Indice(c, k)) = (vetor, &alvo.tipo) {
+                let da_volta = matches!(&k.tipo, ExprK::Nome(n) if Some(n) == chave);
+                muda |= !da_volta && mesma(c, colecao, a);
+            }
+        }
+        crate::tipado::visita::No::Expr(x) => {
+            if let ExprK::Chamada { funcao, .. } = &x.tipo {
+                if let ExprK::Membro { objeto, nome, .. } = &funcao.tipo {
+                    muda |= MUDAM_A_COLECAO.contains(&nome.as_str()) && mesma(objeto, colecao, a);
+                }
+            }
+        }
+        _ => {}
+    });
+    muda
+}
+
+/// A expressão chama alguma função (que pode mudar algo). Só olha as contas
+/// comuns numa posição de vetor.
+pub fn tem_chamada(e: &Expr) -> bool {
+    match &e.tipo {
+        ExprK::Chamada { .. } | ExprK::Novo { .. } => true,
+        ExprK::Unaria(_, x) => tem_chamada(x),
+        ExprK::Binaria(_, x, y) | ExprK::Indice(x, y) => tem_chamada(x) || tem_chamada(y),
+        ExprK::Membro { objeto, .. } => tem_chamada(objeto),
+        ExprK::Ternario(c, x, y) => tem_chamada(c) || tem_chamada(x) || tem_chamada(y),
+        ExprK::Interpolacao(ps) => ps
+            .iter()
+            .any(|p| matches!(p, ParteInterp::Expr { expr, .. } if tem_chamada(expr))),
+        _ => false,
+    }
+}

@@ -49,6 +49,17 @@ impl Emissor<'_> {
     /// e o vetor dos parâmetros variádicos.
     pub fn preambulo_params(&mut self, f: &Funcao) {
         self.preambulo_padroes_py(f);
+        let operador = f
+            .nome
+            .as_ref()
+            .is_some_and(|d| d.nome.starts_with("operador "));
+        if self.operadores_soltos && operador {
+            for p in f.params.iter().filter(|p| super::escrito_real(&p.tipo)) {
+                let n = self.nome_decl(&p.decl);
+                let fim = self.fim_instr();
+                self.linha(format!("{n} = gandr.como_real({n}){fim}"));
+            }
+        }
         // parâmetros com tamanho (`b: byte`): conferidos na entrada, como na
         // máquina do Gandr
         for p in &f.params {
@@ -300,6 +311,10 @@ impl Emissor<'_> {
                 b.extend(bases.clone());
             }
             let m = self.abrir(format!("class {nome_decl}({})", b.join(", ")));
+            if let Some(v) = self.parametros_reais(c) {
+                let v: String = v.iter().map(|i| format!("{i}, ")).collect();
+                self.linha(format!("_reais = ({})", v.trim_end()));
+            }
             if c.tipo == TipoClasse::Registro {
                 self.registro_py(c);
             } else if !campos.is_empty() {
@@ -337,6 +352,10 @@ impl Emissor<'_> {
                     "static _nomeGandr = {};",
                     literal_texto(&c.nome.nome)
                 ));
+            }
+            if let Some(v) = self.parametros_reais(c) {
+                let v: Vec<String> = v.iter().map(|i| i.to_string()).collect();
+                self.linha(format!("static _reais = [{}];", v.join(", ")));
             }
             if c.tipo == TipoClasse::Registro {
                 self.registro_js(c);
@@ -460,6 +479,43 @@ impl Emissor<'_> {
                 _ => None,
             })
             .collect()
+    }
+
+    /// As posições dos parâmetros `real` do construtor, quando alguma classe
+    /// do programa é usada como valor: a chamada sem tipo converte por elas.
+    fn parametros_reais(&self, c: &Classe) -> Option<Vec<usize>> {
+        if !self.classes_soltas {
+            return None;
+        }
+        let tipos: Vec<&Option<TipoAst>> = if c.tipo == TipoClasse::Registro {
+            c.membros
+                .iter()
+                .filter(|m| !m.estatico)
+                .filter_map(|m| match &m.k {
+                    MembroK::Campo { tipo, .. } => Some(tipo),
+                    _ => None,
+                })
+                .collect()
+        } else {
+            let construtor = c.membros.iter().find_map(|m| match &m.k {
+                MembroK::Metodo {
+                    tipo: TipoMetodo::Construtor,
+                    funcao,
+                    ..
+                } => Some(funcao),
+                _ => None,
+            })?;
+            construtor
+                .params
+                .iter()
+                .filter(|p| p.decl.nome != "isto")
+                .map(|p| &p.tipo)
+                .collect()
+        };
+        let v: Vec<usize> = (0..tipos.len())
+            .filter(|i| super::escrito_real(tipos[*i]))
+            .collect();
+        (!v.is_empty() || c.pai.is_some()).then_some(v)
     }
 
     fn registro_py(&mut self, c: &Classe) {

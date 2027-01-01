@@ -15,6 +15,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
@@ -192,8 +193,8 @@ public final class Gandr {
             if (v instanceof Intervalo i) {
                 return i.toString();
             }
-            if (v instanceof Erro e) {
-                return e.toString();
+            if (v instanceof Throwable t) {
+                return erroDoGandr(t).toString();
             }
             if (temParaTexto(v)) {
                 return v.toString();
@@ -214,10 +215,7 @@ public final class Gandr {
                 }
                 return j.toString();
             }
-            if (v instanceof Function || v instanceof Supplier || v instanceof Runnable || v instanceof Consumer
-                    || v instanceof BiFunction || v instanceof BiConsumer) {
-                return "<função anônima>";
-            }
+            if (ehFuncao(v)) return "<função anônima>";
             Long n = NUMEROS.computeIfAbsent(v, k -> (long) NUMEROS.size() + 1);
             return "<" + nomeDe(v.getClass()) + " #" + n + ">";
         } finally {
@@ -240,9 +238,34 @@ public final class Gandr {
         }
     }
 
+    /**
+     * Se `x`, sem sinal, cai no meio entre dois números de `casas` casas, como 6.25 com uma. Valem
+     * 15 algarismos, como nas planilhas: a média de 2.3 e 2.4 é 2.3499999999999996 na base 2, e
+     * 2.35 na conta do papel.
+     */
+    private static boolean noMeio(double x, int casas) {
+        BigDecimal d = new BigDecimal(x).round(new MathContext(15, RoundingMode.HALF_EVEN));
+        if (d.precision() - d.scale() + casas > 14) {
+            d = new BigDecimal(Double.toString(x));
+        }
+        d = d.stripTrailingZeros();
+        return d.scale() == casas + 1 && d.unscaledValue().mod(BigInteger.TEN).intValue() == 5;
+    }
+
+    /** `x` com `casas` casas e ponto. O 5 sobe, como na conta do papel: 6.25 dá 6.3. */
+    static String casasFixas(double x, int casas) {
+        if (!Double.isFinite(x)) {
+            return texto(x);
+        }
+        double m = Math.abs(x);
+        RoundingMode modo = noMeio(m, casas) ? RoundingMode.UP : RoundingMode.HALF_EVEN;
+        String s = new BigDecimal(m).setScale(casas, modo).toPlainString();
+        return x < 0 || 1 / x < 0 ? "-" + s : s;
+    }
+
     /** `${x:.2}`: o número com `n` casas e vírgula decimal. */
     public static String casas(double x, long n) {
-        return new BigDecimal(x).setScale((int) n, RoundingMode.HALF_EVEN).toPlainString().replace('.', ',');
+        return casasFixas(x, (int) n).replace('.', ',');
     }
 
     /** `formatar(x)`, `formatar(x, casas: 2)`, `formatar(x, 2, largura: 8)`. */
@@ -421,10 +444,20 @@ public final class Gandr {
 
     /** `inteiro(real)`: corta a parte fracionária. */
     public static long inteiro(double x) {
-        if (Double.isNaN(x) || Double.isInfinite(x)) {
-            throw new ErroDeConversao("não dá para converter " + texto(x) + " em inteiro");
+        return paraInteiro(cortado(x), "inteiro()");
+    }
+
+    /** O real `x`, já sem a parte fracionária, como inteiro de 64 bits. */
+    static long paraInteiro(double x, String oQue) {
+        if (!(x >= -0x1p63 && x < 0x1p63)) {
+            throw new ErroDeConversao(oQue + ": " + texto(x) + " não cabe num inteiro");
         }
         return (long) x;
+    }
+
+    /** `x` sem a parte fracionária, ainda como real. */
+    static double cortado(double x) {
+        return x < 0 ? Math.ceil(x) : Math.floor(x);
     }
 
     public static long inteiro(char c) {
@@ -457,10 +490,14 @@ public final class Gandr {
     }
 
     public static boolean logico(String v) {
-        String t = v.strip().toLowerCase(Locale.ROOT);
+        if (v == null) {
+            throw new ErroDeNulo("lógico() de um valor nulo");
+        }
+        String t = java.text.Normalizer.normalize(v.strip(), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{Mn}", "").toLowerCase(Locale.ROOT);
         return switch (t) {
-            case "verdadeiro", "sim", "v", "s", "1", "true" -> true;
-            case "falso", "não", "nao", "n", "f", "0", "false", "" -> false;
+            case "verdadeiro", "sim", "v" -> true;
+            case "falso", "nao", "f" -> false;
             default -> throw new ErroDeConversao("não dá para converter " + aspas(v) + " em lógico");
         };
     }
@@ -489,6 +526,13 @@ public final class Gandr {
         return v;
     }
 
+    /** A conferência de um valor sem tipo no programa. */
+    public static Object faixa(String tipo, Object v) {
+        if (v instanceof Long n) return faixa(tipo, n.longValue());
+        if (v instanceof Double x) return faixa(tipo, x.doubleValue());
+        return v;
+    }
+
     // ----- números -------------------------------------------------------------------
 
     /** `base ** expoente` entre inteiros. */
@@ -509,16 +553,24 @@ public final class Gandr {
         return r;
     }
 
-    /** `arredondar(x)`: o meio vai para longe do zero (2.5 dá 3.0). */
+    /** `arredondar(x)`: o 5 sobe, para longe do zero (2.5 dá 3.0). */
     public static double arredondar(double x) {
-        return Math.floor(Math.abs(x) + 0.5) * (x >= 0 ? 1 : -1);
+        return arredondarCasas(x, 0);
     }
 
-    public static double arredondar(double x, long casas) {
-        if (casas == 0) {
-            return arredondar(x);
+    /** `arredondar(x, casas)`; sem as casas (nulo), vai para o inteiro. */
+    public static double arredondar(double x, Long casas) {
+        return arredondarCasas(x, casas == null ? 0 : casas);
+    }
+
+    private static double arredondarCasas(double x, long casas) {
+        if (!Double.isFinite(x)) {
+            return x;
         }
-        double f = Math.pow(10.0, Math.max(-15, Math.min(15, casas)));
+        if (casas >= 0) {
+            return Double.parseDouble(casasFixas(x, (int) Math.min(15, casas)));
+        }
+        double f = Math.pow(10.0, Math.max(-15, casas));
         double y = x * f;
         y = Math.floor(Math.abs(y) + 0.5) * (y >= 0 ? 1 : -1);
         return y / f;
@@ -526,14 +578,17 @@ public final class Gandr {
 
     public static double raiz(double x) {
         if (x < 0) {
-            throw new ErroDeValor("raiz de número negativo: " + texto(x));
+            throw new ErroAritmetico("raiz de número negativo: " + texto(x));
         }
         return Math.sqrt(x);
     }
 
     /** `a % b` entre reais (o resto tem o sinal de `a`). */
     public static double resto(double a, double b) {
-        return b == 0 ? Double.NaN : a % b;
+        if (b == 0) {
+            throw new ErroAritmetico("divisão por zero");
+        }
+        return a % b;
     }
 
     // ----- coleções ------------------------------------------------------------------
@@ -576,18 +631,20 @@ public final class Gandr {
         return new LinkedHashSet<>(Arrays.asList(itens));
     }
 
-    /** `v[i]` com posição negativa contando do fim, como no Gandr. */
+    /** `v[i]`, com a mesma conferência de limites do Gandr. */
     public static <T> T em(List<T> v, long i) {
         return v.get(posicao(v.size(), i));
     }
 
     static int posicao(int tamanho, long i) {
-        long p = i < 0 ? tamanho + i : i;
-        if (p < 0 || p >= tamanho) {
-            throw new ErroDeIndice("posição " + i + " fora dos limites: o vetor tem " + tamanho
-                    + " elementos (posições 0 a " + (tamanho - 1) + ")");
+        return posicao(tamanho, i, "vetor");
+    }
+
+    static int posicao(int tamanho, long i, String oQue) {
+        if (i < 0 || i >= tamanho) {
+            throw fora(i, tamanho, oQue);
         }
-        return (int) p;
+        return (int) i;
     }
 
     /** `d[chave]`: a chave precisa existir. */
@@ -606,55 +663,90 @@ public final class Gandr {
             return;
         }
         if (alvo instanceof Map<?, ?> m) {
-            ((Map<Object, Object>) m).put(chave, valor);
+            ((Map<Object, Object>) m).put(comoChave(chave), valor);
             return;
         }
-        if (alvo instanceof List<?> l && chave instanceof Number n) {
-            ((List<Object>) l).set(posicao(l.size(), n.longValue()), valor);
+        if (alvo instanceof List<?> l && chave instanceof Long n) {
+            ((List<Object>) l).set(posicao(l.size(), n), valor);
             return;
         }
-        if (alvo == null) {
-            throw new ErroDeTipo("não dá para usar [] em nulo");
+        if (temOperador(alvo, "definirNoIndice", 2)) {
+            chamar(alvo, "definirNoIndice", alvo.getClass(), chave, valor);
+            return;
         }
-        throw new ErroDeTipo("não dá para mudar o valor de [] num valor " + tipoDe(alvo));
+        if (alvo instanceof String) throw new ErroDeTipo("textos não podem ser alterados por posição");
+        throw new ErroDeTipo("não dá para guardar com [ ] em " + nomeTipo(alvo));
     }
 
     /** `x[i]` num valor sem tipo conhecido: vetor, dicionário, texto ou tupla. */
     @SuppressWarnings("unchecked")
     public static Object emValor(Object alvo, Object chave) {
-        if (alvo instanceof Tabela t) {
-            return t.indice(chave);
+        if (alvo instanceof Tabela t) return t.indice(chave);
+        if (alvo instanceof Serie t) return t.indice(chave);
+        if (alvo instanceof Map<?, ?> m) return em((Map<Object, Object>) m, comoChave(chave));
+        if (alvo instanceof List<?> l && chave instanceof Long n) return l.get(posicao(l.size(), n));
+        if (alvo instanceof String t && chave instanceof Long n) return em(t, n);
+        if (temOperador(alvo, "noIndice", 1)) return chamar(alvo, "noIndice", alvo.getClass(), chave);
+        if (alvo == null) throw new ErroDeNulo("acesso com [ ] num valor nulo");
+        throw new ErroDeTipo("não dá para acessar " + nomeTipo(alvo) + " com um índice " + nomeTipo(chave));
+    }
+
+    /** A posição num vetor, quando o programa não diz o tipo dela. */
+    public static int indice(Object i) {
+        if (!(i instanceof Long n)) throw new ErroDeTipo("não dá para acessar vetor com um índice " + nomeTipo(i));
+        return n < Integer.MIN_VALUE || n > Integer.MAX_VALUE ? -1 : n.intValue();
+    }
+
+    /** `x em colecao` com um dos lados sem tipo no programa. */
+    public static boolean contem(Object colecao, Object x) {
+        if (colecao instanceof Map<?, ?> m) return m.containsKey(x);
+        if (colecao instanceof Set<?> c) return c.contains(x);
+        if (colecao instanceof List<?> l) return l.stream().anyMatch(y -> igual(y, x));
+        if (colecao instanceof Tupla t) return t.itens().stream().anyMatch(y -> igual(y, x));
+        if (colecao instanceof Intervalo i) return x instanceof Long n && i.contem(n);
+        if (colecao instanceof String t) {
+            if (x instanceof String || x instanceof Character) return t.contains(x.toString());
+            throw new ErroDeTipo("não dá para procurar " + nomeTipo(x) + " dentro de texto");
         }
-        if (alvo instanceof Serie t) {
-            return t.indice(chave);
+        throw new ErroDeTipo("`em` procura em coleções, não em " + nomeTipo(colecao));
+    }
+
+    /** `caso a..b` com um valor sem tipo no programa: o que não tem ordem com os limites não casa. */
+    public static boolean entre(Object v, Object a, Object b, boolean inclusivo) {
+        try {
+            int fim = compararValores(v, b, Gandr::nomeTipo);
+            return compararValores(v, a, Gandr::nomeTipo) >= 0 && (inclusivo ? fim <= 0 : fim < 0);
+        } catch (ErroDeTipo e) {
+            return false;
         }
-        if (alvo instanceof Map<?, ?> m) {
-            return em((Map<Object, Object>) m, chave);
-        }
-        if (alvo instanceof List<?> l && chave instanceof Number n) {
-            return l.get(posicao(l.size(), n.longValue()));
-        }
-        if (alvo instanceof String t && chave instanceof Number n) {
-            return em(t, n.longValue());
-        }
-        if (alvo instanceof Tupla t && chave instanceof Number n) {
-            List<Object> itens = t.itens();
-            return itens.get(posicao(itens.size(), n.longValue()));
-        }
-        if (alvo == null) {
-            throw new ErroDeTipo("não dá para usar [] em nulo");
-        }
-        throw new ErroDeTipo("não dá para usar [] com " + exibir(chave, true, new IdentityHashMap<>()) + " num valor "
-                + nomeDe(alvo.getClass()));
+    }
+
+    /** `v[i:j:p]` com a coleção ou um limite sem tipo no programa. */
+    public static Object fatiaAberta(Object v, Object inicio, Object fim) {
+        return fatiaAberta(v, inicio, fim, null);
+    }
+
+    public static Object fatiaAberta(Object v, Object inicio, Object fim, Object passo) {
+        Long a = daFatia(inicio, "início"), b = daFatia(fim, "fim"), p = daFatia(passo, "passo");
+        if (v instanceof List<?> l) return fatia(l, a, b, p);
+        if (v instanceof String t) return fatia(t, a, b, p);
+        if (v instanceof Tupla t) return fatia(t, a, b, p);
+        if (v == null) throw new ErroDeNulo("fatia de um valor nulo");
+        throw new ErroDeTipo(nomeTipo(v) + " não pode ser fatiado com [i:j]");
+    }
+
+    private static Long daFatia(Object v, String parte) {
+        if (v == null || v instanceof Long) return (Long) v;
+        throw new ErroDeTipo("o " + parte + " da fatia precisa ser inteiro, mas é " + nomeTipo(v));
     }
 
     /** `t[i]`: o caractere na posição `i`, contando letras como o aluno vê. */
     public static char em(String t, long i) {
         if (simples(t)) {
-            return t.charAt(posicao(t.length(), i));
+            return t.charAt(posicao(t.length(), i, "texto"));
         }
         List<String> g = graf(t);
-        return umChar(g.get(posicao(g.size(), i)));
+        return umChar(g.get(posicao(g.size(), i, "texto")));
     }
 
     /** `v[i:j]` e `t[i:j]`, com limites negativos contando do fim. */
@@ -690,21 +782,84 @@ public final class Gandr {
     /** `para x em v` com `v` de tipo aberto: o que o valor tem para percorrer. */
     @SuppressWarnings("unchecked")
     public static Iterable<Object> iteravel(Object o) {
-        if (o == null) throw new ErroDeNulo("não dá para percorrer um valor nulo");
         if (o instanceof Tabela t) return (Iterable<Object>) (Iterable<?>) tabela_registros(t);
         if (o instanceof Serie t) return new ArrayList<>(t.vals);
         if (o instanceof Map<?, ?> m) return (Iterable<Object>) (Iterable<?>) new ArrayList<>(m.keySet());
+        if (o instanceof List<?> l) return (Iterable<Object>) (Iterable<?>) vivo(l);
+        if (o instanceof Set<?> c) return new ArrayList<>(c);
         if (o instanceof Iterable<?> i) return (Iterable<Object>) i;
         if (o instanceof String t) return new ArrayList<>(caracteres(t));
         if (o instanceof Tupla t) return t.itens();
-        throw new ErroDeTipo("um valor " + tipoDe(o) + " não dá para percorrer");
+        throw new ErroDeTipo("não dá para percorrer " + nomeTipo(o) + " com `para cada`");
+    }
+
+    /** `para cada (k, v) em x` num valor sem tipo no programa: num dicionário, os pares. */
+    public static Iterable<Object> iteravelPares(Object o) {
+        return o instanceof Map<?, ?> m ? (Iterable<Object>) (Iterable<?>) pares(m) : iteravel(o);
+    }
+
+    /** O vetor percorrido por posição: o laço pode acrescentar e tirar itens dele. */
+    public static <T> Iterable<T> vivo(List<T> v) {
+        return () -> new Iterator<T>() {
+            private int i = 0;
+
+            public boolean hasNext() {
+                return i < v.size();
+            }
+
+            public T next() {
+                return v.get(i++);
+            }
+        };
+    }
+
+    /** `para i de a ate b passo p`, com a conferência dos limites. */
+    public static Intervalo deAte(Object inicio, Object fim, Object passo) {
+        long a = doPara(inicio, "início"), b = doPara(fim, "fim");
+        return new Intervalo(a, b, true, passoDoPara(doPara(passo, "passo")));
+    }
+
+    private static long doPara(Object v, String parte) {
+        if (v instanceof Long n) return n;
+        throw new ErroDeTipo("o " + parte + " do `para` precisa ser inteiro, mas é " + nomeTipo(v));
+    }
+
+    /** O passo de um `para`, que não pode ser zero. */
+    public static long passoDoPara(long passo) {
+        if (passo == 0) throw new ErroAritmetico("o passo do `para` é zero");
+        return passo;
+    }
+
+    /** O passo de um intervalo, que não pode ser zero. */
+    public static long passoDoIntervalo(long passo) {
+        if (passo == 0) throw new ErroAritmetico("passo zero no intervalo");
+        return passo;
+    }
+
+    /** `a..b` com valores sem tipo no programa. */
+    public static Intervalo intervalo(Object a, Object b, boolean inclusivo) {
+        if (a instanceof Long x && b instanceof Long y) return new Intervalo(x, y, inclusivo, 1);
+        throw new ErroDeTipo("intervalos são de inteiros, não de " + nomeTipo(a) + " e " + nomeTipo(b));
+    }
+
+    public static Intervalo intervalo(Object a, Object b, boolean inclusivo, Object passo) {
+        if (a instanceof Long x && b instanceof Long y && passo instanceof Long p) {
+            return new Intervalo(x, y, inclusivo, p);
+        }
+        throw new ErroDeTipo("intervalos com passo são de inteiros, não de " + nomeTipo(a) + ", " + nomeTipo(b)
+                + " e " + nomeTipo(passo));
+    }
+
+    /** O mesmo que `iteravel`, como fluxo. */
+    public static java.util.stream.Stream<Object> fluxo(Object o) {
+        return java.util.stream.StreamSupport.stream(iteravel(o).spliterator(), false);
     }
 
     /** `v[i:j:p]`: as posições que a fatia com passo visita, na ordem. */
     static int[] posicoesFatia(int n, Long inicio, Long fim, Long passo) {
         long p = passo == null ? 1 : passo;
         if (p == 0) {
-            throw new ErroDeValor("passo zero na fatia");
+            throw new ErroAritmetico("passo zero na fatia");
         }
         List<Integer> saida = new ArrayList<>();
         if (p > 0) {
@@ -773,18 +928,36 @@ public final class Gandr {
     }
 
     /** `máximo(v)` e `mínimo(v)` de uma coleção. */
-    public static <T extends Comparable<? super T>> T maximo(Collection<T> v) {
-        if (v.isEmpty()) {
-            throw new ErroDeValor("máximo: a coleção está vazia");
-        }
-        return Collections.max(v);
+    public static <T> T maximo(Collection<T> v) {
+        return extremo(v, true);
     }
 
-    public static <T extends Comparable<? super T>> T minimo(Collection<T> v) {
+    private static <T> T extremo(Collection<T> v, boolean maior) {
         if (v.isEmpty()) {
-            throw new ErroDeValor("mínimo: a coleção está vazia");
+            throw vazia(maior ? "maximo" : "minimo");
         }
-        return Collections.min(v);
+        Iterator<T> it = v.iterator();
+        T melhor = it.next();
+        while (it.hasNext()) {
+            T x = it.next();
+            int o = ORDEM.compare(x, melhor);
+            if (maior ? o > 0 : o < 0) {
+                melhor = x;
+            }
+        }
+        return melhor;
+    }
+
+    static Erro vazia(String oQue) {
+        return new Erro(oQue + ": a coleção está vazia");
+    }
+
+    static ErroDeTipo errado(String oQue, Object v) {
+        return new ErroDeTipo(oQue + ", mas recebeu " + nomeTipo(v));
+    }
+
+    public static <T> T minimo(Collection<T> v) {
+        return extremo(v, false);
     }
 
     /** O vetor ao contrário, sem mudar o original. */
@@ -795,9 +968,9 @@ public final class Gandr {
     }
 
     /** O vetor em ordem, sem mudar o original. */
-    public static <T extends Comparable<? super T>> List<T> ordenado(Collection<T> v) {
+    public static <T> List<T> ordenado(Collection<T> v) {
         List<T> r = new ArrayList<>(v);
-        Collections.sort(r);
+        r.sort(ORDEM);
         return r;
     }
 
@@ -849,18 +1022,7 @@ public final class Gandr {
     }
 
     /** `v.remover(i)`: tira e devolve o item da posição `i`. */
-    public static <T> T removerEm(List<T> v, long i) {
-        return v.remove(posicao(v.size(), i));
-    }
-
     /** `v.removerÚltimo()`. */
-    public static <T> T removerUltimo(List<T> v) {
-        if (v.isEmpty()) {
-            throw new ErroDeIndice("removerÚltimo de um vetor vazio");
-        }
-        return v.remove(v.size() - 1);
-    }
-
     /** `v.juntar(", ")`: os itens como texto, com o separador entre eles. */
     public static String juntar(Collection<?> v, String separador) {
         return v.stream().map(Gandr::texto).collect(Collectors.joining(separador));
@@ -871,6 +1033,17 @@ public final class Gandr {
         long s = 0;
         for (long x : v) {
             s += x;
+        }
+        return s;
+    }
+
+    /** A soma de um vetor sem tipo no programa (inteiros, reais, grandes, decimais). */
+    public static Object somar(Object v) {
+        if (!(v instanceof List<?> l)) throw errado("esperava vetor", v);
+        Object s = 0L;
+        for (Object x : l) {
+            if (!(x instanceof Number)) throw errado("somar precisa de números", x);
+            s = s instanceof Long a && x instanceof Long b ? Math.addExact(a, b) : operar("+", s, x);
         }
         return s;
     }
@@ -935,6 +1108,9 @@ public final class Gandr {
 
     /** `vetor(n, valor)`: `n` cópias do valor. */
     public static <T> List<T> vetor(long n, T valor) {
+        if (n < 0) {
+            throw new ErroAritmetico("tamanho negativo para vetor: " + n);
+        }
         List<T> r = new ArrayList<>();
         for (long i = 0; i < n; i++) {
             r.add(clonar(valor));
@@ -975,7 +1151,7 @@ public final class Gandr {
     /** `t.contar(parte)`: quantas vezes a parte aparece, sem sobrepor. */
     public static long contar(String t, String parte) {
         if (parte.isEmpty()) {
-            return t.length() + 1;
+            throw new ErroAritmetico("contar: o texto a procurar está vazio");
         }
         long n = 0;
         int i = 0;
@@ -1076,7 +1252,7 @@ public final class Gandr {
     /** Compara dois valores comparáveis: negativo, zero ou positivo. */
     @SuppressWarnings("unchecked")
     public static int comparar(Object a, Object b) {
-        return ORDEM.compare(a, b);
+        return compararValores(a, b, Gandr::nomeTipo);
     }
 
     /** `x!`: o valor de um opcional que não pode ser nulo. */
@@ -1149,14 +1325,20 @@ public final class Gandr {
 
     // conversões
     public static long inteiro(Object v) {
-        if (v instanceof Long n) {
-            return n;
+        if (v == null) {
+            throw new ErroDeNulo("inteiro() de um valor nulo");
         }
         if (v instanceof BigDecimal d) {
             return inteiro(d);
         }
+        if (v instanceof Double || v instanceof Float) {
+            return inteiro(((Number) v).doubleValue());
+        }
+        if (v instanceof BigInteger n) {
+            return inteiro(new BigDecimal(n));
+        }
         if (v instanceof Number n) {
-            return inteiro(n.doubleValue());
+            return n.longValue();
         }
         if (v instanceof String s) {
             return inteiro(s);
@@ -1167,7 +1349,7 @@ public final class Gandr {
         if (v instanceof Boolean b) {
             return b ? 1 : 0;
         }
-        throw new ErroDeConversao("não dá para converter " + texto(v) + " em inteiro");
+        throw errado("inteiro() converte números, textos, caracteres e lógicos", v);
     }
 
     public static long inteiro(long n) {
@@ -1191,25 +1373,28 @@ public final class Gandr {
     }
 
     public static double real(Object v) {
+        if (v == null) {
+            throw new ErroDeNulo("real() de um valor nulo");
+        }
         if (v instanceof Number n) {
             return n.doubleValue();
         }
         if (v instanceof String s) {
             return real(s);
         }
-        if (v instanceof Character c) {
-            return real(String.valueOf(c));
-        }
-        throw new ErroDeConversao("não dá para converter " + texto(v) + " em real");
+        throw errado("real() converte números e textos", v);
     }
 
     public static char caractere(long codigo) {
-        return (char) codigo;
+        if (codigo < 0 || codigo > 0x10FFFF || (codigo >= 0xD800 && codigo <= 0xDFFF)) {
+            throw new ErroDeConversao(codigo + " não é um código de caractere válido");
+        }
+        return umChar(Character.toString((int) codigo));
     }
 
     public static boolean logico(Object v) {
         if (v == null) {
-            return false;
+            throw new ErroDeNulo("lógico() de um valor nulo");
         }
         if (v instanceof Boolean b) {
             return b;
@@ -1217,16 +1402,10 @@ public final class Gandr {
         if (v instanceof String s) {
             return logico(s);
         }
-        if (v instanceof Number n) {
-            return n.doubleValue() != 0;
+        if (v instanceof Long || v instanceof Integer || v instanceof Short || v instanceof Byte) {
+            return ((Number) v).longValue() != 0;
         }
-        if (v instanceof Collection<?> c) {
-            return !c.isEmpty();
-        }
-        if (v instanceof Map<?, ?> m) {
-            return !m.isEmpty();
-        }
-        return true;
+        throw errado("lógico() converte lógicos, inteiros e textos", v);
     }
 
     public static long longo(Object v) {
@@ -1455,25 +1634,23 @@ public final class Gandr {
 
     // números e coleções
     @SafeVarargs
-    public static <T extends Comparable<? super T>> T maximo(T primeiro, T... resto) {
-        T r = primeiro;
-        for (T x : resto) {
-            if (x.compareTo(r) > 0) {
-                r = x;
-            }
-        }
-        return r;
+    public static <T> T maximo(T primeiro, T... resto) {
+        // um vetor sem tipo no programa: o extremo é o dos itens dele
+        if (resto.length == 0 && primeiro instanceof List<?> l) return (T) extremo(l, true);
+        List<T> v = new ArrayList<>();
+        v.add(primeiro);
+        Collections.addAll(v, resto);
+        return extremo(v, true);
     }
 
     @SafeVarargs
-    public static <T extends Comparable<? super T>> T minimo(T primeiro, T... resto) {
-        T r = primeiro;
-        for (T x : resto) {
-            if (x.compareTo(r) < 0) {
-                r = x;
-            }
-        }
-        return r;
+    public static <T> T minimo(T primeiro, T... resto) {
+        // um vetor sem tipo no programa: o extremo é o dos itens dele
+        if (resto.length == 0 && primeiro instanceof List<?> l) return (T) extremo(l, false);
+        List<T> v = new ArrayList<>();
+        v.add(primeiro);
+        Collections.addAll(v, resto);
+        return extremo(v, false);
     }
 
     public static double maximo(double a, double b) {
@@ -1490,6 +1667,15 @@ public final class Gandr {
 
     public static long minimo(long a, long b) {
         return Math.min(a, b);
+    }
+
+    public static Object absoluto(Object x) {
+        if (x == null) throw new ErroDeNulo("absoluto de um valor nulo");
+        if (x instanceof Long n) return Math.abs(n);
+        if (x instanceof Double d) return Math.abs(d);
+        if (x instanceof BigInteger n) return n.abs();
+        if (x instanceof BigDecimal d) return absoluto(d);
+        throw errado("absoluto precisa de número", x);
     }
 
     public static long absoluto(long x) {
@@ -1532,7 +1718,8 @@ public final class Gandr {
         if (v instanceof Intervalo i) {
             return i.tamanho();
         }
-        throw new ErroDeTipo("tamanho de um valor que não é coleção nem texto");
+        if (v == null) throw new ErroDeNulo("tamanho de um valor nulo");
+        throw new ErroDeTipo("tamanho mede textos e coleções, mas recebeu " + nomeTipo(v));
     }
 
     public static Intervalo intervalo(long inicio, long fim) {
@@ -1540,7 +1727,11 @@ public final class Gandr {
     }
 
     public static <T> Set<T> conjunto(Collection<T> v) {
-        return new LinkedHashSet<>(v);
+        Set<T> c = new LinkedHashSet<>();
+        for (T x : v) {
+            conjunto_adicionar(c, x);
+        }
+        return c;
     }
 
     public static <T> Set<T> conjunto() {
@@ -1559,33 +1750,48 @@ public final class Gandr {
         return d;
     }
 
+    /** Compara dois valores como o Gandr; o que não tem ordem é erro. */
+    private static final Comparator<Object> ORDEM = (a, b) -> compararValores(a, b, Gandr::tipoDe);
+
     @SuppressWarnings("unchecked")
-    private static final Comparator<Object> ORDEM = (a, b) -> {
+    private static int compararValores(Object a, Object b, Function<Object, String> nome) {
         if (a instanceof Number x && b instanceof Number y) {
-            return Double.compare(x.doubleValue(), y.doubleValue());
+            if (x instanceof Double || x instanceof Float || y instanceof Double || y instanceof Float) {
+                double p = x.doubleValue(), q = y.doubleValue();
+                return p == q ? 0 : Double.compare(p, q);
+            }
+            if (x instanceof Long && y instanceof Long) {
+                return Long.compare(x.longValue(), y.longValue());
+            }
+            return new BigDecimal(x.toString()).compareTo(new BigDecimal(y.toString()));
         }
         if (a instanceof Tupla x && b instanceof Tupla y) {
             List<Object> u = tupla_paraVetor(x);
             List<Object> w = tupla_paraVetor(y);
             for (int i = 0; i < Math.min(u.size(), w.size()); i++) {
-                int c = Gandr.ORDEM.compare(u.get(i), w.get(i));
+                int c;
+                try {
+                    c = compararValores(u.get(i), w.get(i), nome);
+                } catch (ErroDeTipo e) {
+                    throw semOrdem(a, b, nome);
+                }
                 if (c != 0) {
                     return c;
                 }
             }
             return Integer.compare(u.size(), w.size());
         }
-        if (a instanceof List<?> x && b instanceof List<?> y) {
-            for (int i = 0; i < Math.min(x.size(), y.size()); i++) {
-                int c = Gandr.ORDEM.compare(x.get(i), y.get(i));
-                if (c != 0) {
-                    return c;
-                }
-            }
-            return Integer.compare(x.size(), y.size());
+        boolean simples = a instanceof String || a instanceof Character || a instanceof Boolean;
+        if (a instanceof Comparable<?> c && !(a instanceof Enum<?>) && !(a instanceof Number) && b != null
+                && (!simples || a.getClass() == b.getClass())) {
+            return ((Comparable<Object>) c).compareTo(b);
         }
-        return ((Comparable<Object>) a).compareTo(b);
-    };
+        throw semOrdem(a, b, nome);
+    }
+
+    private static ErroDeTipo semOrdem(Object a, Object b, Function<Object, String> nome) {
+        return new ErroDeTipo("não dá para comparar " + nome.apply(a) + " com " + nome.apply(b));
+    }
 
     public static <T> List<T> ordenado(Collection<T> v, Function<? super T, ?> chave) {
         List<T> r = new ArrayList<>(v);
@@ -1604,7 +1810,7 @@ public final class Gandr {
 
     static <T> T extremoPorChave(Collection<T> v, Function<? super T, ?> chave, boolean maior) {
         if (v.isEmpty()) {
-            throw new ErroDeValor((maior ? "máximo" : "mínimo") + ": a coleção está vazia");
+            throw vazia(maior ? "maximo" : "minimo");
         }
         Iterator<T> it = v.iterator();
         T melhor = it.next();
@@ -1622,7 +1828,7 @@ public final class Gandr {
     }
 
     public static <T> List<T> ordenar(List<T> v) {
-        v.sort(ORDEM::compare);
+        v.sort(ORDEM);
         return v;
     }
 
@@ -1762,6 +1968,9 @@ public final class Gandr {
 
     // aleatório
     public static long aleatorio_inteiro(long min, long max) {
+        if (min > max) {
+            throw new ErroAritmetico("sorteio entre " + min + " e " + max + ": o mínimo é maior que o máximo");
+        }
         return min + (long) Math.floor(sorteio.nextDouble() * (max - min + 1));
     }
 
@@ -1771,7 +1980,7 @@ public final class Gandr {
 
     public static <T> T aleatorio_escolher(List<T> v) {
         if (v.isEmpty()) {
-            throw new ErroDeIndice("escolher de um vetor vazio");
+            throw vazia("aleatorio.escolher");
         }
         return v.get((int) aleatorio_inteiro(0, v.size() - 1));
     }
@@ -1785,9 +1994,12 @@ public final class Gandr {
     }
 
     public static <T> List<T> aleatorio_amostra(List<T> v, long k) {
+        if (k < 0 || k > v.size()) {
+            throw new ErroAritmetico("amostra de " + k + " elementos de um vetor com " + v.size());
+        }
         List<T> c = new ArrayList<>(v);
         Collections.shuffle(c, sorteio);
-        return new ArrayList<>(c.subList(0, (int) Math.min(k, c.size())));
+        return new ArrayList<>(c.subList(0, (int) k));
     }
 
     public static long aleatorioEntre(long min, long max) {
@@ -1796,11 +2008,11 @@ public final class Gandr {
 
     // matemática
     public static double matematica_log(double x) {
-        return Math.log(x);
+        return existe(Math.log(x), "log");
     }
 
     public static double matematica_log2(double x) {
-        return Math.log(x) / Math.log(2);
+        return existe(Math.log(x) / Math.log(2), "log2");
     }
 
     public static long matematica_piso(double x) {
@@ -1816,11 +2028,7 @@ public final class Gandr {
     }
 
     public static double matematica_arredondar(double x, Long casas) {
-        return casas == null ? arredondar(x) : arredondar(x, casas);
-    }
-
-    public static double arredondar(double x, Long casas) {
-        return casas == null ? arredondar(x) : arredondar(x, (long) casas);
+        return arredondar(x, casas);
     }
 
     public static double matematica_radianos(double g) {
@@ -1851,7 +2059,7 @@ public final class Gandr {
 
     public static long matematica_fatorial(long n) {
         if (n < 0) {
-            throw new ErroDeValor("fatorial de número negativo");
+            throw new ErroAritmetico("fatorial de número negativo");
         }
         long r = 1;
         for (long i = 2; i <= n; i++) {
@@ -1862,7 +2070,7 @@ public final class Gandr {
 
     public static long matematica_combinacao(long n, long k) {
         if (n < 0 || k < 0) {
-            throw new ErroDeValor("combinação(" + n + ", " + k + "): os números não podem ser negativos");
+            throw new ErroAritmetico("combinação(" + n + ", " + k + "): os números não podem ser negativos");
         }
         if (k > n) {
             return 0;
@@ -1888,7 +2096,7 @@ public final class Gandr {
 
     public static long matematica_arranjo(long n, long k) {
         if (n < 0 || k < 0) {
-            throw new ErroDeValor("arranjo(" + n + ", " + k + "): os números não podem ser negativos");
+            throw new ErroAritmetico("arranjo(" + n + ", " + k + "): os números não podem ser negativos");
         }
         if (k > n) {
             return 0;
@@ -1905,8 +2113,17 @@ public final class Gandr {
     }
 
     public static <T> List<List<T>> matematica_combinacoes(List<T> v, long k) {
+        if (k < 0) {
+            throw new ErroAritmetico("combinações de " + k + " elementos: o tamanho não pode ser negativo");
+        }
+        long total = k > v.size() ? 0 : matematica_combinacao(v.size(), k);
+        if (total > 1_000_000) {
+            throw new ErroAritmetico("seriam " + total + " combinações; o limite é 1000000");
+        }
         List<List<T>> r = new ArrayList<>();
-        combinar(v, (int) k, 0, new ArrayList<>(), r);
+        if (total > 0) {
+            combinar(v, (int) k, 0, new ArrayList<>(), r);
+        }
         return r;
     }
 
@@ -1923,6 +2140,10 @@ public final class Gandr {
     }
 
     public static <T> List<List<T>> matematica_permutacoes(List<T> v) {
+        if (v.size() > 9) {
+            throw new ErroAritmetico("um vetor com " + v.size()
+                    + " elementos tem permutações demais para listar (o limite é 9 elementos)");
+        }
         List<List<T>> r = new ArrayList<>();
         permutar(v, new ArrayList<>(), new boolean[v.size()], r);
         return r;
@@ -1945,10 +2166,13 @@ public final class Gandr {
     }
 
     public static long matematica_fibonacci(long n) {
+        if (n < 0) {
+            throw new ErroAritmetico("fibonacci(" + n + "): a posição não pode ser negativa");
+        }
         long a = 0;
         long b = 1;
         for (long i = 0; i < n; i++) {
-            long t = a + b;
+            long t = Math.addExact(a, b);
             a = b;
             b = t;
         }
@@ -1968,6 +2192,9 @@ public final class Gandr {
     }
 
     public static List<Long> matematica_primos(long limite) {
+        if (limite > 10_000_000) {
+            throw new ErroAritmetico("primos até " + limite + ": o limite é 10.000.000");
+        }
         List<Long> r = new ArrayList<>();
         for (long i = 2; i <= limite; i++) {
             if (matematica_ePrimo(i)) {
@@ -1979,7 +2206,7 @@ public final class Gandr {
 
     public static List<Double> matematica_bhaskara(double a, double b, double c) {
         if (a == 0.0) {
-            throw new ErroDeValor("bhaskara com a = 0: a equação não é do segundo grau");
+            throw new ErroAritmetico("bhaskara com a = 0: a equação não é do segundo grau");
         }
         double d = b * b - 4.0 * a * c;
         List<Double> r = new ArrayList<>();
@@ -2007,99 +2234,223 @@ public final class Gandr {
         return ((Number) x).doubleValue();
     }
 
-    public static double matematica_distancia(List<?> p, List<?> q) {
+    /** Os números de um ponto, de um vetor ou da linha de uma matriz. */
+    private static double[] numeros(Object v, String oQue) {
+        if (!(v instanceof List<?> itens)) {
+            throw errado(oQue + " precisa ser um vetor de números", v);
+        }
+        double[] r = new double[itens.size()];
+        for (int i = 0; i < r.length; i++) {
+            Object x = itens.get(i);
+            if (!(x instanceof Long || x instanceof Integer || x instanceof Double)) {
+                throw errado(oQue + " precisa ter só números", x);
+            }
+            r[i] = num(x);
+        }
+        return r;
+    }
+
+    private static double[][] doisVetores(List<?> u, List<?> v, String oQue) {
+        double[] a = numeros(u, oQue);
+        double[] b = numeros(v, oQue);
+        if (a.length != b.length) {
+            throw new ErroAritmetico("os vetores têm tamanhos diferentes (" + a.length + " e " + b.length + ")");
+        }
+        return new double[][] {a, b};
+    }
+
+    private static List<Double> reais(double... v) {
+        List<Double> r = new ArrayList<>();
+        for (double x : v) {
+            r.add(x);
+        }
+        return r;
+    }
+
+    private static double somaDosProdutos(double[] a, double[] b) {
         double s = 0;
-        for (int i = 0; i < p.size(); i++) {
-            double d = num(p.get(i)) - num(q.get(i));
+        for (int i = 0; i < a.length; i++) {
+            s += a[i] * b[i];
+        }
+        return s;
+    }
+
+    private static double existe(double x, String oQue) {
+        if (Double.isNaN(x)) {
+            throw new ErroDeConversao(oQue + ": o resultado não é um número");
+        }
+        return x;
+    }
+
+    public static double matematica_raiz(double x) {
+        if (x < 0) {
+            throw new ErroDeConversao("raiz de número negativo (" + texto(x) + ")");
+        }
+        return Math.sqrt(x);
+    }
+
+    public static double matematica_potencia(double a, double b) {
+        return existe(Math.pow(a, b), "potencia");
+    }
+
+    public static double matematica_seno(double x) {
+        return Math.sin(x);
+    }
+
+    public static double matematica_cosseno(double x) {
+        return Math.cos(x);
+    }
+
+    public static double matematica_tangente(double x) {
+        return Math.tan(x);
+    }
+
+    public static double matematica_arcoSeno(double x) {
+        return existe(Math.asin(x), "arcoSeno");
+    }
+
+    public static double matematica_arcoCosseno(double x) {
+        return existe(Math.acos(x), "arcoCosseno");
+    }
+
+    public static double matematica_arcoTangente(double x) {
+        return Math.atan(x);
+    }
+
+    public static double matematica_arcoTangente2(double y, double x) {
+        return Math.atan2(y, x);
+    }
+
+    public static double matematica_exp(double x) {
+        return Math.exp(x);
+    }
+
+    public static double matematica_log10(double x) {
+        return existe(Math.log10(x), "log10");
+    }
+
+    public static double matematica_distancia(List<?> p, List<?> q) {
+        double[][] v = doisVetores(p, q, "o ponto");
+        double s = 0;
+        for (int i = 0; i < v[0].length; i++) {
+            double d = v[0][i] - v[1][i];
             s += d * d;
         }
         return Math.sqrt(s);
     }
 
     public static List<Double> matematica_pontoMedio(List<?> p, List<?> q) {
-        List<Double> r = new ArrayList<>();
-        for (int i = 0; i < p.size(); i++) {
-            r.add((num(p.get(i)) + num(q.get(i))) / 2);
+        double[][] v = doisVetores(p, q, "o ponto");
+        for (int i = 0; i < v[0].length; i++) {
+            v[0][i] = (v[0][i] + v[1][i]) / 2;
         }
-        return r;
+        return reais(v[0]);
     }
 
     public static double matematica_inclinacao(List<?> p, List<?> q) {
-        return (num(q.get(1)) - num(p.get(1))) / (num(q.get(0)) - num(p.get(0)));
+        double[] a = numeros(p, "o ponto");
+        double[] b = numeros(q, "o ponto");
+        if (a.length != 2 || b.length != 2) {
+            throw new ErroAritmetico("a inclinação é calculada entre pontos do plano: [x, y]");
+        }
+        if (a[0] == b[0]) {
+            throw new ErroAritmetico("os dois pontos estão na mesma vertical: a reta não tem inclinação");
+        }
+        return (b[1] - a[1]) / (b[0] - a[0]);
     }
 
     public static double matematica_areaPoligono(List<? extends List<?>> v) {
+        double[][] p = new double[v.size()][];
+        boolean plano = v.size() >= 3;
+        for (int i = 0; i < p.length; i++) {
+            p[i] = numeros(v.get(i), "cada vértice");
+            plano &= p[i].length == 2;
+        }
+        if (!plano) {
+            throw new ErroAritmetico("o polígono precisa de pelo menos 3 vértices [x, y]");
+        }
         double s = 0;
-        int n = v.size();
-        for (int i = 0; i < n; i++) {
-            List<?> a = v.get(i);
-            List<?> b = v.get((i + 1) % n);
-            s += num(a.get(0)) * num(b.get(1)) - num(b.get(0)) * num(a.get(1));
+        for (int i = 0; i < p.length; i++) {
+            double[] a = p[i];
+            double[] b = p[(i + 1) % p.length];
+            s += a[0] * b[1] - b[0] * a[1];
         }
         return Math.abs(s) / 2;
     }
 
     public static double matematica_produtoEscalar(List<?> u, List<?> v) {
-        double s = 0;
-        for (int i = 0; i < u.size(); i++) {
-            s += num(u.get(i)) * num(v.get(i));
-        }
-        return s;
+        double[][] p = doisVetores(u, v, "o vetor");
+        return somaDosProdutos(p[0], p[1]);
     }
 
     public static List<Double> matematica_produtoVetorial(List<?> u, List<?> v) {
-        double a1 = num(u.get(0)), a2 = num(u.get(1)), a3 = num(u.get(2));
-        double b1 = num(v.get(0)), b2 = num(v.get(1)), b3 = num(v.get(2));
-        return new ArrayList<>(List.of(a2 * b3 - a3 * b2, a3 * b1 - a1 * b3, a1 * b2 - a2 * b1));
+        double[] a = numeros(u, "o vetor");
+        double[] b = numeros(v, "o vetor");
+        if (a.length != 3 || b.length != 3) {
+            throw new ErroAritmetico("o produto vetorial é definido para vetores de 3 coordenadas");
+        }
+        return reais(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
     }
 
     public static double matematica_norma(List<?> v) {
-        return Math.sqrt(matematica_produtoEscalar(v, v));
+        double[] a = numeros(v, "o vetor");
+        return Math.sqrt(somaDosProdutos(a, a));
     }
 
     public static List<Double> matematica_normalizar(List<?> v) {
         double n = matematica_norma(v);
-        List<Double> r = new ArrayList<>();
-        for (Object x : v) {
-            r.add(num(x) / n);
+        if (n == 0) {
+            throw new ErroAritmetico("o vetor nulo não tem direção para normalizar");
         }
-        return r;
+        double[] a = numeros(v, "o vetor");
+        for (int i = 0; i < a.length; i++) {
+            a[i] /= n;
+        }
+        return reais(a);
     }
 
     public static List<Double> matematica_somarVetores(List<?> u, List<?> v) {
-        List<Double> r = new ArrayList<>();
-        for (int i = 0; i < u.size(); i++) {
-            r.add(num(u.get(i)) + num(v.get(i)));
+        double[][] p = doisVetores(u, v, "o vetor");
+        for (int i = 0; i < p[0].length; i++) {
+            p[0][i] += p[1][i];
         }
-        return r;
+        return reais(p[0]);
     }
 
     public static List<Double> matematica_subtrairVetores(List<?> u, List<?> v) {
-        List<Double> r = new ArrayList<>();
-        for (int i = 0; i < u.size(); i++) {
-            r.add(num(u.get(i)) - num(v.get(i)));
+        double[][] p = doisVetores(u, v, "o vetor");
+        for (int i = 0; i < p[0].length; i++) {
+            p[0][i] -= p[1][i];
         }
-        return r;
+        return reais(p[0]);
     }
 
     public static List<Double> matematica_multiplicarVetor(List<?> v, double k) {
-        List<Double> r = new ArrayList<>();
-        for (Object x : v) {
-            r.add(num(x) * k);
+        double[] a = numeros(v, "o vetor");
+        for (int i = 0; i < a.length; i++) {
+            a[i] *= k;
         }
-        return r;
+        return reais(a);
     }
 
     public static double matematica_anguloEntre(List<?> u, List<?> v) {
-        return Math.acos(matematica_produtoEscalar(u, v) / (matematica_norma(u) * matematica_norma(v)));
+        double[][] p = doisVetores(u, v, "o vetor");
+        double a = Math.sqrt(somaDosProdutos(p[0], p[0]));
+        double b = Math.sqrt(somaDosProdutos(p[1], p[1]));
+        if (a == 0 || b == 0) {
+            throw new ErroAritmetico("o vetor nulo não forma ângulo com outro vetor");
+        }
+        return Math.acos(Math.max(-1, Math.min(1, somaDosProdutos(p[0], p[1]) / (a * b))));
     }
 
     private static double[][] matriz(List<? extends List<?>> m) {
         double[][] r = new double[m.size()][];
-        for (int i = 0; i < m.size(); i++) {
-            r[i] = new double[m.get(i).size()];
-            for (int j = 0; j < r[i].length; j++) {
-                r[i][j] = num(m.get(i).get(j));
+        for (int i = 0; i < r.length; i++) {
+            r[i] = numeros(m.get(i), "cada linha da matriz");
+        }
+        for (double[] l : r) {
+            if (l.length != r[0].length) {
+                throw new ErroAritmetico("as linhas da matriz têm tamanhos diferentes");
             }
         }
         return r;
@@ -2118,6 +2469,9 @@ public final class Gandr {
     }
 
     public static List<List<Double>> matematica_identidade(long n) {
+        if (n < 0 || n > 1000) {
+            throw new ErroAritmetico("identidade(" + n + "): o tamanho vai de 0 a 1000");
+        }
         double[][] m = new double[(int) n][(int) n];
         for (int i = 0; i < n; i++) {
             m[i][i] = 1;
@@ -2142,6 +2496,9 @@ public final class Gandr {
     public static List<List<Double>> matematica_somarMatrizes(List<? extends List<?>> a, List<? extends List<?>> b) {
         double[][] x = matriz(a);
         double[][] y = matriz(b);
+        if (x.length != y.length || (x.length > 0 && x[0].length != y[0].length)) {
+            throw new ErroAritmetico("só dá para somar matrizes do mesmo tamanho");
+        }
         for (int i = 0; i < x.length; i++) {
             for (int j = 0; j < x[i].length; j++) {
                 x[i][j] += y[i][j];
@@ -2153,8 +2510,10 @@ public final class Gandr {
     public static List<List<Double>> matematica_multiplicarMatrizes(List<? extends List<?>> a, List<? extends List<?>> b) {
         double[][] x = matriz(a);
         double[][] y = matriz(b);
-        if (x.length > 0 && x[0].length != y.length) {
-            throw new ErroDeValor("as dimensões das matrizes não permitem multiplicar");
+        int colunas = x.length == 0 ? 0 : x[0].length;
+        if (colunas != y.length) {
+            throw new ErroAritmetico("a primeira matriz tem " + colunas + " colunas e a segunda tem " + y.length
+                    + " linhas; precisam ser iguais");
         }
         double[][] r = new double[x.length][y.length == 0 ? 0 : y[0].length];
         for (int i = 0; i < x.length; i++) {
@@ -2170,7 +2529,7 @@ public final class Gandr {
     private static void quadrada(double[][] m, String oQue) {
         for (double[] l : m) {
             if (l.length != m.length) {
-                throw new ErroDeValor(oQue + " só existe para matrizes quadradas (mesmo número de linhas e colunas)");
+                throw new ErroAritmetico(oQue + " só existe para matrizes quadradas (mesmo número de linhas e colunas)");
             }
         }
     }
@@ -2265,7 +2624,7 @@ public final class Gandr {
         quadrada(m, "a inversa");
         Object inv = gauss(m, true)[1];
         if (inv == null) {
-            throw new ErroDeValor("a matriz não tem inversa (o determinante é zero)");
+            throw new ErroAritmetico("a matriz não tem inversa (o determinante é zero)");
         }
         return lista((double[][]) inv);
     }
@@ -2949,10 +3308,6 @@ public final class Gandr {
 
     static boolean faixaNormal(double r) {
         return Double.isFinite(r) && Math.abs(r) < 1e15 && (r == 0.0 || Math.abs(r) >= 1e-6);
-    }
-
-    static String casasFixas(double r, int casas) {
-        return new BigDecimal(r).setScale(casas, RoundingMode.HALF_EVEN).toPlainString();
     }
 
     static int casasColuna(List<Object> vals) {
@@ -7223,7 +7578,7 @@ public final class Gandr {
         if (g.length() == 1) {
             return g.charAt(0);
         }
-        throw new ErroDeValor("a letra \"" + g + "\" não cabe num char do Java; use grafemas() para ter cada letra como texto");
+        throw new ErroAritmetico("a letra \"" + g + "\" não cabe num char do Java; use grafemas() para ter cada letra como texto");
     }
 
     public static long texto_tamanho(String t) {
@@ -7313,6 +7668,9 @@ public final class Gandr {
     }
 
     public static String texto_substituir(String t, String antigo, String novo) {
+        if (antigo.isEmpty()) {
+            throw new ErroAritmetico("substituir: o texto a procurar está vazio");
+        }
         return t.replace(antigo, novo);
     }
 
@@ -7321,19 +7679,16 @@ public final class Gandr {
     }
 
     public static String texto_substituirTodos(String t, Object expressao, Object novo) {
-        if (expressao instanceof Regex r) {
-            return regex_substituirTodos(r, t, novo);
+        if (!(expressao instanceof String e)) {
+            return regex_substituirTodos(comoRegex(expressao), t, novo);
         }
-        String e = (String) expressao;
         if (e.isEmpty()) {
-            throw new ErroDeValor("substituirTodos: o texto a procurar está vazio");
+            throw new ErroAritmetico("substituirTodos: o texto a procurar está vazio");
         }
         if (novo instanceof String s) {
             return t.replace(e, s);
         }
-        @SuppressWarnings("unchecked")
-        Function<Object, Object> f = (Function<Object, Object>) novo;
-        return t.replace(e, texto(f.apply(e)));
+        return regex_substituirTodos(new Regex(java.util.regex.Pattern.quote(e), ""), t, novo);
     }
 
     public static String texto_fatiar(String t, long inicio) {
@@ -7361,7 +7716,13 @@ public final class Gandr {
     }
 
     public static String texto_repetir(String t, long n) {
-        return n <= 0 ? "" : t.repeat((int) n);
+        if (n < 0) {
+            throw new ErroAritmetico("repetir um número negativo de vezes: " + n);
+        }
+        if ((double) t.getBytes(java.nio.charset.StandardCharsets.UTF_8).length * n > 100_000_000) {
+            throw new ErroAritmetico("o texto repetido ficaria grande demais");
+        }
+        return t.isEmpty() ? "" : t.repeat((int) n);
     }
 
     public static String texto_inverter(String t) {
@@ -7413,6 +7774,9 @@ public final class Gandr {
     }
 
     public static Tupla3<String, String, String> texto_particao(String t, String sep) {
+        if (sep.isEmpty()) {
+            throw new ErroAritmetico("partição: o separador está vazio");
+        }
         int i = t.indexOf(sep);
         if (i < 0) {
             return new Tupla3<>(t, "", "");
@@ -7424,16 +7788,25 @@ public final class Gandr {
         return texto_centralizar(t, largura, null);
     }
 
-    public static String texto_centralizar(String t, long largura, String p) {
+    private static String preencher(String t, long largura, String p, boolean esquerda, boolean direita) {
         String c = p(p, " ");
-        int n = t.length();
-        if (largura <= n) {
+        int letras = graf(c).size();
+        if (letras != 1) {
+            throw new ErroAritmetico("o preenchimento precisa ser um caractere só, mas " + aspas(c) + " tem " + letras);
+        }
+        long falta = largura - graf(t).size();
+        if (falta <= 0) {
             return t;
         }
-        long total = largura - n;
-        long esq = total / 2 + (total % 2 == 1 && n % 2 == 1 ? 1 : 0);
-        long dir = total - esq;
-        return c.repeat((int) esq) + t + c.repeat((int) dir);
+        if (largura > 10_000_000) {
+            throw new ErroAritmetico("largura grande demais");
+        }
+        int antes = (int) (esquerda && direita ? falta / 2 : esquerda ? falta : 0);
+        return c.repeat(antes) + t + c.repeat((int) falta - antes);
+    }
+
+    public static String texto_centralizar(String t, long largura, String p) {
+        return preencher(t, largura, p, true, true);
     }
 
     public static String texto_preencherEsquerda(String t, long largura) {
@@ -7441,11 +7814,7 @@ public final class Gandr {
     }
 
     public static String texto_preencherEsquerda(String t, long largura, String p) {
-        String c = p(p, " ");
-        while (t.length() < largura) {
-            t = c + t;
-        }
-        return t;
+        return preencher(t, largura, p, true, false);
     }
 
     public static String texto_preencherDireita(String t, long largura) {
@@ -7453,11 +7822,7 @@ public final class Gandr {
     }
 
     public static String texto_preencherDireita(String t, long largura, String p) {
-        String c = p(p, " ");
-        while (t.length() < largura) {
-            t = t + c;
-        }
-        return t;
+        return preencher(t, largura, p, false, true);
     }
 
     public static boolean texto_eLetra(String t) {
@@ -7499,11 +7864,17 @@ public final class Gandr {
         String casas = ponto >= 0 ? e.substring(ponto + 1) : null;
         boolean numero = v instanceof Number;
         boolean zeros = alinhar == 0 && larg.length() > 1 && larg.startsWith("0");
+        if (!larg.matches("[0-9]{0,9}")) {
+            throw new ErroAritmetico("formatar: largura inválida em {:" + e + "}");
+        }
         int largura = larg.isEmpty() ? 0 : Integer.parseInt(larg);
         String s;
         if (casas != null) {
             if (!numero) {
                 throw new ErroDeTipo("formatar: casas decimais só valem para números");
+            }
+            if (!casas.matches("[0-9]{1,9}")) {
+                throw new ErroAritmetico("formatar: casas inválidas em {:" + e + "}");
             }
             s = casas(((Number) v).doubleValue(), Math.min(20, Long.parseLong(casas)));
         } else {
@@ -7540,17 +7911,25 @@ public final class Gandr {
                 i++;
             } else if (c == '{') {
                 int f = modelo.indexOf('}', i);
-                String dentro = modelo.substring(i + 1, f);
-                Object v;
-                String spec = "";
-                int dp = dentro.indexOf(':');
-                String idx = dp >= 0 ? dentro.substring(0, dp) : dentro;
-                if (dp >= 0) {
-                    spec = dentro.substring(dp + 1);
+                if (f < 0) {
+                    throw new ErroAritmetico("formatar: `{` sem o `}` que fecha");
                 }
-                v = idx.isEmpty() ? valores[k++] : valores[Integer.parseInt(idx)];
-                s.append(dp >= 0 ? aplicarEspec(v, spec) : texto(v));
+                String dentro = modelo.substring(i + 1, f);
+                int dp = dentro.indexOf(':');
+                String pos = (dp >= 0 ? dentro.substring(0, dp) : dentro).strip();
+                if (!pos.matches("[0-9]{0,9}")) {
+                    throw new ErroAritmetico("formatar: {" + dentro + "} não é uma posição válida");
+                }
+                int idx = pos.isEmpty() ? k++ : Integer.parseInt(pos);
+                int n = valores.length;
+                if (idx >= n) {
+                    throw new ErroAritmetico("formatar: o modelo pede o valor " + idx + ", mas só " + n
+                            + (n == 1 ? " foi passado" : " foram passados"));
+                }
+                s.append(dp >= 0 ? aplicarEspec(valores[idx], dentro.substring(dp + 1)) : texto(valores[idx]));
                 i = f;
+            } else if (c == '}') {
+                throw new ErroAritmetico("formatar: `}` sem o `{` que abre");
             } else {
                 s.append(c);
             }
@@ -7668,7 +8047,7 @@ public final class Gandr {
     }
 
     public static String inteiro_formatar(long n, Long casas) {
-        return casas == null ? Long.toString(n) : casas((double) n, casas);
+        return casas == null ? Long.toString(n) : formatar((double) n, casas);
     }
 
     public static double inteiro_raiz(long n) {
@@ -7676,6 +8055,9 @@ public final class Gandr {
     }
 
     public static long inteiro_potencia(long b, long e) {
+        if (e < 0) {
+            throw new ErroAritmetico("expoente negativo em potência de inteiros: " + b + ".potencia(" + e + ")");
+        }
         return potencia(b, e);
     }
 
@@ -7688,6 +8070,9 @@ public final class Gandr {
     }
 
     public static long inteiro_limitar(long n, long min, long max) {
+        if (min > max) {
+            throw new ErroAritmetico("limitar(" + min + ", " + max + "): o mínimo é maior que o máximo");
+        }
         return Math.max(min, Math.min(max, n));
     }
 
@@ -7699,8 +8084,10 @@ public final class Gandr {
         if (casas == null || casas >= 0) {
             return n;
         }
-        long f = potencia(10, -casas);
-        return Math.round((double) n / f) * f;
+        BigInteger f = BigInteger.TEN.pow((int) Math.min(18, -casas));
+        BigInteger meia = f.shiftRight(1);
+        BigInteger r = BigInteger.valueOf(n).add(n >= 0 ? meia : meia.negate());
+        return r.divide(f).multiply(f).longValueExact();
     }
 
     public static long inteiro_arredondarParaBaixo(long n) {
@@ -7737,15 +8124,15 @@ public final class Gandr {
     }
 
     public static long real_arredondarParaBaixo(double x) {
-        return (long) Math.floor(x);
+        return paraInteiro(Math.floor(x), "arredondarParaBaixo");
     }
 
     public static long real_arredondarParaCima(double x) {
-        return (long) Math.ceil(x);
+        return paraInteiro(Math.ceil(x), "arredondarParaCima");
     }
 
     public static long real_truncar(double x) {
-        return (long) x;
+        return paraInteiro(cortado(x), "truncar");
     }
 
     public static double real_absoluto(double x) {
@@ -7753,11 +8140,11 @@ public final class Gandr {
     }
 
     public static String real_formatar(double x) {
-        return texto(x);
+        return formatar(x);
     }
 
     public static String real_formatar(double x, Long casas) {
-        return casas == null ? texto(x) : casas(x, casas);
+        return formatar(x, casas);
     }
 
     public static double real_raiz(double x) {
@@ -7777,6 +8164,9 @@ public final class Gandr {
     }
 
     public static double real_limitar(double x, double min, double max) {
+        if (!(min <= max)) {
+            throw new ErroAritmetico("limitar(" + texto(min) + ", " + texto(max) + "): o mínimo é maior que o máximo");
+        }
         return Math.max(min, Math.min(max, x));
     }
 
@@ -7815,8 +8205,11 @@ public final class Gandr {
 
     public static <T> void vetor_inserir(List<T> v, long pos, T item) {
         int n = v.size();
-        long p = pos < 0 ? Math.max(0, n + pos) : Math.min(pos, n);
-        v.add((int) p, item);
+        if (pos < 0 || pos > n) {
+            throw new ErroDeIndice("posição " + pos + " inválida para inserir: o vetor tem " + n
+                    + " elementos (posições 0 a " + n + ")");
+        }
+        v.add((int) pos, item);
     }
 
     private static ErroDeIndice fora(long i, int n, String oque) {
@@ -7826,23 +8219,22 @@ public final class Gandr {
     }
 
     public static <T> T vetor_remover(List<T> v, long pos) {
-        int n = v.size();
-        if (pos < -n || pos >= n) {
-            throw fora(pos, n, "vetor");
+        if (pos < 0 || pos >= v.size()) {
+            throw new ErroDeIndice("posição " + pos + " fora dos limites: o vetor tem " + v.size() + " elementos");
         }
-        return v.remove((int) (pos < 0 ? n + pos : pos));
+        return v.remove((int) pos);
     }
 
     public static <T> T vetor_removerUltimo(List<T> v) {
         if (v.isEmpty()) {
-            throw new ErroDeIndice("removerÚltimo de um vetor vazio");
+            throw vazia("removerUltimo");
         }
         return v.remove(v.size() - 1);
     }
 
     public static <T> T vetor_removerPrimeiro(List<T> v) {
         if (v.isEmpty()) {
-            throw new ErroDeIndice("removerPrimeiro de um vetor vazio");
+            throw vazia("removerPrimeiro");
         }
         return v.remove(0);
     }
@@ -7915,14 +8307,14 @@ public final class Gandr {
 
     public static <T> T vetor_primeiro(List<T> v) {
         if (v.isEmpty()) {
-            throw new ErroDeIndice("primeiro de um vetor vazio");
+            throw vazia("primeiro");
         }
         return v.get(0);
     }
 
     public static <T> T vetor_ultimo(List<T> v) {
         if (v.isEmpty()) {
-            throw new ErroDeIndice("último de um vetor vazio");
+            throw vazia("ultimo");
         }
         return v.get(v.size() - 1);
     }
@@ -7963,28 +8355,38 @@ public final class Gandr {
         return somar(v);
     }
 
+    public static Object vetor_somar(Object v) {
+        return somar(v);
+    }
+
+    public static double vetor_media(Object v) {
+        if (!(v instanceof List<?> l)) throw errado("esperava vetor", v);
+        if (l.isEmpty()) throw vazia("media");
+        return comoReal(somar(v)) / l.size();
+    }
+
     public static double vetor_somarReais(List<Double> v) {
         return somarReais(v);
     }
 
-    public static <T extends Comparable<? super T>> T vetor_maximo(List<T> v) {
+    public static <T> T vetor_maximo(List<T> v) {
         return maximo(v);
     }
 
-    public static <T extends Comparable<? super T>> T vetor_minimo(List<T> v) {
+    public static <T> T vetor_minimo(List<T> v) {
         return minimo(v);
     }
 
     public static double vetor_media(List<Long> v) {
         if (v.isEmpty()) {
-            throw new ErroAritmetico("média de um vetor vazio");
+            throw vazia("media");
         }
         return (double) somar(v) / v.size();
     }
 
     public static double vetor_mediaReais(List<Double> v) {
         if (v.isEmpty()) {
-            throw new ErroAritmetico("média de um vetor vazio");
+            throw vazia("media");
         }
         return somarReais(v) / v.size();
     }
@@ -8125,7 +8527,7 @@ public final class Gandr {
 
     private static int quantidade(long n, int tamanho, String nome) {
         if (n < 0) {
-            throw new ErroDeValor(nome + ": a quantidade não pode ser negativa, mas é " + n);
+            throw new ErroAritmetico(nome + ": a quantidade não pode ser negativa, mas é " + n);
         }
         return (int) Math.min(n, tamanho);
     }
@@ -8202,25 +8604,34 @@ public final class Gandr {
         for (T x : v) {
             K k = chave.apply(x);
             if (d.containsKey(k)) {
-                throw new ErroDeValor("paraDicionário: a chave `" + texto(k) + "` aparece mais de uma vez");
+                throw new ErroAritmetico("paraDicionário: a chave `" + texto(k) + "` aparece mais de uma vez");
             }
             d.put(k, valor.apply(x));
         }
         return d;
     }
 
+    private static int positivo(long n, String oQue) {
+        if (n <= 0) {
+            throw new ErroAritmetico(oQue + " precisa ser maior que zero, mas é " + n);
+        }
+        return (int) Math.min(n, Integer.MAX_VALUE);
+    }
+
     public static <T> List<List<T>> vetor_janelas(List<T> v, long n) {
+        int k = positivo(n, "o tamanho da janela");
         List<List<T>> r = new ArrayList<>();
-        for (int i = 0; i + n <= v.size(); i++) {
-            r.add(new ArrayList<>(v.subList(i, (int) (i + n))));
+        for (int i = 0; i <= v.size() - k; i++) {
+            r.add(new ArrayList<>(v.subList(i, i + k)));
         }
         return r;
     }
 
     public static <T> List<List<T>> vetor_pedacos(List<T> v, long n) {
+        int k = positivo(n, "o tamanho do pedaço");
         List<List<T>> r = new ArrayList<>();
-        for (int i = 0; i < v.size(); i += (int) n) {
-            r.add(new ArrayList<>(v.subList(i, (int) Math.min(v.size(), i + n))));
+        for (int i = 0; i < v.size(); i += Math.min(k, v.size())) {
+            r.add(new ArrayList<>(v.subList(i, Math.min(v.size() - i, k) + i)));
         }
         return r;
     }
@@ -8251,9 +8662,12 @@ public final class Gandr {
 
     @SafeVarargs
     public static <T> List<T> vetor_encaixar(List<T> v, long inicio, long quantidade, T... novos) {
+        if (quantidade < 0) {
+            throw new ErroAritmetico("encaixar: quantidade negativa (" + quantidade + ")");
+        }
         int n = v.size();
         int a = limite(n, inicio, 0);
-        int b = (int) Math.min(n, a + Math.max(0, quantidade));
+        int b = (int) Math.min(n, a + Math.min(n, quantidade));
         List<T> removidos = new ArrayList<>(v.subList(a, b));
         v.subList(a, b).clear();
         v.addAll(a, Arrays.asList(novos));
@@ -8380,7 +8794,15 @@ public final class Gandr {
     }
 
     public static <T> void conjunto_adicionar(Set<T> c, T item) {
-        c.add(item);
+        c.add(fixo(item, " não pode entrar num conjunto "));
+    }
+
+    /** Um real e as coleções mudam ou não têm igualdade exata: não servem de chave. */
+    static <T> T fixo(T x, String motivo) {
+        if (x instanceof Double || x instanceof Float || x instanceof Collection<?> || x instanceof Map<?, ?>) {
+            throw new ErroDeTipo(tipoDe(x) + motivo + "(só valores que não mudam: números, textos, tuplas, registros)");
+        }
+        return x;
     }
 
     public static <T> boolean conjunto_remover(Set<T> c, Object item) {
@@ -8437,7 +8859,13 @@ public final class Gandr {
     }
 
     private static Regex comoRegex(Object e) {
-        return e instanceof Regex r ? r : new Regex((String) e, "");
+        if (e instanceof Regex r) {
+            return r;
+        }
+        if (!(e instanceof String s)) {
+            throw errado("esperava uma expressão regular (regex) ou um texto com o padrão", e);
+        }
+        return new Regex(s, "");
     }
 
     public static boolean regex_corresponde(Regex r, String alvo) {
@@ -8464,7 +8892,11 @@ public final class Gandr {
         return regex_substituirTodos(r, alvo, (Object) novo);
     }
 
+    @SuppressWarnings("unchecked")
     public static String regex_substituirTodos(Regex r, String alvo, Object novo) {
+        if (!(novo instanceof String || novo instanceof Function<?, ?>)) {
+            throw errado("o substituto precisa ser um texto ou uma função", novo);
+        }
         java.util.regex.Matcher m = r.p.matcher(alvo);
         StringBuilder s = new StringBuilder();
         while (m.find()) {
@@ -8498,7 +8930,7 @@ public final class Gandr {
                         g = g * 10 + (modelo.charAt(j) - '0');
                         j++;
                     }
-                    if (j == i + 1) throw new ErroDeValor("$" + d + " se refere a um grupo que não existe");
+                    if (j == i + 1) throw new Erro("expressão regular inválida: $" + d + " se refere a um grupo que não existe");
                     String v = m.group(g);
                     s.append(v == null ? "" : v);
                     i = j;
@@ -8514,7 +8946,7 @@ public final class Gandr {
                         } else if (regex_nomes(r).contains(nome)) {
                             v = m.group(nome);
                         } else {
-                            throw new ErroDeValor("não existe grupo chamado `" + nome + "` para $" + d + nome
+                            throw new Erro("expressão regular inválida: não existe grupo chamado `" + nome + "` para $" + d + nome
                                 + (d == '{' ? '}' : '>'));
                         }
                         s.append(v == null ? "" : v);
@@ -8570,10 +9002,21 @@ public final class Gandr {
         if (qual == null) {
             return c.texto;
         }
-        if (qual instanceof Number n) {
-            return n.intValue() == 0 ? c.texto : c.grupos.get(n.intValue() - 1);
+        if (qual instanceof String nome) {
+            if (!c.nomeados.containsKey(nome)) {
+                throw new ErroDeChave("não existe grupo chamado " + aspas(nome));
+            }
+            return c.nomeados.get(nome);
         }
-        return c.nomeados.get((String) qual);
+        if (!(qual instanceof Long || qual instanceof Integer)) {
+            throw errado("o grupo é escolhido por número ou por nome", qual);
+        }
+        long k = ((Number) qual).longValue();
+        int n = c.grupos.size();
+        if (k < 0 || k > n) {
+            throw new ErroDeIndice("a expressão tem " + n + " grupo" + (n == 1 ? "" : "s") + "; o grupo " + k + " não existe");
+        }
+        return k == 0 ? c.texto : c.grupos.get((int) k - 1);
     }
 
     public static List<String> correspondencia_grupos(Correspondencia c) {
@@ -10119,7 +10562,11 @@ public final class Gandr {
     }
 
     public static String formatos_milhares(long n) {
-        String s = Long.toString(Math.abs(n));
+        return (n < 0 ? "-" : "") + milhares(Long.toString(n).replace("-", ""));
+    }
+
+    /** Os algarismos de um número sem sinal, de três em três: 1234567 é 1.234.567. */
+    private static String milhares(String s) {
         StringBuilder r = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
             if (i > 0 && (s.length() - i) % 3 == 0) {
@@ -10127,13 +10574,22 @@ public final class Gandr {
             }
             r.append(s.charAt(i));
         }
-        return (n < 0 ? "-" : "") + r;
+        return r.toString();
+    }
+
+    /** O número como se escreve no Brasil: 1234.5 com duas casas é 1.234,50. */
+    private static String reaisBr(double x, int casas) {
+        if (!Double.isFinite(x)) {
+            return texto(x);
+        }
+        String s = casasFixas(Math.abs(x), casas);
+        int ponto = s.indexOf('.');
+        String r = ponto < 0 ? milhares(s) : milhares(s.substring(0, ponto)) + "," + s.substring(ponto + 1);
+        return x < 0 && r.matches(".*[1-9].*") ? "-" + r : r;
     }
 
     public static String formatos_moeda(double v) {
-        long centavos = Math.round(Math.abs(v) * 100);
-        String r = "R$ " + formatos_milhares(centavos / 100) + "," + String.format("%02d", centavos % 100);
-        return v < 0 ? "-" + r : r;
+        return "R$ " + reaisBr(v, 2);
     }
 
     public static String formatos_porcentagem(double v) {
@@ -10141,14 +10597,20 @@ public final class Gandr {
     }
 
     public static String formatos_porcentagem(double v, Long casas) {
-        String s = casas(v * 100, casas == null ? 1 : casas);
-        return s.replace('.', ',') + "%";
+        double x = v * 100.0;
+        String s = casas == null ? texto(x).replace('.', ',') : reaisBr(x, (int) Math.max(0, Math.min(15, casas)));
+        return (s.endsWith(",0") ? s.substring(0, s.length() - 2) : s) + "%";
     }
 
     // ----- valores do tipo `qualquer` ---------------------------------------------
 
     private static String nomeDoMembro(String n) {
         return n.endsWith("_") ? n.substring(0, n.length() - 1) : n;
+    }
+
+    /** A classe do objeto; para uma classe guardada num valor, ela mesma. */
+    private static Class<?> classeDe(Object alvo) {
+        return alvo instanceof Class<?> c ? c : alvo.getClass();
     }
 
     private static java.lang.reflect.Field campoDaClasse(Class<?> c, String nome) {
@@ -10176,23 +10638,27 @@ public final class Gandr {
         if (alvo instanceof Nativo n) {
             return new ErroDeTipo(n.tipoGandr() + " não tem o método `" + nomeDoMembro(nome) + "`");
         }
-        return new Erro(nomeDe(alvo.getClass()) + " não tem o membro `" + nomeDoMembro(nome) + "`");
+        String dono = alvo instanceof Class<?> c ? "a classe " + nomeDe(c) : tipoDe(alvo);
+        return new Erro(dono + " não tem o membro `" + nomeDoMembro(nome) + "`");
     }
 
     /** `alvo.nome` quando `alvo` é do tipo `qualquer`: confere `privado` e `protegido` na execução. */
     public static Object campo(Object alvo, String nome, Class<?> quem) {
-        if (alvo == null) throw new ErroDeNulo("acesso a `" + nomeDoMembro(nome) + "` num valor nulo");
+        if (alvo == null) throw new ErroDeNulo("o valor é nulo; não dá para ler `" + nomeDoMembro(nome) + "`");
         if (alvo instanceof Map<?, ?> m && m.containsKey(nome)) return m.get(nome);
-        java.lang.reflect.Field f = campoDaClasse(alvo.getClass(), nome);
+        java.lang.reflect.Field f = campoDaClasse(classeDe(alvo), nome);
         try {
             if (f != null) {
-                conferirAcesso(f.getModifiers(), f.getDeclaringClass(), quem, nome);
+                // o Java guarda os campos de um registro como privados
+                if (!f.getDeclaringClass().isRecord()) {
+                    conferirAcesso(f.getModifiers(), f.getDeclaringClass(), quem, nome);
+                }
                 f.setAccessible(true);
                 return f.get(alvo);
             }
             String cap = Character.toUpperCase(nome.charAt(0)) + nome.substring(1);
             for (String m : new String[] {nome, "get" + cap}) {
-                java.lang.reflect.Method mt = metodoSemArgumentos(alvo.getClass(), m);
+                java.lang.reflect.Method mt = metodoSemArgumentos(classeDe(alvo), m);
                 if (mt != null) {
                     conferirAcesso(mt.getModifiers(), mt.getDeclaringClass(), quem, nome);
                     mt.setAccessible(true);
@@ -10228,16 +10694,19 @@ public final class Gandr {
     /** `alvo.nome = valor` quando `alvo` é do tipo `qualquer`. */
     public static void definirCampo(Object alvo, String nome, Object valor, Class<?> quem) {
         if (alvo == null) throw new ErroDeNulo("acesso a `" + nomeDoMembro(nome) + "` num valor nulo");
-        java.lang.reflect.Field f = campoDaClasse(alvo.getClass(), nome);
+        java.lang.reflect.Field f = campoDaClasse(classeDe(alvo), nome);
         try {
             if (f != null) {
+                if (f.getDeclaringClass().isRecord()) {
+                    throw new ErroDeTipo("os campos de um registro não mudam (`" + nomeDoMembro(nome) + "`)");
+                }
                 conferirAcesso(f.getModifiers(), f.getDeclaringClass(), quem, nome);
                 f.setAccessible(true);
                 f.set(alvo, converterPara(f.getType(), valor));
                 return;
             }
             String cap = Character.toUpperCase(nome.charAt(0)) + nome.substring(1);
-            for (Class<?> k = alvo.getClass(); k != null && k != Object.class; k = k.getSuperclass()) {
+            for (Class<?> k = classeDe(alvo); k != null && k != Object.class; k = k.getSuperclass()) {
                 for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
                     if (m.getName().equals("set" + cap) && m.getParameterCount() == 1) {
                         conferirAcesso(m.getModifiers(), k, quem, nome);
@@ -10257,9 +10726,9 @@ public final class Gandr {
 
     /** `alvo.nome(argumentos)` quando `alvo` é do tipo `qualquer`. */
     public static Object chamar(Object alvo, String nome, Class<?> quem, Object... args) {
-        if (alvo == null) throw new ErroDeNulo("chamada de `" + nomeDoMembro(nome) + "` num valor nulo");
+        if (alvo == null) throw new ErroDeNulo("o valor é nulo; não dá para chamar `" + nomeDoMembro(nome) + "`");
         java.lang.reflect.Method achado = null;
-        for (Class<?> k = alvo.getClass(); k != null && achado == null; k = k.getSuperclass()) {
+        for (Class<?> k = classeDe(alvo); k != null && achado == null; k = k.getSuperclass()) {
             for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
                 if (m.getName().equals(nome) && aceita(m.getParameterTypes(), m.isVarArgs(), args)) {
                     achado = m;
@@ -10283,7 +10752,12 @@ public final class Gandr {
                 // não é um campo com função
             }
             if (f != null) return chamarValor(f, args);
-            throw semMembro(alvo, nome);
+            for (Method m : alvo.getClass().getMethods()) {
+                if (!m.getName().equals(nome)) continue;
+                String tipos = Arrays.stream(args).map(Gandr::nomeTipo).collect(Collectors.joining(", "));
+                throw new ErroDeTipo("`" + nomeDoMembro(nome) + "` não aceita (" + tipos + ")");
+            }
+            throw new ErroDeTipo(nomeTipo(alvo) + " não tem o método `" + nomeDoMembro(nome) + "`");
         }
         conferirAcesso(achado.getModifiers(), achado.getDeclaringClass(), quem, nome);
         try {
@@ -10302,29 +10776,79 @@ public final class Gandr {
      */
     public static Object metodoAberto(Object alvo, String nome, Object... args) {
         if (args == null) args = new Object[] { null };
-        if (alvo == null) throw new ErroDeNulo("chamada de `" + nome + "` num valor nulo");
-        String quero = texto_semAcentos(tipoDe(alvo)) + "_" + texto_semAcentos(nome);
-        for (Method m : Gandr.class.getMethods()) {
-            if (!m.getName().equals(quero) || !java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
-            Object[] todos = new Object[args.length + 1];
-            todos[0] = alvo;
-            System.arraycopy(args, 0, todos, 1, args.length);
-            if (!aceita(m.getParameterTypes(), m.isVarArgs(), todos)) continue;
-            try {
-                return m.invoke(null, ajustar(m.getParameterTypes(), m.isVarArgs(), todos));
-            } catch (IllegalAccessException e) {
-                throw new Erro(e.getMessage());
-            } catch (java.lang.reflect.InvocationTargetException e) {
-                throw relancar(e);
-            }
-        }
+        if (alvo == null) throw new ErroDeNulo("o valor é nulo; não dá para chamar `" + nome + "`");
+        Object[] todos = new Object[args.length + 1];
+        todos[0] = alvo;
+        System.arraycopy(args, 0, todos, 1, args.length);
+        Method m = doApoio(texto_semAcentos(tipoDe(alvo)) + "_" + texto_semAcentos(nome), todos);
         // um objeto de classe: o método dele mesmo
-        return chamar(alvo, nome, Gandr.class, args);
+        return m == null ? chamar(alvo, nome, Gandr.class, args) : invocar(m, todos);
+    }
+
+    /** Uma função da biblioteca guardada num valor sem tipo no programa (`var f = somar`). */
+    public static FuncaoLivre nativa(String nome) {
+        return args -> {
+            Method m = doApoio(nome.equals("escreva") ? "escrevaTudo" : nome, args);
+            if (m == null) {
+                throw new ErroDeTipo("`" + nome + "` não aceita " + args.length + " argumento(s) desses tipos");
+            }
+            return invocar(m, args);
+        };
+    }
+
+    /** O mesmo, para um lugar que já diz os tipos (`linhas.mapear(somar)` com linhas de reais). */
+    @SuppressWarnings("unchecked")
+    public static <A, R> Function<A, R> nativa1(String nome) {
+        FuncaoLivre f = nativa(nome);
+        return x -> (R) f.chamar(x);
+    }
+
+    public static void escrevaTudo(Object... v) {
+        System.out.println(Arrays.stream(v).map(Gandr::texto).collect(Collectors.joining(" ")));
+    }
+
+    private static Map<String, List<Method>> apoio;
+
+    /** A função do apoio com este nome que aceita os argumentos. Uma que recebe `Object` tem a vez. */
+    private static Method doApoio(String nome, Object[] args) {
+        if (apoio == null) {
+            Map<String, List<Method>> m = new HashMap<>();
+            for (Method f : Gandr.class.getMethods()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
+                    m.computeIfAbsent(f.getName(), k -> new ArrayList<>()).add(f);
+                }
+            }
+            for (List<Method> l : m.values()) {
+                l.sort(Comparator.comparing((Method f) -> f.isVarArgs())
+                        .thenComparing(f -> f.getParameterCount() > 0 && f.getParameterTypes()[0] != Object.class)
+                        .thenComparing(f -> f.toString()));
+            }
+            apoio = m;
+        }
+        for (Method f : apoio.getOrDefault(nome, List.of())) {
+            if (aceita(f.getParameterTypes(), f.isVarArgs(), args)) return f;
+        }
+        return null;
+    }
+
+    private static Object invocar(Method m, Object[] args) {
+        try {
+            return m.invoke(null, ajustar(m.getParameterTypes(), m.isVarArgs(), args));
+        } catch (IllegalAccessException e) {
+            throw new Erro(e.getMessage());
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw relancar(e);
+        }
     }
 
     /** Chama um valor de função guardado num `qualquer`. */
     @SuppressWarnings("unchecked")
     public static Object chamarValor(Object f, Object... args) {
+        if (f == null) throw new ErroDeNulo("chamada de um valor nulo");
+        if (f instanceof Class<?> c) return criar(c, args);
+        if (f instanceof FuncaoLivre g) return g.chamar(args);
+        if (temOperador(f, "chamar", args.length)) return chamar(f, "chamar", Gandr.class, args);
+        if (!ehFuncao(f)) throw new ErroDeTipo(nomeTipo(f) + " não é uma função");
         if (f instanceof Supplier<?> s && args.length == 0) return s.get();
         if (f instanceof Runnable r && args.length == 0) {
             r.run();
@@ -10359,7 +10883,7 @@ public final class Gandr {
                 }
             }
         }
-        throw new ErroDeTipo("o valor não é uma função que aceite " + args.length + " argumento(s)");
+        throw new ErroDeTipo("a função não aceita " + args.length + " argumento(s) desses tipos");
     }
 
     private static boolean aceita(Class<?>[] ps, boolean varargs, Object[] args) {
@@ -10381,7 +10905,20 @@ public final class Gandr {
         if (p == double.class || p == float.class) return a instanceof Number;
         if (p == boolean.class) return a instanceof Boolean;
         if (p == char.class) return a instanceof Character;
-        return p.isInstance(a) || (p == Double.class && a instanceof Long);
+        return p.isInstance(a) || (p == Double.class && a instanceof Long) || outraForma(p, a) != null;
+    }
+
+    /**
+     * A função `f` na forma que o apoio pede: `v.paraCada(x => x * 2)` com `v` sem tipo traz uma
+     * função que devolve um valor, e `v.mapear(somar)` traz uma da biblioteca. Nulo se não serve.
+     */
+    private static Object outraForma(Class<?> p, Object f) {
+        boolean livre = f instanceof FuncaoLivre;
+        if (p == Consumer.class && (livre || f instanceof Function<?, ?>)) return (Consumer<Object>) x -> chamarValor(f, x);
+        if (p == Function.class && (livre || f instanceof Consumer<?>)) return (Function<Object, Object>) x -> chamarValor(f, x);
+        if (p == BiFunction.class && livre) return (BiFunction<Object, Object, Object>) (x, y) -> chamarValor(f, x, y);
+        if (p == Supplier.class && livre) return (Supplier<Object>) () -> chamarValor(f);
+        return null;
     }
 
     private static Object[] ajustar(Class<?>[] ps, boolean varargs, Object[] args) {
@@ -10410,104 +10947,257 @@ public final class Gandr {
         if (p == int.class && v instanceof Number n) return n.intValue();
         if (p == short.class && v instanceof Number n) return n.shortValue();
         if (p == byte.class && v instanceof Number n) return n.byteValue();
-        return v;
+        Object f = p.isInstance(v) ? null : outraForma(p, v);
+        return f == null ? v : f;
     }
 
     /** Um `qualquer` usado onde se espera um real. */
     public static double comoReal(Object v) {
         if (v instanceof Number n) return n.doubleValue();
-        throw new ErroDeTipo("esperava um número e veio " + tipoDe(v));
+        throw errado("esperava número", v);
+    }
+
+    /** O inteiro vira real; o nulo e os outros valores ficam como estão. */
+    public static Double realOuNulo(Object v) {
+        if (v instanceof Long || v instanceof Integer) return ((Number) v).doubleValue();
+        if (v == null || v instanceof Double) return (Double) v;
+        throw errado("esperava número", v);
+    }
+
+    /** O valor passado pela conversão, calculado uma vez só. */
+    public static <T, R> R converter(T v, Function<? super T, ? extends R> f) {
+        return f.apply(v);
+    }
+
+    /** Os argumentos de `de` em diante, para o parâmetro variádico de uma função. */
+    public static <T> List<T> resto(Object[] a, int de, Function<Object, ? extends T> f) {
+        List<T> r = new ArrayList<>();
+        for (int i = de; i < a.length; i++) r.add(f.apply(a[i]));
+        return r;
+    }
+
+    /** Um objeto da classe guardada num valor (`var c = Ponto; c(1, 2)`). */
+    public static <T> T criar(Class<T> c, Object... args) {
+        for (java.lang.reflect.Constructor<?> k : c.getDeclaredConstructors()) {
+            if (!aceita(k.getParameterTypes(), k.isVarArgs(), args)) continue;
+            try {
+                k.setAccessible(true);
+                return c.cast(k.newInstance(ajustar(k.getParameterTypes(), k.isVarArgs(), args)));
+            } catch (InstantiationException | IllegalAccessException e) {
+                throw new Erro(e.getMessage());
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw relancar(e);
+            }
+        }
+        if (Arrays.stream(c.getDeclaredConstructors()).allMatch(k -> k.getParameterCount() == 0)) {
+            throw new ErroDeTipo("a classe " + nomeDe(c) + " não tem construtor, então não recebe argumentos");
+        }
+        throw new ErroDeTipo("a classe " + nomeDe(c) + " não tem construtor que aceite " + args.length + " argumento(s)");
+    }
+
+    /** Um `qualquer` usado como chave de dicionário ou item de conjunto. */
+    private static Object comoChave(Object v) {
+        if (v instanceof Double || v instanceof BigInteger || v instanceof BigDecimal || v instanceof Collection<?>
+            || v instanceof Map<?, ?> || v instanceof Class<?> || ehFuncao(v)) {
+            throw new ErroDeTipo(nomeTipo(v) + " não pode ser chave de dicionário");
+        }
+        return v;
     }
 
     /** Um `qualquer` usado onde se espera um inteiro. */
     public static long comoInteiro(Object v) {
         if (v instanceof Double d) {
-            if (d != Math.floor(d)) throw new ErroDeTipo("esperava um inteiro e veio o real " + texto(d));
+            if (d != Math.floor(d)) throw errado("esperava inteiro", v);
             return d.longValue();
         }
         if (v instanceof Number n) return n.longValue();
-        throw new ErroDeTipo("esperava um inteiro e veio " + tipoDe(v));
+        throw errado("esperava inteiro", v);
     }
 
     /** Um `qualquer` usado onde se espera um lógico. */
     public static boolean comoLogico(Object v) {
         if (v instanceof Boolean b) return b;
-        throw new ErroDeTipo("esperava um lógico e veio " + tipoDe(v));
+        throw errado("esperava lógico", v);
     }
 
     /** Um `qualquer` usado onde se espera um caractere. */
     public static char comoCaractere(Object v) {
         if (v instanceof Character c) return c;
-        throw new ErroDeTipo("esperava um caractere e veio " + tipoDe(v));
+        throw errado("esperava caractere", v);
     }
 
     private static boolean inteiroDinamico(Object v) {
         return v instanceof Long || v instanceof Integer || v instanceof Short || v instanceof Byte;
     }
 
-    /** Operação aritmética entre valores do tipo `qualquer`. */
+    /** O nome do tipo nas mensagens das contas e das comparações. */
+    static String nomeTipo(Object v) {
+        if (v instanceof Class<?>) return "classe";
+        return doPrograma(v) ? "objeto" : tipoDe(v);
+    }
+
+    /** Um objeto, um registro ou um valor de enumeração das classes do programa. */
+    private static boolean doPrograma(Object v) {
+        return v != null && !(v instanceof Nativo) && !(v instanceof Class<?>)
+            && tipoDe(v).equals(nomeDe(v.getClass()));
+    }
+
+    /** A classe de `a` redefine o operador que a tradução chama de `nome`. */
+    private static boolean temOperador(Object a, String nome, int parametros) {
+        if (!doPrograma(a)) return false;
+        for (Class<?> k = a.getClass(); k != null && k != Object.class; k = k.getSuperclass()) {
+            for (Method m : k.getDeclaredMethods()) {
+                if (m.getName().equals(nome) && m.getParameterCount() == parametros) return true;
+            }
+        }
+        return false;
+    }
+
+    private static String nomeDoOperador(String op) {
+        return switch (op) {
+            case "+" -> "somar";
+            case "-" -> "subtrair";
+            case "*" -> "multiplicar";
+            case "/" -> "dividir";
+            case "\\" -> "dividirInteiro";
+            case "%" -> "resto";
+            case "**" -> "elevar";
+            default -> "";
+        };
+    }
+
+    /** Operação entre valores do tipo `qualquer`, com as regras e as mensagens do Gandr. */
     public static Object operar(String op, Object a, Object b) {
-        if (op.equals("+") && (a instanceof String || b instanceof String)) return texto(a) + texto(b);
-        if (op.equals("+") && a instanceof List<?> x && b instanceof List<?> y) {
+        if (temOperador(a, nomeDoOperador(op), 1)) return chamar(a, nomeDoOperador(op), a.getClass(), b);
+        boolean na = inteiroDinamico(a), nb = inteiroDinamico(b);
+        if (na && nb) return operar(op, ((Number) a).longValue(), ((Number) b).longValue());
+        boolean ga = a instanceof BigInteger, gb = b instanceof BigInteger;
+        if (a instanceof BigDecimal || b instanceof BigDecimal) {
+            boolean da = na || ga || a instanceof BigDecimal;
+            if (op.equals("**") && da && nb) return decPotencia(decimal(a), ((Number) b).longValue());
+            if (da && (nb || gb || b instanceof BigDecimal) && !op.equals("**")) {
+                return operar(op, decimal(a), decimal(b));
+            }
+        } else if ((ga || gb) && (ga || na) && (gb || nb)) {
+            return operar(op, inteiroGrande(a), inteiroGrande(b));
+        } else if ((na || a instanceof Double) && (nb || b instanceof Double)) {
+            double x = ((Number) a).doubleValue();
+            double y = ((Number) b).doubleValue();
+            switch (op) {
+                case "+": return x + y;
+                case "-": return x - y;
+                case "*": return x * y;
+                case "/": return dividir(x, y);
+                case "%": return resto(x, y);
+                case "**": return Math.pow(x, y);
+                default: // os de bits e `\` são só para inteiros
+            }
+        } else if (op.equals("+") && a instanceof String x && b instanceof String y) {
+            return x + y;
+        } else if (op.equals("+") && a instanceof List<?> x && b instanceof List<?> y) {
             List<Object> r = new ArrayList<>(x);
             r.addAll(y);
             return r;
         }
-        if (a instanceof BigInteger || b instanceof BigInteger) {
-            if (!(a instanceof Double) && !(b instanceof Double)) {
-                BigInteger x = a instanceof BigInteger g ? g : BigInteger.valueOf(((Number) a).longValue());
-                BigInteger y = b instanceof BigInteger g ? g : BigInteger.valueOf(((Number) b).longValue());
-                return switch (op) {
-                    case "+" -> x.add(y);
-                    case "-" -> x.subtract(y);
-                    case "*" -> x.multiply(y);
-                    case "/" -> x.divide(y);
-                    case "%" -> x.mod(y);
-                    default -> throw new ErroDeTipo("operador `" + op + "` não se aplica a inteiros grandes");
-                };
+        throw new ErroDeTipo("o operador `" + op + "` não funciona entre " + nomeTipo(a) + " e " + nomeTipo(b));
+    }
+
+    private static long operar(String op, long a, long b) {
+        return switch (op) {
+            case "+" -> Math.addExact(a, b);
+            case "-" -> Math.subtractExact(a, b);
+            case "*" -> Math.multiplyExact(a, b);
+            case "/", "\\" -> a / b;
+            case "%" -> a % b;
+            case "**" -> potencia(a, b);
+            case "&" -> a & b;
+            case "|" -> a | b;
+            case "^" -> a ^ b;
+            case "<<" -> deslocarEsquerda(a, b);
+            default -> deslocarDireita(a, b);
+        };
+    }
+
+    private static BigInteger operar(String op, BigInteger a, BigInteger b) {
+        return switch (op) {
+            case "+" -> a.add(b);
+            case "-" -> a.subtract(b);
+            case "*" -> a.multiply(b);
+            case "/", "\\" -> a.divide(b);
+            case "%" -> a.remainder(b);
+            case "**" -> {
+                if (b.signum() < 0) throw new ErroAritmetico("expoente negativo em potência de inteiros");
+                yield a.pow(b.intValueExact());
             }
+            default -> throw new ErroDeTipo("o operador `" + op + "` não funciona com inteiroGrande");
+        };
+    }
+
+    private static BigDecimal operar(String op, BigDecimal a, BigDecimal b) {
+        return switch (op) {
+            case "+" -> decSomar(a, b);
+            case "-" -> decSubtrair(a, b);
+            case "*" -> decMultiplicar(a, b);
+            case "/" -> decDividir(a, b);
+            case "%" -> decResto(a, b);
+            default -> throw new ErroDeTipo("o operador `" + op + "` não funciona com decimal");
+        };
+    }
+
+    /** `a / b` entre reais: dividir por zero é erro, e não infinito. */
+    public static double dividir(double a, double b) {
+        if (b == 0) throw new ErroAritmetico("divisão por zero");
+        return a / b;
+    }
+
+    /** `a << b`, com `b` de 0 a 63. */
+    public static long deslocarEsquerda(long a, long b) {
+        return a << casasDeBits(b);
+    }
+
+    /** `a >> b`, com `b` de 0 a 63. */
+    public static long deslocarDireita(long a, long b) {
+        return a >> casasDeBits(b);
+    }
+
+    private static int casasDeBits(long n) {
+        if (n < 0 || n > 63) {
+            throw new ErroAritmetico("não dá para deslocar " + n + " casas: o inteiro tem 64 bits");
         }
-        if (inteiroDinamico(a) && inteiroDinamico(b)) {
-            long x = ((Number) a).longValue();
-            long y = ((Number) b).longValue();
-            return switch (op) {
-                case "+" -> Math.addExact(x, y);
-                case "-" -> Math.subtractExact(x, y);
-                case "*" -> Math.multiplyExact(x, y);
-                case "/" -> {
-                    if (y == 0) throw new ErroAritmetico("divisão por zero");
-                    yield Math.floorDiv(x, y);
-                }
-                case "%" -> {
-                    if (y == 0) throw new ErroAritmetico("divisão por zero");
-                    yield Math.floorMod(x, y);
-                }
-                case "&" -> x & y;
-                case "|" -> x | y;
-                case "^" -> x ^ y;
-                case "<<" -> x << y;
-                case ">>" -> x >> y;
-                default -> throw new ErroDeTipo("operador `" + op + "` não se aplica");
-            };
-        }
-        if (a instanceof Number na && b instanceof Number nb) {
-            double x = na.doubleValue();
-            double y = nb.doubleValue();
-            return switch (op) {
-                case "+" -> x + y;
-                case "-" -> x - y;
-                case "*" -> x * y;
-                case "/" -> x / y;
-                case "%" -> x % y;
-                default -> throw new ErroDeTipo("operador `" + op + "` não se aplica a reais");
-            };
-        }
-        throw new ErroDeTipo("operador `" + op + "` não se aplica a " + tipoDe(a) + " e " + tipoDe(b));
+        return (int) n;
+    }
+
+    /** `-v` de um `qualquer`. */
+    public static Object negar(Object v) {
+        if (inteiroDinamico(v)) return Math.negateExact(((Number) v).longValue());
+        if (v instanceof Double d) return -d;
+        if (v instanceof BigInteger g) return g.negate();
+        if (v instanceof BigDecimal d) return d.negate();
+        if (temOperador(v, "negar", 0)) return chamar(v, "negar", v.getClass());
+        if (doPrograma(v)) throw new ErroDeTipo("a classe " + tipoDe(v) + " não define `operador -` (unário)");
+        throw new ErroDeTipo("não dá para negar " + nomeTipo(v));
+    }
+
+    /** `nao v` de um `qualquer`. */
+    public static boolean nao(Object v) {
+        if (v instanceof Boolean b) return !b;
+        throw new ErroDeTipo("`nao` precisa de lógico, mas recebeu " + nomeTipo(v));
+    }
+
+    /** `~v` de um `qualquer`. */
+    public static long inverterBits(Object v) {
+        if (inteiroDinamico(v)) return ~((Number) v).longValue();
+        throw new ErroDeTipo("`~` precisa de inteiro, mas recebeu " + nomeTipo(v));
+    }
+
+    /** Uma condição sem tipo declarado: só `falso` é falso. */
+    public static boolean vale(Object v) {
+        return !Boolean.FALSE.equals(v);
     }
 
     /** Comparação entre valores do tipo `qualquer`. */
     public static boolean compararDinamico(String op, Object a, Object b) {
-        int c = ORDEM.compare(a, b);
+        int c = compararValores(a, b, Gandr::nomeTipo);
         return switch (op) {
             case "<" -> c < 0;
             case "<=" -> c <= 0;
@@ -12567,6 +13257,12 @@ public final class Gandr {
         throw new ErroDeTipo("`...` espalha um vetor, mas recebeu " + tipoDe(v));
     }
 
+    /** Uma função: `x -> ...`, `Programa::f` (o Java cria uma classe escondida para elas) ou uma do apoio. */
+    private static boolean ehFuncao(Object v) {
+        return v != null && v.getClass().isHidden() || v instanceof Function<?, ?> || v instanceof Supplier<?>
+            || v instanceof Runnable || v instanceof Consumer<?> || v instanceof BiFunction<?, ?, ?>;
+    }
+
     public static String tipoDe(Object v) {
         if (v == null) return "nulo";
         if (v instanceof Nativo n) return n.tipoGandr();
@@ -12584,8 +13280,8 @@ public final class Gandr {
         if (v instanceof Intervalo) return "intervalo";
         if (v instanceof Regex) return "regex";
         if (v instanceof Correspondencia) return "correspondência";
-        if (v instanceof Function<?, ?> || v instanceof Supplier<?> || v instanceof Runnable
-            || v instanceof Consumer<?> || v instanceof BiFunction<?, ?, ?>) return "função";
+        if (v instanceof Class<?>) return "classe";
+        if (ehFuncao(v)) return "função";
         // as exceções da própria plataforma têm no Gandr o nome do erro que as pega
         if (v instanceof IndexOutOfBoundsException) return "ErroDeIndice";
         if (v instanceof ArithmeticException) return "ErroAritmetico";
@@ -12666,6 +13362,12 @@ public final class Gandr {
                 return "posição " + i + " fora dos limites: " + faixa;
             }
         }
+        if (e instanceof ClassCastException) {
+            java.util.regex.Matcher r = OUTRA_CLASSE.matcher(m);
+            if (r.find()) {
+                return "esperava " + nomeNoGandr(r.group(2)) + ", mas recebeu " + nomeNoGandr(r.group(1));
+            }
+        }
         if (e instanceof ArithmeticException && m.contains("by zero")) {
             return "divisão por zero";
         }
@@ -12673,6 +13375,30 @@ public final class Gandr {
             return "estouro de inteiro: o resultado não cabe em 64 bits";
         }
         return m;
+    }
+
+    private static final java.util.regex.Pattern OUTRA_CLASSE =
+        java.util.regex.Pattern.compile("class (\\S+) cannot be cast to class (\\S+)");
+
+    /** O nome que uma classe do Java tem no Gandr (`java.lang.Long` é `inteiro`). */
+    private static String nomeNoGandr(String classe) {
+        String n = classe.substring(Math.max(classe.lastIndexOf('.'), classe.lastIndexOf('$')) + 1);
+        return switch (n) {
+            case "Long", "Integer" -> "inteiro";
+            case "Double" -> "real";
+            case "String" -> "texto";
+            case "Character" -> "caractere";
+            case "Boolean" -> "lógico";
+            case "BigInteger" -> "inteiroGrande";
+            case "BigDecimal" -> "decimal";
+            case "List", "ArrayList" -> "vetor";
+            case "Map", "LinkedHashMap" -> "dicionário";
+            case "Set", "LinkedHashSet" -> "conjunto";
+            case "Intervalo" -> "intervalo";
+            case "Class" -> "classe";
+            case "Function", "BiFunction", "Supplier", "Consumer", "BiConsumer", "Runnable" -> "função";
+            default -> n.startsWith("Tupla") ? "tupla" : n;
+        };
     }
 
     /** Aleatório com semente, como `aleatório.semente(n)`. */
@@ -12791,7 +13517,7 @@ public final class Gandr {
                     min = 0;
                 } else {
                     Long d = lerDeslocamento(r);
-                    if (d == null) throw new ErroDeValor("não conheço o fuso horário " + aspas(t));
+                    if (d == null) throw new ErroAritmetico("não conheço o fuso horário " + aspas(t));
                     min = d;
                 }
             }
@@ -12799,7 +13525,7 @@ public final class Gandr {
             throw new ErroDeTipo("o fuso precisa ser um número de horas ou um texto, mas recebeu " + tipoDe(v));
         }
         if (Math.abs(min) > 14 * 60) {
-            throw new ErroDeValor("o fuso " + textoFuso((int) Math.max(-100_000, Math.min(100_000, min)))
+            throw new ErroAritmetico("o fuso " + textoFuso((int) Math.max(-100_000, Math.min(100_000, min)))
                 + " está fora da faixa de UTC-14 a UTC+14");
         }
         return (int) min;
@@ -12969,15 +13695,15 @@ public final class Gandr {
     }
 
     static Data criarData(long ano, long mes, long dia, long h, long mi, long s, int fuso) {
-        if (mes < 1 || mes > 12) throw new ErroDeValor("mês " + mes + " não existe (vai de 1 a 12)");
+        if (mes < 1 || mes > 12) throw new ErroAritmetico("mês " + mes + " não existe (vai de 1 a 12)");
         if (ano < -9999 || ano > 9999) {
-            throw new ErroDeValor("ano " + ano + " fora da faixa aceita (de -9999 a 9999)");
+            throw new ErroAritmetico("ano " + ano + " fora da faixa aceita (de -9999 a 9999)");
         }
         if (dia < 1 || dia > diasNoMes(ano, mes)) {
-            throw new ErroDeValor("o dia " + dia + " não existe em " + MESES[(int) mes - 1] + " de " + ano);
+            throw new ErroAritmetico("o dia " + dia + " não existe em " + MESES[(int) mes - 1] + " de " + ano);
         }
         if (h < 0 || h >= 24 || mi < 0 || mi >= 60 || s < 0 || s >= 60) {
-            throw new ErroDeValor("horário inválido: " + doisDigitos(h) + ":" + doisDigitos(mi) + ":" + doisDigitos(s));
+            throw new ErroAritmetico("horário inválido: " + doisDigitos(h) + ":" + doisDigitos(mi) + ":" + doisDigitos(s));
         }
         long local = ((diasDeData(ano, mes, dia) * 24 + h) * 60 + mi) * 60 + s;
         return new Data((local - fuso * 60L) * 1000, fuso);
@@ -13052,7 +13778,7 @@ public final class Gandr {
         }
         try {
             return criarData(ano, mes, dia, h, mi, s, fuso);
-        } catch (ErroDeValor e) {
+        } catch (ErroAritmetico e) {
             return null;
         }
     }
@@ -13119,14 +13845,14 @@ public final class Gandr {
 
     public static String tempo_nomeDoMes(Object... a) {
         long m = inteiroArg(argumento(a, 0));
-        if (m < 1 || m > 12) throw new ErroDeValor("mês " + m + " não existe (vai de 1 a 12)");
+        if (m < 1 || m > 12) throw new ErroAritmetico("mês " + m + " não existe (vai de 1 a 12)");
         return MESES[(int) m - 1];
     }
 
     public static String tempo_nomeDoDia(Object... a) {
         long d = inteiroArg(argumento(a, 0));
         if (d < 0 || d > 6) {
-            throw new ErroDeValor("dia da semana " + d + " não existe (vai de 0, domingo, a 6, sábado)");
+            throw new ErroAritmetico("dia da semana " + d + " não existe (vai de 0, domingo, a 6, sábado)");
         }
         return DIAS_DA_SEMANA[(int) d];
     }
@@ -13145,7 +13871,7 @@ public final class Gandr {
 
     public static long tempo_diasNoMes(Object... a) {
         long ano = inteiroArg(argumento(a, 0)), m = inteiroArg(argumento(a, 1));
-        if (m < 1 || m > 12) throw new ErroDeValor("mês " + m + " não existe (vai de 1 a 12)");
+        if (m < 1 || m > 12) throw new ErroAritmetico("mês " + m + " não existe (vai de 1 a 12)");
         return diasNoMes(ano, m);
     }
 
@@ -13401,7 +14127,7 @@ public final class Gandr {
 
     /** Aproxima um real por uma fração (frações contínuas, denominador até 10^9). */
     static Fracao fracaoDeReal(double x) {
-        if (!Double.isFinite(x)) throw new ErroDeValor("não dá para escrever " + texto(x) + " como fração");
+        if (!Double.isFinite(x)) throw new ErroAritmetico("não dá para escrever " + texto(x) + " como fração");
         long h0 = 0, h1 = 1, k0 = 1, k1 = 0;
         double r = x;
         for (int i = 0; i < 64; i++) {
@@ -13554,9 +14280,9 @@ public final class Gandr {
 
     static double[] dadosEstat(Object v, int minimo, String funcao) {
         double[] r = numerosEstat(v, "os valores");
-        if (r.length == 0) throw new ErroDeValor("estatística." + funcao + ": a coleção está vazia");
+        if (r.length == 0) throw new ErroAritmetico("estatística." + funcao + ": a coleção está vazia");
         if (r.length < minimo) {
-            throw new ErroDeValor("estatística." + funcao + " precisa de pelo menos " + minimo + " valores, mas recebeu "
+            throw new ErroAritmetico("estatística." + funcao + " precisa de pelo menos " + minimo + " valores, mas recebeu "
                 + r.length);
         }
         return r;
@@ -13565,11 +14291,11 @@ public final class Gandr {
     static double[][] parEstat(Object[] a, int minimo, String funcao) {
         double[] x = numerosEstat(argumento(a, 0), "x"), y = numerosEstat(argumento(a, 1), "y");
         if (x.length != y.length) {
-            throw new ErroDeValor("estatística." + funcao + ": x tem " + x.length + " valores e y tem " + y.length
+            throw new ErroAritmetico("estatística." + funcao + ": x tem " + x.length + " valores e y tem " + y.length
                 + "; precisam ter o mesmo tamanho");
         }
         if (x.length < minimo) {
-            throw new ErroDeValor("estatística." + funcao + " precisa de pelo menos " + minimo
+            throw new ErroAritmetico("estatística." + funcao + " precisa de pelo menos " + minimo
                 + " pares de valores, mas recebeu " + x.length);
         }
         return new double[][] {x, y};
@@ -13603,7 +14329,7 @@ public final class Gandr {
 
     static double varianciaEstat(double[] v, boolean populacao, String funcao) {
         if (!populacao && v.length < 2) {
-            throw new ErroDeValor("estatística." + funcao + " amostral precisa de pelo menos 2 valores (divide por n - 1)");
+            throw new ErroAritmetico("estatística." + funcao + " amostral precisa de pelo menos 2 valores (divide por n - 1)");
         }
         return somaQuadrados(v) / (populacao ? v.length : v.length - 1);
     }
@@ -13623,7 +14349,7 @@ public final class Gandr {
     static double pearson(double[] x, double[] y) {
         double sx = somaQuadrados(x), sy = somaQuadrados(y);
         if (sx == 0 || sy == 0) {
-            throw new ErroDeValor("a correlação não existe quando um dos vetores tem todos os valores iguais");
+            throw new ErroAritmetico("a correlação não existe quando um dos vetores tem todos os valores iguais");
         }
         return Math.max(-1.0, Math.min(1.0, somaProdutos(x, y) / Math.sqrt(sx * sy)));
     }
@@ -13648,7 +14374,7 @@ public final class Gandr {
     /** (inclinação, intercepto, r²) da reta de mínimos quadrados. */
     static double[] regressaoEstat(double[] x, double[] y) {
         double sxx = somaQuadrados(x);
-        if (sxx == 0) throw new ErroDeValor("a regressão precisa de pelo menos dois valores diferentes de x");
+        if (sxx == 0) throw new ErroAritmetico("a regressão precisa de pelo menos dois valores diferentes de x");
         double sxy = somaProdutos(x, y), syy = somaQuadrados(y);
         double b = sxy / sxx;
         double r2 = syy == 0 ? 1.0 : Math.min(sxy * sxy / (sxx * syy), 1.0);
@@ -13720,13 +14446,13 @@ public final class Gandr {
         Object m = argumento(a, i), s = argumento(a, i + 1);
         double mm = m == null ? 0.0 : real(m), ss = s == null ? 1.0 : real(s);
         if (ss <= 0 || !Double.isFinite(ss)) {
-            throw new ErroDeValor("o desvio padrão precisa ser positivo, mas é " + texto(ss));
+            throw new ErroAritmetico("o desvio padrão precisa ser positivo, mas é " + texto(ss));
         }
         return new double[] {mm, ss};
     }
 
     static double probEstat(double p) {
-        if (!(p >= 0 && p <= 1)) throw new ErroDeValor("a probabilidade precisa estar entre 0 e 1, mas é " + texto(p));
+        if (!(p >= 0 && p <= 1)) throw new ErroAritmetico("a probabilidade precisa estar entre 0 e 1, mas é " + texto(p));
         return p;
     }
 
@@ -13752,8 +14478,16 @@ public final class Gandr {
     }
 
     /** x^n com n inteiro, multiplicando como o `powi` do Rust. */
+    /** Como o `powi` do Rust: multiplica, em vez de passar pelo logaritmo. */
     static double potenciaInteira(double x, long n) {
-        return Math.pow(x, n);
+        double r = 1;
+        for (long e = Math.abs(n); e > 0; e >>= 1) {
+            if ((e & 1) == 1) {
+                r *= x;
+            }
+            x *= x;
+        }
+        return n < 0 ? 1 / r : r;
     }
 
     static double poissonEstat(long k, double l) {
@@ -13769,7 +14503,7 @@ public final class Gandr {
     }
 
     static void limiteContagem(long k, String oQue) {
-        if (k > 10_000_000) throw new ErroDeValor(oQue + " grande demais (" + k + ")");
+        if (k > 10_000_000) throw new ErroAritmetico(oQue + " grande demais (" + k + ")");
     }
 
     /** Ordem para contar: números pelo valor, depois textos, depois o resto pelo texto que `escreva` mostra. */
@@ -13798,7 +14532,7 @@ public final class Gandr {
     }
 
     static String porCento(double x) {
-        return String.format(Locale.ROOT, "%.1f%%", x * 100.0).replace('.', ',');
+        return casas(x * 100.0, 1) + "%";
     }
 
     static int largura(String s) {
@@ -13836,7 +14570,7 @@ public final class Gandr {
     }
 
     static String curtoEstat(double x) {
-        double r = Math.round(x * 100.0) / 100.0;
+        double r = arredondar(x, 2L);
         return texto(r == 0 ? 0.0 : r);
     }
 
@@ -13845,14 +14579,14 @@ public final class Gandr {
         int k;
         if (classes != null) {
             if (classes < 1 || classes > 100) {
-                throw new ErroDeValor("o histograma aceita de 1 a 100 classes, mas foram pedidas " + classes);
+                throw new ErroAritmetico("o histograma aceita de 1 a 100 classes, mas foram pedidas " + classes);
             }
             k = (int) (long) classes;
         } else {
             k = (int) Math.ceil(1.0 + Math.log(n) / Math.log(2));
         }
         if (largura < 1 || largura > 200) {
-            throw new ErroDeValor("a largura do histograma precisa ficar entre 1 e 200, mas é " + largura);
+            throw new ErroAritmetico("a largura do histograma precisa ficar entre 1 e 200, mas é " + largura);
         }
         double[] s = ordenadosEstat(v);
         double min = s[0], max = s[n - 1];
@@ -13889,14 +14623,14 @@ public final class Gandr {
         double[] v = dadosEstat(argumento(a, 0), 1, "médiaPonderada");
         double[] p = numerosEstat(argumento(a, 1), "os pesos");
         if (p.length != v.length) {
-            throw new ErroDeValor("há " + v.length + " valores e " + p.length + " pesos; precisam ser a mesma quantidade");
+            throw new ErroAritmetico("há " + v.length + " valores e " + p.length + " pesos; precisam ser a mesma quantidade");
         }
         double total = 0, s = 0;
         for (int i = 0; i < v.length; i++) {
             total += p[i];
             s += v[i] * p[i];
         }
-        if (total == 0) throw new ErroDeValor("a soma dos pesos é zero");
+        if (total == 0) throw new ErroAritmetico("a soma dos pesos é zero");
         return s / total;
     }
 
@@ -13904,7 +14638,7 @@ public final class Gandr {
         double[] v = dadosEstat(argumento(a, 0), 1, "médiaGeométrica");
         double s = 0;
         for (double x : v) {
-            if (x <= 0) throw new ErroDeValor("a média geométrica só vale para valores positivos");
+            if (x <= 0) throw new ErroAritmetico("a média geométrica só vale para valores positivos");
             s += Math.log(x);
         }
         return Math.exp(s / v.length);
@@ -13914,7 +14648,7 @@ public final class Gandr {
         double[] v = dadosEstat(argumento(a, 0), 1, "médiaHarmônica");
         double s = 0;
         for (double x : v) {
-            if (x <= 0) throw new ErroDeValor("a média harmônica só vale para valores positivos");
+            if (x <= 0) throw new ErroAritmetico("a média harmônica só vale para valores positivos");
             s += 1.0 / x;
         }
         return v.length / s;
@@ -13926,7 +14660,7 @@ public final class Gandr {
 
     public static List<Object> estatistica_moda(Object... a) {
         List<Object> v = itensQuaisquer(argumento(a, 0));
-        if (v.isEmpty()) throw new ErroDeValor("estatística.moda: a coleção está vazia");
+        if (v.isEmpty()) throw new ErroAritmetico("estatística.moda: a coleção está vazia");
         List<Object[]> c = contagensEstat(v);
         long maior = 0;
         for (Object[] x : c) maior = Math.max(maior, (Long) x[1]);
@@ -13935,6 +14669,11 @@ public final class Gandr {
             if ((Long) x[1] == maior) r.add(x[0]);
         }
         return r;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static <T> List<T> estatistica_moda(List<T> v) {
+        return (List<T>) estatistica_moda(new Object[] {v});
     }
 
     public static double estatistica_amplitude(Object... a) {
@@ -13978,7 +14717,7 @@ public final class Gandr {
     public static double estatistica_coeficienteDeVariacao(Object... a) {
         double[] v = dadosEstat(argumento(a, 0), 2, "coeficienteDeVariação");
         double m = mediaEstat(v);
-        if (m == 0) throw new ErroDeValor("o coeficiente de variação não existe com média zero");
+        if (m == 0) throw new ErroAritmetico("o coeficiente de variação não existe com média zero");
         return Math.sqrt(varianciaEstat(v, false, "coeficienteDeVariação")) / m;
     }
 
@@ -13990,7 +14729,7 @@ public final class Gandr {
     public static double estatistica_percentil(Object... a) {
         double[] v = dadosEstat(argumento(a, 0), 1, "percentil");
         double p = real(argumento(a, 1));
-        if (!(p >= 0 && p <= 100)) throw new ErroDeValor("o percentil precisa estar entre 0 e 100, mas é " + texto(p));
+        if (!(p >= 0 && p <= 100)) throw new ErroAritmetico("o percentil precisa estar entre 0 e 100, mas é " + texto(p));
         return percentilEstat(ordenadosEstat(v), p);
     }
 
@@ -14006,7 +14745,7 @@ public final class Gandr {
 
     public static List<Object> estatistica_discrepantes(Object... a) {
         List<Object> v = itensNumeros(argumento(a, 0), "os valores");
-        if (v.isEmpty()) throw new ErroDeValor("estatística.discrepantes: a coleção está vazia");
+        if (v.isEmpty()) throw new ErroAritmetico("estatística.discrepantes: a coleção está vazia");
         double[] s = new double[v.size()];
         for (int i = 0; i < s.length; i++) s[i] = ((Number) v.get(i)).doubleValue();
         s = ordenadosEstat(s);
@@ -14020,7 +14759,14 @@ public final class Gandr {
         return r;
     }
 
-    public static Map<String, Object> estatistica_resumo(Object... a) {
+    @SuppressWarnings("unchecked")
+    public static <T> List<T> estatistica_discrepantes(List<T> v) {
+        return (List<T>) estatistica_discrepantes(new Object[] {v});
+    }
+
+    /** `n` é inteiro e as medidas são reais: o tipo dos valores é o do lugar que os recebe. */
+    @SuppressWarnings("unchecked")
+    public static <T> Map<String, T> estatistica_resumo(Object... a) {
         double[] v = dadosEstat(argumento(a, 0), 1, "resumo");
         double[] s = ordenadosEstat(v);
         Map<String, Object> r = new LinkedHashMap<>();
@@ -14032,13 +14778,13 @@ public final class Gandr {
         r.put("máximo", s[s.length - 1]);
         r.put("média", mediaEstat(v));
         r.put("desvioPadrão", v.length > 1 ? Math.sqrt(varianciaEstat(v, false, "resumo")) : null);
-        return r;
+        return (Map<String, T>) r;
     }
 
     public static double estatistica_assimetria(Object... a) {
         double[] v = dadosEstat(argumento(a, 0), 3, "assimetria");
         double n = v.length, s = Math.sqrt(varianciaEstat(v, false, "assimetria"));
-        if (s == 0) throw new ErroDeValor("a assimetria não existe quando todos os valores são iguais");
+        if (s == 0) throw new ErroAritmetico("a assimetria não existe quando todos os valores são iguais");
         double m = mediaEstat(v), soma = 0;
         for (double x : v) soma += potenciaInteira((x - m) / s, 3);
         return n / ((n - 1) * (n - 2)) * soma;
@@ -14047,7 +14793,7 @@ public final class Gandr {
     public static double estatistica_curtose(Object... a) {
         double[] v = dadosEstat(argumento(a, 0), 4, "curtose");
         double n = v.length, s = Math.sqrt(varianciaEstat(v, false, "curtose"));
-        if (s == 0) throw new ErroDeValor("a curtose não existe quando todos os valores são iguais");
+        if (s == 0) throw new ErroAritmetico("a curtose não existe quando todos os valores são iguais");
         double m = mediaEstat(v), soma = 0;
         for (double x : v) soma += potenciaInteira((x - m) / s, 4);
         return n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * soma - 3 * (n - 1) * (n - 1) / ((n - 2) * (n - 3));
@@ -14106,14 +14852,14 @@ public final class Gandr {
 
     public static double estatistica_zEscore(Object... a) {
         double d = real(argumento(a, 2));
-        if (d <= 0) throw new ErroDeValor("o desvio padrão precisa ser positivo, mas é " + texto(d));
+        if (d <= 0) throw new ErroAritmetico("o desvio padrão precisa ser positivo, mas é " + texto(d));
         return (real(argumento(a, 0)) - real(argumento(a, 1))) / d;
     }
 
     public static List<Double> estatistica_zEscores(Object... a) {
         double[] v = dadosEstat(argumento(a, 0), 2, "zEscores");
         double m = mediaEstat(v), s = Math.sqrt(varianciaEstat(v, false, "zEscores"));
-        if (s == 0) throw new ErroDeValor("não dá para padronizar quando todos os valores são iguais (desvio zero)");
+        if (s == 0) throw new ErroAritmetico("não dá para padronizar quando todos os valores são iguais (desvio zero)");
         double[] r = new double[v.length];
         for (int i = 0; i < v.length; i++) r[i] = (v[i] - m) / s;
         return listaReais(r);
@@ -14146,7 +14892,7 @@ public final class Gandr {
     public static double estatistica_normalInversa(Object... a) {
         double p = real(argumento(a, 0));
         if (!(p > 0 && p < 1)) {
-            throw new ErroDeValor("normalInversa precisa de p entre 0 e 1 (sem os extremos), mas recebeu " + texto(p));
+            throw new ErroAritmetico("normalInversa precisa de p entre 0 e 1 (sem os extremos), mas recebeu " + texto(p));
         }
         double[] md = mediaDesvio(a, 1);
         return md[0] + md[1] * normalInversa(p);
@@ -14155,7 +14901,7 @@ public final class Gandr {
     public static double estatistica_binomial(Object... a) {
         long k = inteiroArg(argumento(a, 0)), n = inteiroArg(argumento(a, 1));
         double p = probEstat(real(argumento(a, 2)));
-        if (n < 0) throw new ErroDeValor("o número de tentativas não pode ser negativo");
+        if (n < 0) throw new ErroAritmetico("o número de tentativas não pode ser negativo");
         limiteContagem(n, "número de tentativas");
         return binomialEstat(k, n, p);
     }
@@ -14163,7 +14909,7 @@ public final class Gandr {
     public static double estatistica_binomialAcumulada(Object... a) {
         long k = inteiroArg(argumento(a, 0)), n = inteiroArg(argumento(a, 1));
         double p = probEstat(real(argumento(a, 2)));
-        if (n < 0) throw new ErroDeValor("o número de tentativas não pode ser negativo");
+        if (n < 0) throw new ErroAritmetico("o número de tentativas não pode ser negativo");
         limiteContagem(n, "número de tentativas");
         double s = 0;
         for (long i = 0; i <= Math.min(k, n); i++) s += binomialEstat(i, n, p);
@@ -14173,7 +14919,7 @@ public final class Gandr {
     public static double estatistica_poisson(Object... a) {
         long k = inteiroArg(argumento(a, 0));
         double l = real(argumento(a, 1));
-        if (l < 0) throw new ErroDeValor("a média lambda não pode ser negativa");
+        if (l < 0) throw new ErroAritmetico("a média lambda não pode ser negativa");
         limiteContagem(k, "k");
         return poissonEstat(k, l);
     }
@@ -14181,7 +14927,7 @@ public final class Gandr {
     public static double estatistica_poissonAcumulada(Object... a) {
         long k = inteiroArg(argumento(a, 0));
         double l = real(argumento(a, 1));
-        if (l < 0) throw new ErroDeValor("a média lambda não pode ser negativa");
+        if (l < 0) throw new ErroAritmetico("a média lambda não pode ser negativa");
         limiteContagem(k, "k");
         double s = 0;
         for (long i = 0; i <= k; i++) s += poissonEstat(i, l);
@@ -14194,9 +14940,14 @@ public final class Gandr {
         return d;
     }
 
+    @SuppressWarnings("unchecked")
+    public static <T> Map<T, Long> estatistica_frequencias(List<T> v) {
+        return (Map<T, Long>) (Map<?, ?>) estatistica_frequencias(new Object[] {v});
+    }
+
     public static String estatistica_tabelaDeFrequencias(Object... a) {
         List<Object> v = itensQuaisquer(argumento(a, 0));
-        if (v.isEmpty()) throw new ErroDeValor("estatística.tabelaDeFrequências: a coleção está vazia");
+        if (v.isEmpty()) throw new ErroAritmetico("estatística.tabelaDeFrequências: a coleção está vazia");
         return tabelaFrequencias(v);
     }
 
@@ -14210,8 +14961,8 @@ public final class Gandr {
     // Resumos, HMAC e PBKDF2 escritos sobre MessageDigest (aceitam chave vazia, como no
     // Gandr), AES-256-GCM do próprio Java e as cifras clássicas letra a letra.
 
-    static ErroDeValor erroCripto(String msg) {
-        return new ErroDeValor(msg);
+    static Erro erroCripto(String msg) {
+        return new Erro(msg);
     }
 
     static String algoritmoJava(Object nome) {
@@ -14920,8 +15671,8 @@ public final class Gandr {
 
     static final String DICA_DOC = "confira se o valor veio inteiro; para só testar, use a função de validação (como brasil.cpfVálido), que devolve falso em vez de dar erro";
 
-    static ErroDeValor erroDoc(String msg) {
-        return new ErroDeValor(msg);
+    static Erro erroDoc(String msg) {
+        return new Erro(msg);
     }
 
     static String digitosBr(String t) {
@@ -15224,7 +15975,7 @@ public final class Gandr {
         } else {
             String t = textoBr(a, 0).toUpperCase(Locale.ROOT);
             int i = java.util.Arrays.asList(UF_TITULO).indexOf(t);
-            if (i < 0) throw new ErroDeValor(aspas(t) + " não é a sigla de um estado (ou ZZ, exterior)");
+            if (i < 0) throw new Erro(aspas(t) + " não é a sigla de um estado (ou ZZ, exterior)");
             uf = i + 1;
         }
         String b = sortearDigitos(8) + doisDigitos(uf);
@@ -15293,7 +16044,7 @@ public final class Gandr {
         long tr = opcionalInt(a, 2, 19);
         long o = opcionalInt(a, 3, 1);
         if (ano < 0 || ano > 9999 || j < 1 || j > 9 || tr < 0 || tr > 99 || o < 0 || o > 9999) {
-            throw new ErroDeValor("ano (até 4 dígitos), justiça (1 a 9), tribunal (até 2 dígitos) e origem (até 4 dígitos) fora da faixa");
+            throw new Erro("ano (até 4 dígitos), justiça (1 a 9), tribunal (até 2 dígitos) e origem (até 4 dígitos) fora da faixa");
         }
         String n = sortearDigitos(7);
         String resto = String.format(Locale.ROOT, "%04d%d%02d%04d", ano, j, tr, o);
@@ -15370,13 +16121,13 @@ public final class Gandr {
         String c = cepDigitos(cep);
         Resposta r = obterTexto("https://viacep.com.br/ws/" + c + "/json/");
         if (r.estado == 400) return null;
-        if (r.estado != 200) throw new ErroDeValor("o ViaCEP respondeu com o estado " + r.estado);
+        if (r.estado != 200) throw new Erro("o ViaCEP respondeu com o estado " + r.estado);
         Object v = formatos_lerJson(r.corpo());
         if (v instanceof Map<?, ?> m) {
             if (m.containsKey("erro")) return null;
             return (Map<String, Object>) m;
         }
-        throw new ErroDeValor("o ViaCEP respondeu com algo que não é um dicionário");
+        throw new Erro("o ViaCEP respondeu com algo que não é um dicionário");
     }
 
     // telefone e DDD
@@ -15603,16 +16354,16 @@ public final class Gandr {
         long centavos = 0;
         if (argumento(a, 0) != null) {
             double v = real(argumento(a, 0));
-            if (!(v >= 0.0 && v < 1e8)) throw new ErroDeValor("o valor do boleto vai de 0 a 99.999.999,99");
+            if (!(v >= 0.0 && v < 1e8)) throw new Erro("o valor do boleto vai de 0 a 99.999.999,99");
             centavos = Math.round(v * 100.0);
         }
         long banco = opcionalInt(a, 1, 1);
-        if (banco < 0 || banco > 999) throw new ErroDeValor("o código do banco tem até 3 dígitos");
+        if (banco < 0 || banco > 999) throw new Erro("o código do banco tem até 3 dígitos");
         long fator = 0;
         if (argumento(a, 2) != null) {
             long dias = diasArgBr(a, 2);
             fator = dias >= RECOMECO_FATOR ? dias - RECOMECO_FATOR + 1000 : dias - BASE_FATOR;
-            if (fator < 1 || fator > 9999) throw new ErroDeValor("o vencimento do boleto precisa ser depois de 7/10/1997");
+            if (fator < 1 || fator > 9999) throw new Erro("o vencimento do boleto precisa ser depois de 7/10/1997");
         }
         String livre = sortearDigitos(25);
         String fim = String.format(Locale.ROOT, "%04d%010d", fator, centavos);
@@ -15662,21 +16413,9 @@ public final class Gandr {
         return emailValidoBr(textoBr(a, 0).strip());
     }
 
-    static String milharesBr(long n) {
-        String s = Long.toUnsignedString(n);
-        StringBuilder r = new StringBuilder();
-        for (int i = 0; i < s.length(); i++) {
-            if (i > 0 && (s.length() - i) % 3 == 0) r.append('.');
-            r.append(s.charAt(i));
-        }
-        return r.toString();
-    }
-
     public static String brasil_moeda(Object... a) {
-        double x = real(argumento(a, 0));
-        long centavos = Math.round(Math.abs(x) * 100.0);
-        String s = "R$ " + milharesBr(centavos / 100) + "," + doisDigitos(centavos % 100);
-        return x < 0.0 && centavos > 0 ? "-" + s : s;
+        String s = reaisBr(real(argumento(a, 0)), 2);
+        return s.startsWith("-") ? "-R$ " + s.substring(1) : "R$ " + s;
     }
 
     public static double brasil_lerMoeda(Object... a) {
@@ -15698,7 +16437,7 @@ public final class Gandr {
         boolean temDigito = false;
         for (int i = 0; i < limpo.length(); i++) if (digitoAscii(limpo.charAt(i))) temDigito = true;
         if (!temDigito || limpo.indexOf('.') != limpo.lastIndexOf('.')) {
-            throw new ErroDeValor("não consegui ler o valor em reais " + aspas(t));
+            throw new Erro("não consegui ler o valor em reais " + aspas(t));
         }
         double v = Double.parseDouble(limpo);
         return neg ? -v : v;
@@ -15789,7 +16528,7 @@ public final class Gandr {
             case "masculino":
                 return false;
             default:
-                throw new ErroDeValor("gênero desconhecido: " + aspas(g));
+                throw new Erro("gênero desconhecido: " + aspas(g));
         }
     }
 
@@ -15808,7 +16547,7 @@ public final class Gandr {
         }
         if (v instanceof Integer n) return brasil_porExtenso((long) n, argumento(a, 1));
         if (v instanceof Double x) {
-            if (x.isInfinite() || x.isNaN()) throw new ErroDeValor("número infinito não tem extenso");
+            if (x.isInfinite() || x.isNaN()) throw new Erro("número infinito não tem extenso");
             String t = texto(Math.abs(x));
             int p = t.indexOf('.');
             String i = p < 0 ? t : t.substring(0, p);
@@ -15818,7 +16557,7 @@ public final class Gandr {
                 if (i.isEmpty() || !i.chars().allMatch(ch -> ch >= '0' && ch <= '9')) throw new NumberFormatException();
                 inteiro = Long.parseUnsignedLong(i);
             } catch (NumberFormatException e) {
-                throw new ErroDeValor(t + " é grande demais para escrever por extenso");
+                throw new Erro(t + " é grande demais para escrever por extenso");
             }
             StringBuilder s = new StringBuilder(cardinalBr(inteiro, fem));
             if (!f.isEmpty() && !f.equals("0")) {
@@ -15841,9 +16580,9 @@ public final class Gandr {
     public static String brasil_moedaPorExtenso(Object... a) {
         double x = real(argumento(a, 0));
         if (Double.isInfinite(x) || Double.isNaN(x) || Math.abs(x) >= 1e15) {
-            throw new ErroDeValor("valor grande demais para escrever por extenso");
+            throw new Erro("valor grande demais para escrever por extenso");
         }
-        long total = Math.round(Math.abs(x) * 100.0);
+        long total = Math.round(arredondar(Math.abs(x), 2L) * 100.0);
         long reais = total / 100;
         long centavos = total % 100;
         List<String> partes = new ArrayList<>();
@@ -15859,7 +16598,7 @@ public final class Gandr {
     public static String brasil_ordinal(Object... a) {
         long n = inteiroArg(argumento(a, 0));
         boolean fem = femininoBr(a, 1);
-        if (n < 1 || n > 9999) throw new ErroDeValor("o ordinal por extenso vai de 1 a 9999, mas recebeu " + n);
+        if (n < 1 || n > 9999) throw new Erro("o ordinal por extenso vai de 1 a 9999, mas recebeu " + n);
         String[] u = {"", "primeiro", "segundo", "terceiro", "quarto", "quinto", "sexto", "sétimo", "oitavo", "nono"};
         String[] d = {"", "décimo", "vigésimo", "trigésimo", "quadragésimo", "quinquagésimo", "sexagésimo",
             "septuagésimo", "octogésimo", "nonagésimo"};
@@ -15935,7 +16674,7 @@ public final class Gandr {
 
     static String[] estadoOuErro(String t) {
         String[] e = acharEstado(t);
-        if (e == null) throw new ErroDeValor(aspas(t) + " não é a sigla nem o nome de um estado");
+        if (e == null) throw new Erro(aspas(t) + " não é a sigla nem o nome de um estado");
         return e;
     }
 
@@ -15975,7 +16714,7 @@ public final class Gandr {
         String alvo = texto_semAcentos(r.toLowerCase(Locale.ROOT)).replace(' ', '-');
         String regiao = null;
         for (String x : REGIOES_BR) if (texto_semAcentos(x.toLowerCase(Locale.ROOT)).equals(alvo)) regiao = x;
-        if (regiao == null) throw new ErroDeValor(aspas(r) + " não é uma região do Brasil");
+        if (regiao == null) throw new Erro(aspas(r) + " não é uma região do Brasil");
         List<String> l = new ArrayList<>();
         for (String[] e : ESTADOS_BR) if (e[3].equals(regiao)) l.add(e[0]);
         return l;
@@ -15988,7 +16727,7 @@ public final class Gandr {
     public static List<String> brasil_municipios(Object... a) {
         String[] e = estadoOuErro(textoBr(a, 0));
         Resposta r = obterTexto("https://servicodados.ibge.gov.br/api/v1/localidades/estados/" + e[0] + "/municipios");
-        if (r.estado != 200) throw new ErroDeValor("o serviço do IBGE respondeu com o estado " + r.estado);
+        if (r.estado != 200) throw new Erro("o serviço do IBGE respondeu com o estado " + r.estado);
         List<String> nomes = new ArrayList<>();
         if (formatos_lerJson(r.corpo()) instanceof List<?> l) {
             for (Object m : l) {
@@ -16027,7 +16766,7 @@ public final class Gandr {
         Object v = argumento(a, i);
         if (v instanceof String t) {
             Long d = lerTextoDataBr(t);
-            if (d == null) throw new ErroDeValor("não consegui ler a data " + aspas(t));
+            if (d == null) throw new ErroDeConversao("não consegui ler a data " + aspas(t));
             return d;
         }
         if (v instanceof Data dt) return Math.floorDiv(dt.ms + dt.fuso * 60_000L, 86_400_000L);
@@ -16049,7 +16788,7 @@ public final class Gandr {
 
     static void anoValidoBr(long ano) {
         if (ano < 1583 || ano > 9999) {
-            throw new ErroDeValor("o calendário gregoriano dos feriados vale de 1583 a 9999, mas o ano é " + ano);
+            throw new Erro("o calendário gregoriano dos feriados vale de 1583 a 9999, mas o ano é " + ano);
         }
     }
 
@@ -16128,7 +16867,7 @@ public final class Gandr {
         long x = diasArgBr(a, 0);
         long y = diasArgBr(a, 1);
         if (Math.abs(y - x) > 3_660_000) {
-            throw new ErroDeValor("o intervalo entre as datas é grande demais (mais de 10 mil anos)");
+            throw new Erro("o intervalo entre as datas é grande demais (mais de 10 mil anos)");
         }
         long ini = Math.min(x, y), fim = Math.max(x, y), n = 0;
         for (long d = ini; d <= fim; d++) if (diaUtilBr(d)) n++;
@@ -16138,7 +16877,7 @@ public final class Gandr {
     public static Data brasil_somarDiasUteis(Object... a) {
         long dias = diasArgBr(a, 0);
         long n = inteiroArg(argumento(a, 1));
-        if (Math.abs(n) > 2_600_000) throw new ErroDeValor("quantidade de dias úteis grande demais");
+        if (Math.abs(n) > 2_600_000) throw new Erro("quantidade de dias úteis grande demais");
         long passo = Long.signum(n);
         long falta = Math.abs(n);
         while (falta > 0) {
@@ -16907,6 +17646,12 @@ public final class Gandr {
             case "E3011" -> new ErroDeTipo(m);
             case "E3003" -> new ErroDeConversao(m);
             case "E3001", "E3002", "E3004", "E3006", "E3012" -> new ErroAritmetico(m);
+            case "E3020" -> new Erro(m) {
+                @Override
+                public String toString() {
+                    return "ErroDeEstouroDePilha: " + mensagem;
+                }
+            };
             default -> new Erro(m);
         };
     }
@@ -17013,6 +17758,12 @@ interface Nativo {
     String tipoGandr();
 }
 
+/** Uma função com valor padrão ou parâmetro variádico guardada num `Object`. */
+@FunctionalInterface
+interface FuncaoLivre {
+    Object chamar(Object... args);
+}
+
 /** Funções de três e quatro parâmetros (o Java só tem até `BiFunction`). */
 @FunctionalInterface
 interface Funcao3<A, B, C, R> {
@@ -17061,7 +17812,7 @@ final class Regex {
         for (int k = 0; k < opcoes.length(); k++) {
             char c = opcoes.charAt(k);
             if (c != 'i' && c != 'm' && c != 's') {
-                throw new ErroDeValor("expressão regular inválida: opção desconhecida `" + c + "`: as opções são i, m e s"
+                throw new Erro("expressão regular inválida: opção desconhecida `" + c + "`: as opções são i, m e s"
                     + (c == 'g' ? " (não existe `g`: use buscarTodos para achar todas as ocorrências)" : ""));
             }
         }
@@ -17143,7 +17894,7 @@ final class Intervalo implements Iterable<Long> {
 
     Intervalo(long inicio, long fim, boolean inclusivo, long passo) {
         if (passo == 0) {
-            throw new ErroDeValor("o passo de um intervalo não pode ser zero");
+            throw new ErroAritmetico("passo zero no intervalo");
         }
         this.inicio = inicio;
         this.fim = fim;

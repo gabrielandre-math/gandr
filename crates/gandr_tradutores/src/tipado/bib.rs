@@ -58,9 +58,10 @@ impl<'a> Emissor<'a> {
         }
         let c = self.ecx(x);
         // uma função anônima solta como `Object` precisa do tipo
-        if self.java() && matches!(x.tipo, ExprK::Lambda(_)) {
-            let tx = self.tipo(x);
-            let tc = self.tjc(&tx);
+        let solta = matches!(x.tipo, ExprK::Lambda(_))
+            || self.a.conversoes.contains_key(&x.id) && c.contains("->");
+        if self.java() && solta && !c.starts_with("Gandr.converter(") {
+            let tc = self.tjc(&self.tipo_no_lugar(x));
             return format!("(({tc}) {c})");
         }
         c
@@ -232,6 +233,14 @@ impl<'a> Emissor<'a> {
         };
         match nome {
             "escreva" => return Some(self.escreva(v, args)),
+            // fora do domínio o `Math` do Java dá NaN, e o Gandr avisa com um erro
+            "raiz" if java => return um(self, "Gandr.raiz"),
+            "matematica.raiz" if java => return um(self, "Gandr.matematica_raiz"),
+            "matematica.arcoSeno" if java => return um(self, "Gandr.matematica_arcoSeno"),
+            "matematica.arcoCosseno" if java => {
+                return um(self, "Gandr.matematica_arcoCosseno");
+            }
+            "matematica.log10" if java => return um(self, "Gandr.matematica_log10"),
             "matematica.raiz" | "raiz" => return um(self, &m("sqrt")),
             "matematica.seno" => return um(self, &m("sin")),
             "matematica.cosseno" => return um(self, &m("cos")),
@@ -287,6 +296,9 @@ impl<'a> Emissor<'a> {
                 if reais {
                     let a = self.para(a0?, &Tipo::Real);
                     let b = self.para(a1?, &Tipo::Real);
+                    if java && nome == "matematica.potencia" {
+                        return Some(Cod::prim(format!("Gandr.matematica_potencia({a}, {b})")));
+                    }
                     return Some(Cod::prim(format!("{}({a}, {b})", m("pow"))));
                 }
                 let a = self.e(a0?);
@@ -362,7 +374,7 @@ impl<'a> Emissor<'a> {
 }
 
 /// As classes de erro da biblioteca, que o apoio do Java define.
-const ERROS_JAVA: &[&str] = &[
+pub(super) const ERROS_JAVA: &[&str] = &[
     "Erro",
     "ErroDeValor",
     "ErroDeTipo",

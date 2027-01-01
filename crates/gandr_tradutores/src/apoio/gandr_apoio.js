@@ -171,6 +171,12 @@ function _ocupar(m, c) {
   if ((v.get(h) || 0) < n) v.set(h, n);
 }
 
+/** Um real e as coleções não servem de chave. */
+function _muda(x) {
+  if (typeof x === "number") return true;
+  return (Array.isArray(x) && !(x instanceof Tupla)) || x instanceof Dicionario || x instanceof Conjunto;
+}
+
 export class Dicionario {
   _c(k) {
     return _chave_em(this._m, k, (p) => p[0]);
@@ -192,6 +198,7 @@ export class Dicionario {
     return p === undefined ? padrao : p[1];
   }
   set(k, v) {
+    if (_muda(k)) throw new ErroDeTipo(`${tipo_de(k)} não pode ser chave de dicionário (${_SO_FIXOS})`);
     const c = this._c(k);
     const p = this._m.get(c);
     if (p) p[1] = v;
@@ -244,6 +251,7 @@ export class Conjunto {
     return this._m.size;
   }
   adicionar(x) {
+    if (_muda(x)) throw new ErroDeTipo(`${tipo_de(x)} não pode entrar num conjunto (${_SO_FIXOS})`);
     const c = this._c(x);
     if (!this._m.has(c)) {
       this._m.set(c, x);
@@ -270,22 +278,19 @@ export function conjunto(itens) {
 
 export class Intervalo {
   constructor(inicio, fim, inclusivo = false, passo = null) {
+    const limites = passo === null || passo === undefined ? [inicio, fim] : [inicio, fim, passo];
+    if (limites.some((x) => typeof x !== "bigint")) {
+      const t = limites.map(nome_tipo);
+      const ultimo = t.pop();
+      throw new ErroDeTipo(`intervalos${t.length > 1 ? " com passo" : ""} são de inteiros, não de ${t.join(", ")} e ${ultimo}`);
+    }
     this.inicio = inicio;
     this.fim = fim;
     this.inclusivo = inclusivo;
-    this.passo = passo === null || passo === undefined ? (typeof inicio === "bigint" ? 1n : 1) : passo;
-    if (this.passo == 0) throw new ErroAritmetico("passo zero no intervalo");
+    this.passo = limites[2] ?? 1n;
+    if (this.passo === 0n) throw new ErroAritmetico("passo zero no intervalo");
   }
   *[Symbol.iterator]() {
-    if (this.inicio instanceof Caractere) {
-      const a = this.inicio.c.codePointAt(0);
-      const b = this.fim.c.codePointAt(0);
-      const p = Number(this.passo);
-      for (let c = a; p > 0 ? (this.inclusivo ? c <= b : c < b) : (this.inclusivo ? c >= b : c > b); c += p) {
-        yield car(String.fromCodePoint(c));
-      }
-      return;
-    }
     const p = this.passo;
     for (let x = this.inicio; p > 0 ? (this.inclusivo ? x <= this.fim : x < this.fim) : (this.inclusivo ? x >= this.fim : x > this.fim); x += p) {
       yield x;
@@ -297,6 +302,7 @@ export class Intervalo {
     return n;
   }
   has(x) {
+    if (typeof x !== "bigint") return false;
     if (this.passo == 1) return this.inclusivo ? this.inicio <= x && x <= this.fim : this.inicio <= x && x < this.fim;
     for (const y of this) if (igual(x, y)) return true;
     return false;
@@ -307,18 +313,28 @@ export function intervalo(inicio, fim) {
   return new Intervalo(inicio, fim, false);
 }
 
-export function de_ate(inicio, fim, passo) {
-  if (passo == 0) throw new ErroAritmetico("passo zero no laço");
+/** `para i de a ate b passo p`, com a conferência dos limites. */
+export function de_ate(inicio, fim, passo = 1n) {
+  for (const [x, parte] of [[inicio, "início"], [fim, "fim"], [passo, "passo"]]) {
+    if (typeof x !== "bigint") throw new ErroDeTipo(`o ${parte} do \`para\` precisa ser inteiro, mas é ${nome_tipo(x)}`);
+  }
+  if (passo === 0n) throw new ErroAritmetico("o passo do `para` é zero");
   return new Intervalo(inicio, fim, true, passo);
 }
 
+/** O que `para cada` percorre num valor sem tipo no programa (num dicionário, as chaves). */
 export function iterar(x) {
   if (typeof x === "string") return caracteres(x);
-  if (x instanceof Dicionario) return x.keys();
-  if (x === null || x === undefined) throw new ErroDeNulo("o valor é nulo; não dá para percorrer");
-  if (x[Symbol.iterator]) return x;
-  if (x instanceof Objeto) return x;
-  throw new ErroDeTipo(`não dá para percorrer ${tipo_de(x)}`);
+  // o laço percorre o que havia no começo, mesmo que o corpo mude a coleção
+  if (x instanceof Dicionario) return [...x.keys()];
+  if (x instanceof Conjunto) return [...x];
+  if (x !== null && x !== undefined && x[Symbol.iterator]) return x;
+  throw new ErroDeTipo(`não dá para percorrer ${nome_tipo(x)} com \`para cada\``);
+}
+
+/** `para cada (k, v) em x`: num dicionário, os pares. */
+export function iterar_pares(x) {
+  return x instanceof Dicionario ? [...x] : iterar(x);
 }
 
 /** Argumentos com nome passados a uma função da biblioteca com parâmetros variáveis. */
@@ -573,10 +589,13 @@ export function erro_de(e) {
     if (/division by zero/i.test(m)) return new ErroAritmetico("divisão por zero");
     if (/call stack/i.test(m)) return new ErroDeEstouroDePilha("recursão profunda demais");
     if (/exponent/i.test(m)) return new ErroAritmetico("expoente negativo em potência de inteiros");
-    return new ErroDeValor(m);
+    return new ErroAritmetico(m);
   }
   if (e instanceof TypeError) {
     if (/null|undefined/.test(m)) return new ErroDeNulo("o valor é nulo");
+    const r = /^(.+) is not (a function|iterable)/.exec(m);
+    if (r && r[2] === "iterable") return new ErroDeTipo("esperava uma tupla ou um vetor");
+    if (r) return new ErroDeTipo(`\`${r[1]}\` não é uma função`);
     return new ErroDeTipo(m);
   }
   if (e instanceof SyntaxError) return new ErroDeValor(m);
@@ -622,7 +641,10 @@ function _fora(i, n, oque) {
 // ----- operações para tipos que só se conhecem na execução ----------------------------
 
 function _num(x) {
-  return typeof x === "bigint" ? Number(x) : x;
+  if (typeof x === "bigint") return Number(x);
+  if (typeof x === "number") return x;
+  if (x === null || x === undefined) throw new ErroDeTipo("faltou um argumento numérico");
+  throw new ErroDeTipo(`esperava número, mas recebeu ${nome_tipo(x)}`);
 }
 
 function _numerico(x) {
@@ -633,16 +655,16 @@ export function soma(a, b) {
   if (a !== null && typeof a === "object" && typeof a.$soma === "function") return a.$soma(b);
   if (typeof a === "bigint" && typeof b === "bigint") return a + b;
   if (_numerico(a) && _numerico(b)) return _num(a) + _num(b);
-  if (typeof a === "string" || typeof b === "string") return texto(a) + texto(b);
-  if (Array.isArray(a) && Array.isArray(b)) return [...a, ...b];
-  throw new ErroDeTipo(`o operador \`+\` não funciona entre ${tipo_de(a)} e ${tipo_de(b)}`);
+  if (typeof a === "string" && typeof b === "string") return a + b;
+  if (Array.isArray(a) && Array.isArray(b) && !(a instanceof Tupla) && !(b instanceof Tupla)) return [...a, ...b];
+  throw new ErroDeTipo(`o operador \`+\` não funciona entre ${nome_tipo(a)} e ${nome_tipo(b)}`);
 }
 
 function _aritmetica(nome, simbolo, a, b, inteiros, reais) {
   if (a !== null && typeof a === "object" && typeof a[nome] === "function") return a[nome](b);
   if (typeof a === "bigint" && typeof b === "bigint") return inteiros(a, b);
   if (_numerico(a) && _numerico(b)) return reais(_num(a), _num(b));
-  throw new ErroDeTipo(`o operador \`${simbolo}\` não funciona entre ${tipo_de(a)} e ${tipo_de(b)}`);
+  throw new ErroDeTipo(`o operador \`${simbolo}\` não funciona entre ${nome_tipo(a)} e ${nome_tipo(b)}`);
 }
 
 export function sub(a, b) {
@@ -655,7 +677,7 @@ export function mul(a, b) {
 
 export function div(a, b) {
   if (a !== null && typeof a === "object" && typeof a.$div === "function") return a.$div(b);
-  if (!_numerico(a) || !_numerico(b)) throw new ErroDeTipo(`o operador \`/\` não funciona entre ${tipo_de(a)} e ${tipo_de(b)}`);
+  if (!_numerico(a) || !_numerico(b)) throw new ErroDeTipo(`o operador \`/\` não funciona entre ${nome_tipo(a)} e ${nome_tipo(b)}`);
   // como em C# e Java: entre dois inteiros é a divisão inteira (BigInt já trunca)
   if (typeof a === "bigint" && typeof b === "bigint") {
     if (b === 0n) throw new ErroAritmetico("divisão por zero");
@@ -714,8 +736,38 @@ export function pot(a, b) {
 }
 
 export function neg(a) {
-  if (a !== null && typeof a === "object" && typeof a.$neg === "function") return a.$neg();
-  return -a;
+  if (_numerico(a)) return -a;
+  if (a instanceof Objeto) {
+    if (typeof a.$neg === "function") return a.$neg();
+    throw new ErroDeTipo(`a classe ${tipo_de(a)} não define \`operador -\` (unário)`);
+  }
+  throw new ErroDeTipo(`não dá para negar ${nome_tipo(a)}`);
+}
+
+/** `&`, `|` e `^` entre valores sem tipo declarado. */
+export function bits(op, a, b) {
+  if (typeof a !== "bigint" || typeof b !== "bigint") {
+    throw new ErroDeTipo(`o operador \`${op}\` não funciona entre ${nome_tipo(a)} e ${nome_tipo(b)}`);
+  }
+  return op === "&" ? a & b : op === "|" ? a | b : a ^ b;
+}
+
+function _casas(op, a, b) {
+  if (typeof a !== "bigint" || typeof b !== "bigint") {
+    throw new ErroDeTipo(`o operador \`${op}\` não funciona entre ${nome_tipo(a)} e ${nome_tipo(b)}`);
+  }
+  if (b < 0n || b > 63n) throw new ErroAritmetico(`não dá para deslocar ${b} casas: o inteiro tem 64 bits`);
+  return b;
+}
+
+/** `a << b`, com `b` de 0 a 63. */
+export function desl_esq(a, b) {
+  return a << _casas("<<", a, b);
+}
+
+/** `a >> b`, com `b` de 0 a 63. */
+export function desl_dir(a, b) {
+  return a >> _casas(">>", a, b);
 }
 
 export function igual(a, b, vistos = null) {
@@ -723,7 +775,8 @@ export function igual(a, b, vistos = null) {
   if (a === null || b === null || a === undefined || b === undefined) return false;
   if (_numerico(a) && _numerico(b)) return _num(a) === _num(b);
   if (typeof a !== "object" || typeof b !== "object") return false;
-  if (typeof a.$igual === "function") return a.$igual(b);
+  // o `operador ==` só vale entre dois objetos do programa, ou dois valores do mesmo tipo da biblioteca
+  if (typeof a.$igual === "function") return (a instanceof Objeto ? b instanceof Objeto : a.constructor === b.constructor) && a.$igual(b);
   if (Array.isArray(a) || a instanceof Dicionario) {
     // coleções que contêm a si mesmas: um par já visto conta como igual
     if (vistos === null) vistos = new Map();
@@ -762,29 +815,55 @@ export function igual(a, b, vistos = null) {
   return false;
 }
 
-export function menor(a, b) {
+/** `a < b`, só entre valores que o Gandr compara. */
+export function menor(a, b, trocados = false, nome = nome_tipo) {
   if (a !== null && typeof a === "object") {
     if (typeof a.$menor === "function") return a.$menor(b);
     if (typeof a.comparar === "function") return a.comparar(b) < 0;
-    if (Array.isArray(a) && Array.isArray(b)) {
-      for (let i = 0; i < a.length && i < b.length; i++) {
-        if (menor(a[i], b[i])) return true;
-        if (menor(b[i], a[i])) return false;
-      }
-      return a.length < b.length;
-    }
   }
-  if (a === null || b === null) throw new ErroDeNulo("comparação com um valor nulo");
+  if (!_comparaveis(a, b)) {
+    if (trocados) [a, b] = [b, a];
+    throw new ErroDeTipo(`não dá para comparar ${nome(a)} com ${nome(b)}`);
+  }
+  if (a instanceof Tupla) {
+    for (let i = 0; i < a.length && i < b.length; i++) {
+      if (menor(a[i], b[i])) return true;
+      if (menor(b[i], a[i])) return false;
+    }
+    return a.length < b.length;
+  }
   return a < b;
 }
 
+export function menor_igual(a, b) {
+  return !menor(b, a, true);
+}
+
+export function maior_igual(a, b) {
+  return !menor(a, b);
+}
+
+function _comparaveis(a, b) {
+  if (a instanceof Tupla && b instanceof Tupla) {
+    for (let i = 0; i < a.length && i < b.length; i++) if (!_comparaveis(a[i], b[i])) return false;
+    return true;
+  }
+  if (a instanceof Caractere || b instanceof Caractere) return a instanceof Caractere && b instanceof Caractere;
+  if (_numerico(a) || _numerico(b)) return _numerico(a) && _numerico(b);
+  if (typeof a === "object" && a !== null) return typeof a.comparar === "function" || typeof a.$menor === "function";
+  return typeof a === typeof b && (typeof a === "string" || typeof a === "boolean");
+}
+
 export function maior(a, b) {
-  return menor(b, a);
+  return menor(b, a, true);
 }
 
 export function em(x, colecao) {
   if (colecao === null || colecao === undefined) throw new ErroDeNulo("`em` com um valor nulo");
-  if (typeof colecao === "string") return colecao.includes(String(x));
+  if (typeof colecao === "string") {
+    if (typeof x !== "string" && !(x instanceof Caractere)) throw new ErroDeTipo(`não dá para procurar ${nome_tipo(x)} dentro de texto`);
+    return colecao.includes(String(x));
+  }
   if (Array.isArray(colecao)) return colecao.some((y) => igual(x, y));
   if (typeof colecao.has === "function") return colecao.has(x);
   if (typeof colecao.contem === "function") return colecao.contem(x);
@@ -796,8 +875,9 @@ export function indice(o, i) {
   if (o === null || o === undefined) throw new ErroDeNulo("acesso com [ ] num valor nulo");
   if (typeof o === "string") return car_em(o, i);
   if (Array.isArray(o)) {
+    if (typeof i !== "bigint") throw new ErroDeTipo(`não dá para acessar ${tipo_de(o)} com um índice ${nome_tipo(i)}`);
     const n = Number(i);
-    if (n < 0 || n >= o.length || !Number.isInteger(n)) throw _fora(n, o.length, o instanceof Tupla ? "tupla" : "vetor");
+    if (n < 0 || n >= o.length) throw _fora(n, o.length, o instanceof Tupla ? "tupla" : "vetor");
     return o[n];
   }
   if (o instanceof Dicionario) return o.get(i);
@@ -806,8 +886,7 @@ export function indice(o, i) {
 }
 
 export function definirIndice(o, i, v) {
-  if (o === null || o === undefined) throw new ErroDeNulo("acesso com [ ] num valor nulo");
-  if (Array.isArray(o)) {
+  if (Array.isArray(o) && !(o instanceof Tupla) && typeof i === "bigint") {
     const n = Number(i);
     if (n < 0 || n >= o.length) throw _fora(n, o.length, "vetor");
     o[n] = v;
@@ -817,17 +896,23 @@ export function definirIndice(o, i, v) {
     o.set(i, v);
     return;
   }
-  if (typeof o.$definirIndice === "function") {
+  if (typeof o?.$definirIndice === "function") {
     o.$definirIndice(i, v);
     return;
   }
-  throw new ErroDeTipo(`não dá para mudar ${tipo_de(o)} com [ ]`);
+  if (typeof o === "string") throw new ErroDeTipo("textos não podem ser alterados por posição");
+  throw new ErroDeTipo(`não dá para guardar com [ ] em ${nome_tipo(o)}`);
 }
 
 /** `v[a:b:c]` com posições negativas contadas do fim. */
 export function fatia(o, a, b, c) {
   if (o === null || o === undefined) throw new ErroDeNulo("fatia de um valor nulo");
   const texto_ = typeof o === "string";
+  if (!texto_ && !Array.isArray(o)) throw new ErroDeTipo(`${nome_tipo(o)} não pode ser fatiado com [i:j]`);
+  for (const [x, parte] of [[a, "início"], [b, "fim"], [c, "passo"]]) {
+    if (x === null || x === undefined || typeof x === "bigint") continue;
+    throw new ErroDeTipo(`o ${parte} da fatia precisa ser inteiro, mas é ${nome_tipo(x)}`);
+  }
   const itens = texto_ ? _grafemas(o) : Array.from(o);
   const n = itens.length;
   const passo = c === null || c === undefined ? 1 : Number(c);
@@ -894,11 +979,28 @@ function _debug(t) {
   return r + '"';
 }
 
-// Casas fixas. No empate exato (6.25 com uma casa) o Gandr fica com o
-// algarismo par, e o `toFixed` do JavaScript sobe.
+// Se `x` cai no meio entre dois números de `casas` casas, como 6.25 com uma.
+// Valem 15 algarismos, como nas planilhas: a média de 2.3 e 2.4 é
+// 2.3499999999999996 na base 2, e 2.35 na conta do papel.
+function _no_meio(x, casas) {
+  const partes = (s) => {
+    const [m, e] = s.split("e");
+    return [m.replace(".", "").replace(/0+$/, ""), Number(e)];
+  };
+  let [d, e] = partes(Math.abs(x).toExponential(14));
+  if (e + casas + 1 > 14) [d, e] = partes(Math.abs(x).toExponential());
+  return d.endsWith("5") && d.length - 1 - e === casas + 1;
+}
+
+// `x` com `casas` casas e ponto. O 5 sobe, como na conta do papel: 6.25 dá 6.3.
 function _fixo(x, casas) {
+  if (!Number.isFinite(x)) return _real(x);
+  // o `toFixed` esquece o sinal do -0.0 e desiste das casas a partir de 1e21
+  if (Object.is(x, -0)) return "-" + _fixo(0, casas);
+  if (Math.abs(x) >= 1e21) return BigInt(x) + (casas > 0 ? "." + "0".repeat(casas) : "");
+  if (_no_meio(x, casas)) return (x + (Math.sign(x) * 0.5) / 10 ** casas).toFixed(casas);
+  // com mais de 15 algarismos o empate exato fica com o par, e o `toFixed` sobe
   const s = x.toFixed(casas);
-  if (!Number.isFinite(x)) return s;
   const longo = x.toFixed(Math.min(100, casas + 30));
   const corte = longo.length - (Math.min(100, casas + 30) - casas);
   if (!/^50*$/.test(longo.slice(corte))) return s;
@@ -1085,13 +1187,16 @@ function _arredondar_meio(y) {
   return Math.sign(y) * Math.floor(Math.abs(y) + 0.5);
 }
 
+/** O real `x`, já sem a parte fracionária, como inteiro de 64 bits. */
+function _para_inteiro(x, o_que) {
+  if (!(x >= -(2 ** 63) && x < 2 ** 63)) throw new ErroDeConversao(`${o_que}: ${_real(x)} não cabe num inteiro`);
+  return BigInt(x);
+}
+
 export function inteiro(v) {
   if (typeof v === "boolean") return v ? 1n : 0n;
   if (typeof v === "bigint") return v;
-  if (typeof v === "number") {
-    if (!Number.isFinite(v)) throw new ErroDeConversao(`não dá para converter ${_real(v)} em inteiro`);
-    return BigInt(Math.trunc(v));
-  }
+  if (typeof v === "number") return _para_inteiro(Math.trunc(v), "inteiro()");
   if (v instanceof Caractere) {
     if (/^[0-9]$/.test(v.c)) return BigInt(v.c);
     throw new ErroDeConversao(`o caractere \`${v.c}\` não é um dígito`);
@@ -1102,8 +1207,12 @@ export function inteiro(v) {
     return n;
   }
   if (v === null || v === undefined) throw new ErroDeNulo("inteiro() de um valor nulo");
-  throw new ErroDeTipo("inteiro() converte números, textos, caracteres e lógicos");
+  throw _errado("inteiro() converte números, textos, caracteres e lógicos", v);
 }
+
+const _errado = (o_que, v) => new ErroDeTipo(`${o_que}, mas recebeu ${tipo_de(v)}`);
+const _vazia = (o_que) => new Erro(`${o_que}: a coleção está vazia`);
+const _SO_FIXOS = "só valores que não mudam: números, textos, tuplas, registros";
 inteiro.de = (t) => (typeof t === "string" ? _ler_inteiro(t) : null);
 inteiro.maximo = 9223372036854775807n;
 inteiro.minimo = -9223372036854775808n;
@@ -1148,7 +1257,6 @@ export function com_tamanho(tipo, v) {
 }
 
 export function real(v) {
-  if (typeof v === "boolean") return v ? 1 : 0;
   if (typeof v === "bigint") return Number(v);
   if (typeof v === "number") return v;
   if (typeof v === "string") {
@@ -1157,25 +1265,30 @@ export function real(v) {
     return x;
   }
   if (v === null || v === undefined) throw new ErroDeNulo("real() de um valor nulo");
-  throw new ErroDeTipo("real() converte números e textos");
+  throw _errado("real() converte números e textos", v);
 }
 real.de = (t) => (typeof t === "string" ? _ler_real(t) : null);
 export const numero = real;
 
 export function caractere(codigo) {
-  return car(String.fromCodePoint(Number(codigo)));
+  const n = Number(codigo);
+  if (!(n >= 0 && n <= 0x10ffff) || (n >= 0xd800 && n <= 0xdfff)) {
+    throw new ErroDeConversao(`${codigo} não é um código de caractere válido`);
+  }
+  return car(String.fromCodePoint(n));
 }
 
 export function logico(v) {
   if (typeof v === "boolean") return v;
-  if (_numerico(v)) return _num(v) !== 0;
+  if (typeof v === "bigint") return v !== 0n;
   if (typeof v === "string") {
-    const t = v.trim().toLowerCase();
-    if (["verdadeiro", "sim", "v", "s", "1", "true"].includes(t)) return true;
-    if (["falso", "não", "nao", "n", "f", "0", "false", ""].includes(t)) return false;
+    const t = v.trim().normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();
+    if (["verdadeiro", "sim", "v"].includes(t)) return true;
+    if (["falso", "nao", "f"].includes(t)) return false;
     throw new ErroDeConversao(`não dá para converter ${_debug(v)} em lógico`);
   }
-  return v !== null && v !== undefined;
+  if (v === null || v === undefined) throw new ErroDeNulo("lógico() de um valor nulo");
+  throw _errado("lógico() converte lógicos, inteiros e textos", v);
 }
 
 export function formatar(x, casas_ = null, largura = null) {
@@ -1188,19 +1301,21 @@ export function formatar(x, casas_ = null, largura = null) {
 }
 
 export function absoluto(x) {
-  return typeof x === "bigint" ? (x < 0n ? -x : x) : Math.abs(x);
+  return typeof x === "bigint" ? (x < 0n ? -x : x) : Math.abs(_num(x));
 }
 
 export function arredondar(x, casas_ = null) {
   x = _num(x);
-  if (casas_ === null || casas_ === undefined || Number(casas_) === 0) return _arredondar_meio(x);
-  const f = 10 ** Math.max(-15, Math.min(15, Number(casas_)));
+  const casas = Math.max(-15, Math.min(15, Number(casas_ ?? 0)));
+  if (!Number.isFinite(x)) return x;
+  if (casas >= 0) return Number(_fixo(x, casas));
+  const f = 10 ** casas;
   return _arredondar_meio(x * f) / f;
 }
 
 export function raiz(x) {
   x = _num(x);
-  if (x < 0) throw new ErroDeValor("raiz de número negativo: " + _real(x));
+  if (x < 0) throw new ErroAritmetico("raiz de número negativo: " + _real(x));
   return Math.sqrt(x);
 }
 
@@ -1209,15 +1324,13 @@ export function potencia(base, expoente) {
 }
 
 function _extremo(valores, chave, maior_) {
-  if (valores.length === 1 && valores[0] !== null && typeof valores[0] === "object" && !(valores[0] instanceof Caractere)) {
-    valores = Array.from(iterar(valores[0]));
-  }
-  if (valores.length === 0) throw new ErroDeValor((maior_ ? "máximo" : "mínimo") + ": a coleção está vazia");
+  if (valores.length === 1 && Array.isArray(valores[0]) && !(valores[0] instanceof Tupla)) valores = valores[0];
+  if (valores.length === 0) throw _vazia(maior_ ? "maximo" : "minimo");
   let melhor = valores[0];
   let km = chave ? chave(melhor) : melhor;
   for (const v of valores.slice(1)) {
     const k = chave ? chave(v) : v;
-    if (maior_ ? menor(km, k) : menor(k, km)) {
+    if (maior_ ? menor(km, k, true, tipo_de) : menor(k, km, false, tipo_de)) {
       melhor = v;
       km = k;
     }
@@ -1235,9 +1348,29 @@ export function minimo(...args) {
   return _extremo(valores, o.chave, false);
 }
 
-export function somar(valores) {
-  let total = 0n;
-  for (const v of iterar(valores)) total = soma(total, v);
+/** O inteiro vira real; o resto (o nulo, por exemplo) fica como está. */
+export const como_real = (x) => (typeof x === "bigint" ? Number(x) : x);
+
+/** A função `f`, que recebe em real os argumentos das posições `quais` (e de `resto` em diante). */
+export const com_reais = (f, quais, resto = Infinity) => (...args) =>
+  f(...args.map((x, i) => (quais.includes(i) || i >= resto ? como_real(x) : x)));
+
+/** Chama um valor que pode ser uma classe (e aí cria um objeto dela) ou um objeto com `operador chamar`. */
+export function chamar(f, ...args) {
+  if (f === null || f === undefined) throw new ErroDeNulo("chamada de um valor nulo");
+  if (typeof f.$chamar === "function") return f.$chamar(...args);
+  if (typeof f !== "function") throw new ErroDeTipo(`${nome_tipo(f)} não é uma função`);
+  if (!/^class\b/.test(Function.prototype.toString.call(f))) return f(...args);
+  return new f(...args.map((x, i) => (f._reais?.includes(i) ? como_real(x) : x)));
+}
+
+function _vetor(v) {
+  if (!Array.isArray(v) || v instanceof Tupla) throw new ErroDeTipo(`esperava vetor, mas recebeu ${nome_tipo(v)}`);
+  return v;
+}
+
+export function somar(valores, total = 0n) {
+  for (const v of _vetor(valores)) total = soma(total, v);
   return total;
 }
 
@@ -1249,7 +1382,7 @@ export function tamanho(v) {
   if (Array.isArray(v)) return BigInt(v.length);
   if (v.size !== undefined) return BigInt(v.size);
   if (typeof v.tamanho === "function") return v.tamanho();
-  throw new ErroDeTipo(`tamanho() não funciona com ${tipo_de(v)}`);
+  throw new ErroDeTipo(`tamanho mede textos e coleções, mas recebeu ${nome_tipo(v)}`);
 }
 
 export function clonar(v, feitos = new Map()) {
@@ -1272,19 +1405,27 @@ export function clonar(v, feitos = new Map()) {
   return v;
 }
 
+function _inteiro(n) {
+  if (typeof n !== "bigint") throw new ErroDeTipo(`esperava inteiro, mas recebeu ${nome_tipo(n)}`);
+}
+
 export function vetor(n, valor = null) {
+  _inteiro(n);
+  if (n < 0) throw new ErroAritmetico(`tamanho negativo para vetor: ${n}`);
   const r = [];
   for (let i = 0; i < Number(n); i++) r.push(clonar(valor, new Map()));
   return r;
 }
 
 function _comparador(f) {
-  if (f === null || f === undefined) return (a, b) => (menor(a, b) ? -1 : menor(b, a) ? 1 : 0);
+  if (f === null || f === undefined) {
+    return (a, b) => (menor(a, b, false, tipo_de) ? -1 : menor(b, a, false, tipo_de) ? 1 : 0);
+  }
   return (a, b) => Number(f(a, b));
 }
 
 export function ordenado(valores, chave = null) {
-  const v = Array.from(iterar(valores));
+  const v = [..._vetor(valores)];
   if (chave === null || chave === undefined) return v.sort(_comparador(null));
   const c = _comparador(null);
   return v.sort((a, b) => c(chave(a), chave(b)));
@@ -1371,7 +1512,8 @@ export function paraCada(valores, f) {
 export function inverter(valores) {
   if (typeof valores === "string") return _grafemas(valores).reverse().join("");
   if (valores instanceof Tupla) return tup(...Array.from(valores).reverse());
-  return Array.from(iterar(valores)).reverse();
+  if (!Array.isArray(valores)) throw _errado("inverter recebe um vetor ou um texto", valores);
+  return [...valores].reverse();
 }
 
 export function incluido(valores, item) {
@@ -1382,8 +1524,10 @@ export function incluido(valores, item) {
 export function metodo(o, nome, ...args) {
   const f = _eu[texto_semAcentos(tipo_de(o)) + "_" + texto_semAcentos(nome)];
   if (typeof f === "function") return f(o, ...args);
-  if (o instanceof Objeto || typeof _eu[nome] !== "function") return o[nome](...args);
-  return _eu[nome](o, ...args);
+  if (!(o instanceof Objeto) && typeof _eu[nome] === "function") return _eu[nome](o, ...args);
+  if (o === null || o === undefined) throw new ErroDeNulo(`o valor é nulo; não dá para chamar \`${nome}\``);
+  if (typeof o[nome] !== "function") throw new ErroDeTipo(`${nome_tipo(o)} não tem o método \`${nome}\``);
+  return o[nome](...args);
 }
 
 export function tipo_de(v, estatico = null) {
@@ -1404,6 +1548,12 @@ export function tipo_de(v, estatico = null) {
   if (typeof v === "function") return "função";
   if (v instanceof Objeto) return nomeDaClasse(v.constructor);
   return typeof v;
+}
+
+/** O nome do tipo nas mensagens das contas e das comparações. */
+function nome_tipo(v) {
+  if (v instanceof Objeto) return "objeto";
+  return typeof v === "function" && v.prototype instanceof Objeto ? "classe" : tipo_de(v);
 }
 
 export function e_tipo(v, nome) {
@@ -1460,14 +1610,14 @@ function _padrao_js(p) {
 export class Regex {
   constructor(padrao, opcoes = "") {
     if (opcoes === null || opcoes === undefined || opcoes === AUSENTE) opcoes = "";
-    for (const c of opcoes) if (!"ims".includes(c)) throw new ErroDeValor(`opção desconhecida \`${c}\`: as opções são i, m e s`);
+    for (const c of opcoes) if (!"ims".includes(c)) throw new Erro(`expressão regular inválida: opção desconhecida \`${c}\`: as opções são i, m e s`);
     this.padrao = padrao;
     this.opcoes = [..."ims"].filter((c) => opcoes.includes(c)).join("");
     try {
       this.re = new RegExp(_padrao_js(padrao), this.opcoes + "gu");
       this.inteira = new RegExp("(?:" + _padrao_js(padrao) + ")(?![\\s\\S])", this.opcoes + "yu");
     } catch (e) {
-      throw new ErroDeValor("expressão regular inválida: " + e.message);
+      throw new Erro("expressão regular inválida: " + e.message);
     }
     this.nomes = [...padrao.matchAll(/\(\?<([A-Za-z_\p{L}][\p{L}\p{N}_]*)>/gu)].map((m) => m[1]);
     this.grupos = new RegExp("|" + this.re.source, "u").exec("").length - 1;
@@ -1502,7 +1652,11 @@ export function regex(padrao, opcoes = "") {
   return new Regex(padrao, opcoes);
 }
 
-const _como_regex = (x) => (x instanceof Regex ? x : new Regex(String(x)));
+function _como_regex(x) {
+  if (x instanceof Regex) return x;
+  if (typeof x !== "string") throw _errado("esperava uma expressão regular (regex) ou um texto com o padrão", x);
+  return new Regex(x);
+}
 
 export function regex_corresponde(r, alvo) {
   r.inteira.lastIndex = 0;
@@ -1534,7 +1688,7 @@ function _expandir(r, m, modelo) {
           k = k * 10 + Number(modelo[j]);
           j++;
         }
-        if (j === i + 1) throw new ErroDeValor(`$${d} se refere a um grupo que não existe`);
+        if (j === i + 1) throw new Erro(`expressão regular inválida: $${d} se refere a um grupo que não existe`);
         s += g(k);
         i = j;
         continue;
@@ -1546,7 +1700,7 @@ function _expandir(r, m, modelo) {
           const nome = modelo.slice(i + 2, f);
           if (/^\d+$/.test(nome) && Number(nome) <= r.grupos) s += g(Number(nome));
           else if (r.nomes.includes(nome)) s += m.groups[nome] === undefined ? "" : m.groups[nome];
-          else throw new ErroDeValor(`não existe grupo chamado \`${nome}\` para $${d}${nome}${fecha}`);
+          else throw new Erro(`expressão regular inválida: não existe grupo chamado \`${nome}\` para $${d}${nome}${fecha}`);
           i = f + 1;
           continue;
         }
@@ -1559,13 +1713,14 @@ function _expandir(r, m, modelo) {
 }
 
 export function regex_substituirTodos(r, alvo, novo) {
+  if (typeof novo !== "string" && typeof novo !== "function") {
+    throw _errado("o substituto precisa ser um texto ou uma função", novo);
+  }
   let s = "";
   let ultimo = 0;
   for (const m of r._todas(alvo)) {
     s += alvo.slice(ultimo, m.index);
-    if (typeof novo === "string") s += _expandir(r, m, novo);
-    else if (typeof novo === "function") s += texto(novo(m[0]));
-    else throw new ErroDeTipo("o substituto precisa ser um texto ou uma função");
+    s += typeof novo === "string" ? _expandir(r, m, novo) : texto(novo(m[0]));
     ultimo = m.index + m[0].length;
   }
   return s + alvo.slice(ultimo);
@@ -1596,6 +1751,7 @@ export function correspondencia_grupo(m, qual = null) {
     if (!m._m.groups || !(qual in m._m.groups)) throw new ErroDeChave(`não existe grupo chamado ${_debug(qual)}`);
     return m._m.groups[qual] === undefined ? null : m._m.groups[qual];
   }
+  if (typeof qual !== "bigint") throw _errado("o grupo é escolhido por número ou por nome", qual);
   const n = m._m.length - 1;
   const k = Number(qual);
   if (k < 0 || k > n) throw new ErroDeIndice(`a expressão tem ${n} grupo${n === 1 ? "" : "s"}; o grupo ${k} não existe`);
@@ -1628,6 +1784,7 @@ function _aleatorio() {
 
 export const aleatorio = {
   inteiro(min, max) {
+    if (min > max) throw new ErroAritmetico(`sorteio entre ${min} e ${max}: o mínimo é maior que o máximo`);
     const a = Number(min);
     const b = Number(max);
     return BigInt(a + Math.floor(_aleatorio() * (b - a + 1)));
@@ -1637,6 +1794,7 @@ export const aleatorio = {
   },
   escolher(valores) {
     const v = Array.from(iterar(valores));
+    if (v.length === 0) throw _vazia("aleatorio.escolher");
     return v[Math.floor(_aleatorio() * v.length)];
   },
   semente(s) {
@@ -1650,6 +1808,9 @@ export const aleatorio = {
   },
   amostra(valores, quantidade) {
     const v = Array.from(iterar(valores));
+    if (quantidade < 0 || quantidade > v.length) {
+      throw new ErroAritmetico(`amostra de ${quantidade} elementos de um vetor com ${v.length}`);
+    }
     aleatorio.embaralhar(v);
     return v.slice(0, Number(quantidade));
   },
@@ -1666,7 +1827,7 @@ function _mdc(a, b) {
 }
 
 function _fatorial(n) {
-  if (n < 0n) throw new ErroDeValor("fatorial de número negativo");
+  if (n < 0n) throw new ErroAritmetico("fatorial de número negativo");
   let r = 1n;
   for (let i = 2n; i <= n; i++) r *= i;
   return r;
@@ -1702,25 +1863,50 @@ function _permutacoes_de(v) {
   return r;
 }
 
+function _existe(x, o_que) {
+  if (Number.isNaN(x)) throw new ErroDeConversao(`${o_que}: o resultado não é um número`);
+  return x;
+}
+
+function _arranjo(n, k) {
+  if (n < 0n || k < 0n) throw new ErroAritmetico(`arranjo(${n}, ${k}): os números não podem ser negativos`);
+  if (k > n) return 0n;
+  let r = 1n;
+  for (let i = 0n; i < k; i++) r *= n - i;
+  return r;
+}
+
+function _combinacao(n, k) {
+  if (n < 0n || k < 0n) throw new ErroAritmetico(`combinação(${n}, ${k}): os números não podem ser negativos`);
+  if (k > n) return 0n;
+  if (n - k < k) k = n - k;
+  let r = 1n;
+  for (let i = 0n; i < k; i++) r = (r * (n - i)) / (i + 1n);
+  return r;
+}
+
 export const matematica = {
   pi: Math.PI,
   e: Math.E,
   infinito: Infinity,
-  raiz,
-  potencia,
+  raiz: (x) => {
+    if (x < 0) throw new ErroDeConversao(`raiz de número negativo (${_real(_num(x))})`);
+    return Math.sqrt(_num(x));
+  },
+  potencia: (a, b) => _existe(potencia(a, b), "potencia"),
   seno: (x) => Math.sin(_num(x)),
   cosseno: (x) => Math.cos(_num(x)),
   tangente: (x) => Math.tan(_num(x)),
-  arcoSeno: (x) => Math.asin(_num(x)),
-  arcoCosseno: (x) => Math.acos(_num(x)),
+  arcoSeno: (x) => _existe(Math.asin(_num(x)), "arcoSeno"),
+  arcoCosseno: (x) => _existe(Math.acos(_num(x)), "arcoCosseno"),
   arcoTangente: (x) => Math.atan(_num(x)),
   arcoTangente2: (y, x) => Math.atan2(_num(y), _num(x)),
-  log: (x) => Math.log(_num(x)),
-  log10: (x) => Math.log10(_num(x)),
-  log2: (x) => Math.log2(_num(x)),
+  log: (x) => _existe(Math.log(_num(x)), "log"),
+  log10: (x) => _existe(Math.log10(_num(x)), "log10"),
+  log2: (x) => _existe(Math.log2(_num(x)), "log2"),
   exp: (x) => Math.exp(_num(x)),
-  piso: (x) => BigInt(Math.floor(_num(x))),
-  teto: (x) => BigInt(Math.ceil(_num(x))),
+  piso: (x) => _para_inteiro(Math.floor(_num(x)), "piso"),
+  teto: (x) => _para_inteiro(Math.ceil(_num(x)), "teto"),
   arredondar,
   absoluto: (x) => Math.abs(_num(x)),
   radianos: (x) => (_num(x) * Math.PI) / 180,
@@ -1728,10 +1914,11 @@ export const matematica = {
   mdc: _mdc,
   mmc: (a, b) => (a === 0n || b === 0n ? 0n : absoluto(a * b) / _mdc(a, b)),
   fatorial: _fatorial,
-  permutacao: _fatorial,
-  combinacao: (n, k) => (k < 0n || k > n ? 0n : _fatorial(n) / (_fatorial(k) * _fatorial(n - k))),
-  arranjo: (n, k) => (k < 0n || k > n ? 0n : _fatorial(n) / _fatorial(n - k)),
+  permutacao: (n) => _arranjo(n, n),
+  combinacao: _combinacao,
+  arranjo: _arranjo,
   fibonacci: (n) => {
+    if (n < 0n) throw new ErroAritmetico(`fibonacci(${n}): a posição não pode ser negativa`);
     let a = 0n;
     let b = 1n;
     for (let i = 0n; i < n; i++) [a, b] = [b, a + b];
@@ -1739,26 +1926,40 @@ export const matematica = {
   },
   ePrimo: _e_primo,
   primos: (limite) => {
+    if (limite > 10000000n) throw new ErroAritmetico(`primos até ${limite}: o limite é 10.000.000`);
     const r = [];
     for (let i = 2n; i <= limite; i++) if (_e_primo(i)) r.push(i);
     return r;
   },
   bhaskara: (a, b, c) => {
     [a, b, c] = [_num(a), _num(b), _num(c)];
+    if (a === 0) throw new ErroAritmetico("bhaskara com a = 0: a equação não é do segundo grau");
     const d = b * b - 4 * a * c;
     if (d < 0) return [];
-    if (d === 0) return [-b / (2 * a)];
+    if (d === 0) return [-b / (2 * a) + 0];
     const r1 = (-b - Math.sqrt(d)) / (2 * a);
     const r2 = (-b + Math.sqrt(d)) / (2 * a);
     return [Math.min(r1, r2), Math.max(r1, r2)];
   },
   hipotenusa: (a, b) => Math.hypot(_num(a), _num(b)),
   combinacoes: (v, k) => {
+    if (k < 0n) throw new ErroAritmetico(`combinações de ${k} elementos: o tamanho não pode ser negativo`);
+    const itens = Array.from(iterar(v));
+    const total = _combinacao(BigInt(itens.length), k);
+    if (total > 1000000n) throw new ErroAritmetico(`seriam ${total} combinações; o limite é 1000000`);
     const r = [];
-    _combinacoes_de(Array.from(iterar(v)), Number(k), 0, [], r);
+    _combinacoes_de(itens, Number(k), 0, [], r);
     return r;
   },
-  permutacoes: (v) => _permutacoes_de(Array.from(iterar(v))),
+  permutacoes: (v) => {
+    const itens = Array.from(iterar(v));
+    if (itens.length > 9) {
+      throw new ErroAritmetico(
+        `um vetor com ${itens.length} elementos tem permutações demais para listar (o limite é 9 elementos)`,
+      );
+    }
+    return _permutacoes_de(itens);
+  },
 };
 
 // ----- tempo e sistema ----------------------------------------------------------------
@@ -1820,10 +2021,13 @@ export const texto_inclui = (t, parte) => t.includes(String(parte));
 export const texto_contem = texto_inclui;
 export const texto_comecaCom = (t, p) => t.startsWith(String(p));
 export const texto_terminaCom = (t, s) => t.endsWith(String(s));
-export const texto_substituir = (t, a, n) => t.split(String(a)).join(String(n));
+export function texto_substituir(t, a, n) {
+  if (a === "") throw new ErroAritmetico("substituir: o texto a procurar está vazio");
+  return t.split(String(a)).join(String(n));
+}
 export function texto_substituirTodos(t, a, n) {
   if (a instanceof Regex) return regex_substituirTodos(a, t, n);
-  if (a === "") throw new ErroDeValor("substituirTodos: o texto a procurar está vazio");
+  if (a === "") throw new ErroAritmetico("substituirTodos: o texto a procurar está vazio");
   if (typeof n === "string") return t.split(String(a)).join(n);
   return t.split(String(a)).map((p, i) => (i === 0 ? p : texto(n(a)) + p)).join("");
 }
@@ -1835,7 +2039,14 @@ export function texto_fatiar(t, inicio, fim = null) {
 export const texto_subtexto = texto_fatiar;
 export const texto_caracteres = (t) => caracteres(t);
 export const texto_grafemas = (t) => _grafemas(t);
-export const texto_repetir = (t, n) => t.repeat(Number(n));
+export function texto_repetir(t, n) {
+  _inteiro(n);
+  if (n < 0) throw new ErroAritmetico(`repetir um número negativo de vezes: ${n}`);
+  if (new TextEncoder().encode(t).length * Number(n) > 100000000) {
+    throw new ErroAritmetico("o texto repetido ficaria grande demais");
+  }
+  return t.repeat(Number(n));
+}
 export const texto_inverter = (t) => _grafemas(t).reverse().join("");
 export function texto_encontrar(t, parte) {
   const i = t.indexOf(String(parte));
@@ -1845,31 +2056,37 @@ export function texto_encontrarUltimo(t, parte) {
   const i = t.lastIndexOf(String(parte));
   return i < 0 ? null : BigInt(_grafemas(t.slice(0, i)).length);
 }
-export const texto_contar = (t, parte) => BigInt(String(parte) === "" ? t.length + 1 : t.split(String(parte)).length - 1);
+export function texto_contar(t, parte) {
+  if (String(parte) === "") throw new ErroAritmetico("contar: o texto a procurar está vazio");
+  return BigInt(t.split(String(parte)).length - 1);
+}
 export const texto_linhas = (t) => t.split(/\r?\n/).filter((l, i, v) => i < v.length - 1 || l !== "");
 export const texto_eNumero = (t) => _ler_real(t) !== null;
 export const texto_semAcentos = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "");
 export const texto_comparar = (t, o) => (t < String(o) ? -1n : t > String(o) ? 1n : 0n);
 export const texto_concatenar = (t, ...partes) => t + partes.map((p) => texto(p)).join("");
 export function texto_particao(t, sep) {
+  if (sep === "") throw new ErroAritmetico("partição: o separador está vazio");
   const i = t.indexOf(sep);
   if (i < 0) return tup(t, "", "");
   return tup(t.slice(0, i), sep, t.slice(i + sep.length));
 }
-export function texto_centralizar(t, largura, p = " ") {
-  const n = Number(largura) - t.length;
-  if (n <= 0) return t;
-  const esq = Math.floor(n / 2) + (n % 2 && t.length % 2 ? 1 : 0);
-  return String(p).repeat(esq) + t + String(p).repeat(n - esq);
+function _preencher(t, largura, p, esquerda, direita) {
+  p = p === null || p === undefined ? " " : String(p);
+  const letras = _grafemas(p).length;
+  if (letras !== 1) {
+    throw new ErroAritmetico(`o preenchimento precisa ser um caractere só, mas ${_debug(p)} tem ${letras}`);
+  }
+  const falta = Number(largura) - _grafemas(t).length;
+  if (falta <= 0) return t;
+  if (largura > 10000000) throw new ErroAritmetico("largura grande demais");
+  const antes = esquerda && direita ? Math.floor(falta / 2) : esquerda ? falta : 0;
+  return p.repeat(antes) + t + p.repeat(falta - antes);
 }
-export function texto_preencherEsquerda(t, largura, p = " ") {
-  while (_grafemas(t).length < Number(largura)) t = String(p) + t;
-  return t;
-}
-export function texto_preencherDireita(t, largura, p = " ") {
-  while (_grafemas(t).length < Number(largura)) t = t + String(p);
-  return t;
-}
+
+export const texto_centralizar = (t, largura, p = " ") => _preencher(t, largura, p, true, true);
+export const texto_preencherEsquerda = (t, largura, p = " ") => _preencher(t, largura, p, true, false);
+export const texto_preencherDireita = (t, largura, p = " ") => _preencher(t, largura, p, false, true);
 export const texto_eLetra = (t) => t.length > 0 && /^\p{L}+$/u.test(t);
 export const texto_eDigito = (t) => /^[0-9]+$/.test(t);
 export const texto_eEspaco = (t) => t.length > 0 && /^\s+$/.test(t);
@@ -1893,18 +2110,23 @@ export const inteiro_paraHexadecimal = (n) => n.toString(16).toUpperCase();
 export const inteiro_formatar = (n, casas_ = null) => (casas_ === null || casas_ === undefined ? n.toString() : formatar(Number(n), casas_));
 export const inteiro_raiz = (n) => raiz(n);
 export function inteiro_potencia(n, e) {
-  if (e < 0n) throw new ErroAritmetico("expoente negativo em potência de inteiros");
+  if (e < 0n) throw new ErroAritmetico(`expoente negativo em potência de inteiros: ${n}.potencia(${e})`);
   return n ** e;
 }
 export const inteiro_mdc = _mdc;
 export const inteiro_mmc = (a, b) => matematica.mmc(a, b);
-export const inteiro_limitar = (n, a, b) => (n < a ? a : n > b ? b : n);
+export function inteiro_limitar(n, a, b) {
+  if (!(a <= b)) {
+    throw new ErroAritmetico(`limitar(${texto(a)}, ${texto(b)}): o mínimo é maior que o máximo`);
+  }
+  return n < a ? a : n > b ? b : n;
+}
 export const real_limitar = inteiro_limitar;
 
 export const real_arredondar = (x, casas_ = null) => arredondar(x, casas_);
-export const real_arredondarParaBaixo = (x) => BigInt(Math.floor(x));
-export const real_arredondarParaCima = (x) => BigInt(Math.ceil(x));
-export const real_truncar = (x) => BigInt(Math.trunc(x));
+export const real_arredondarParaBaixo = (x) => _para_inteiro(Math.floor(x), "arredondarParaBaixo");
+export const real_arredondarParaCima = (x) => _para_inteiro(Math.ceil(x), "arredondarParaCima");
+export const real_truncar = (x) => _para_inteiro(Math.trunc(x), "truncar");
 export const real_absoluto = (x) => Math.abs(x);
 export const real_formatar = (x, casas_ = null) => formatar(x, casas_);
 export const real_raiz = (x) => raiz(x);
@@ -1920,19 +2142,26 @@ export function vetor_adicionar(v, ...itens) {
 }
 export const vetor_empilhar = vetor_adicionar;
 export const vetor_inserir = (v, p, item) => {
+  if (p < 0 || p > v.length) {
+    throw new ErroDeIndice(
+      `posição ${p} inválida para inserir: o vetor tem ${v.length} elementos (posições 0 a ${v.length})`,
+    );
+  }
   v.splice(Number(p), 0, item);
 };
 export function vetor_remover(v, p) {
   const n = Number(p);
-  if (n < 0 || n >= v.length) throw _fora(n, v.length, "vetor");
+  if (n < 0 || n >= v.length) {
+    throw new ErroDeIndice(`posição ${n} fora dos limites: o vetor tem ${v.length} elementos`);
+  }
   return v.splice(n, 1)[0];
 }
 export function vetor_removerUltimo(v) {
-  if (v.length === 0) throw new ErroDeIndice("removerÚltimo de um vetor vazio");
+  if (v.length === 0) throw _vazia("removerUltimo");
   return v.pop();
 }
 export function vetor_removerPrimeiro(v) {
-  if (v.length === 0) throw new ErroDeIndice("removerPrimeiro de um vetor vazio");
+  if (v.length === 0) throw _vazia("removerPrimeiro");
   return v.shift();
 }
 export const vetor_inclui = (v, item) => v.some((x) => igual(x, item));
@@ -1952,11 +2181,11 @@ export const vetor_ordenarPor = (v, chave) => {
 };
 export const vetor_juntar = (v, sep = ", ") => v.map((x) => texto(x)).join(sep);
 export function vetor_primeiro(v) {
-  if (v.length === 0) throw new ErroDeIndice("primeiro de um vetor vazio");
+  if (v.length === 0) throw _vazia("primeiro");
   return v[0];
 }
 export function vetor_ultimo(v) {
-  if (v.length === 0) throw new ErroDeIndice("último de um vetor vazio");
+  if (v.length === 0) throw _vazia("ultimo");
   return v[v.length - 1];
 }
 export const vetor_copiar = (v) => v.slice();
@@ -1971,17 +2200,18 @@ export const vetor_mapear = (v, f) => v.map((x) => f(x));
 export const vetor_filtrar = (v, f) => v.filter((x) => f(x));
 export const vetor_filtrarPor = vetor_filtrar;
 export const vetor_reduzir = (v, f, inicial) => reduzir(v, f, inicial);
-export const vetor_somar = (v) => somar(v);
+export const vetor_somar = (v, total) => somar(v, total);
 export const vetor_maximo = (v) => _extremo([v], null, true);
 export const vetor_minimo = (v) => _extremo([v], null, false);
 export function vetor_media(v) {
-  if (v.length === 0) throw new ErroAritmetico("média de um vetor vazio");
+  if (v.length === 0) throw _vazia("media");
   return _num(somar(v)) / v.length;
 }
 export const vetor_enumerar = (v) => enumerar(v);
 export const vetor_algum = (v, f) => v.some((x) => f(x));
 export const vetor_todos = (v, f) => v.every((x) => f(x));
 export const vetor_trocar = (v, i, j) => {
+  for (const p of [i, j]) if (p < 0 || p >= v.length) throw _fora(p, v.length, "vetor");
   [v[Number(i)], v[Number(j)]] = [v[Number(j)], v[Number(i)]];
 };
 export const vetor_concatenar = (v, ...outros) => v.concat(...outros.map((o) => Array.from(o)));
@@ -2045,7 +2275,7 @@ export function vetor_ordenadoPorDecrescente(v, chave) {
   return [...v].sort((a, b) => c(chave(b), chave(a)));
 }
 function _quantidade(n, nome) {
-  if (n < 0) throw new ErroDeValor(`${nome}: a quantidade não pode ser negativa, mas é ${n}`);
+  if (n < 0) throw new ErroAritmetico(`${nome}: a quantidade não pode ser negativa, mas é ${n}`);
   return Number(n);
 }
 export const vetor_pegar = (v, n) => v.slice(0, _quantidade(n, "pegar"));
@@ -2074,19 +2304,26 @@ export function vetor_paraDicionario(v, chave, valor = null) {
   const d = new Dicionario();
   for (const x of v) {
     const k = chave(x);
-    if (d.has(k)) throw new ErroDeValor("paraDicionário: a chave `" + texto(k) + "` aparece mais de uma vez");
+    if (d.has(k)) throw new ErroAritmetico("paraDicionário: a chave `" + texto(k) + "` aparece mais de uma vez");
     d.set(k, valor ? valor(x) : x);
   }
   return d;
 }
+function _positivo(n, o_que) {
+  if (n <= 0) throw new ErroAritmetico(`${o_que} precisa ser maior que zero, mas é ${n}`);
+  return Number(n);
+}
+
 export function vetor_janelas(v, n) {
+  n = _positivo(n, "o tamanho da janela");
   const r = [];
-  for (let i = 0; i + Number(n) <= v.length; i++) r.push(v.slice(i, i + Number(n)));
+  for (let i = 0; i + n <= v.length; i++) r.push(v.slice(i, i + n));
   return r;
 }
 export function vetor_pedacos(v, n) {
+  n = _positivo(n, "o tamanho do pedaço");
   const r = [];
-  for (let i = 0; i < v.length; i += Number(n)) r.push(v.slice(i, i + Number(n)));
+  for (let i = 0; i < v.length; i += n) r.push(v.slice(i, i + n));
   return r;
 }
 export const vetor_zipar = (v, o) => zipar(v, o);
@@ -2196,13 +2433,14 @@ function _aplicar_espec(v, espec) {
   const ponto = e.indexOf(".");
   const largTxt = ponto < 0 ? e : e.slice(0, ponto);
   const casas = ponto < 0 ? null : e.slice(ponto + 1);
-  if (largTxt && !/^\d+$/.test(largTxt)) throw new ErroDeValor("formatar: largura inválida em {:" + e + "}");
+  if (largTxt && !/^\d+$/.test(largTxt)) throw new ErroAritmetico("formatar: largura inválida em {:" + e + "}");
   const largura = largTxt ? Number(largTxt) : 0;
   const zeros = alinhar === null && largTxt.length > 1 && largTxt.startsWith("0");
   const numero = typeof v === "bigint" || typeof v === "number";
   let s;
   if (casas !== null) {
     if (!numero) throw new ErroDeTipo("formatar: casas decimais só valem para números");
+    if (!/^\d+$/.test(casas)) throw new ErroAritmetico("formatar: casas inválidas em {:" + e + "}");
     s = _numero_br(v, Number(casas));
   } else s = _exibir(v, false, []);
   const n = _grafemas(s).length;
@@ -2233,7 +2471,7 @@ export function texto_formatar(modelo, ...valores) {
       i += 2;
     } else if (c === "{") {
       const f = modelo.indexOf("}", i);
-      if (f < 0) throw new ErroDeValor("formatar: `{` sem o `}` que fecha");
+      if (f < 0) throw new ErroAritmetico("formatar: `{` sem o `}` que fecha");
       const dentro = modelo.slice(i + 1, f);
       const dois = dentro.indexOf(":");
       const pos = (dois < 0 ? dentro : dentro.slice(0, dois)).trim();
@@ -2241,15 +2479,15 @@ export function texto_formatar(modelo, ...valores) {
       let idx;
       if (!pos) idx = proximo++;
       else if (/^\d+$/.test(pos)) idx = Number(pos);
-      else throw new ErroDeValor("formatar: {" + dentro + "} não é uma posição válida");
+      else throw new ErroAritmetico("formatar: {" + dentro + "} não é uma posição válida");
       if (idx >= valores.length) {
         const n = valores.length;
-        throw new ErroDeValor(`formatar: o modelo pede o valor ${idx}, mas só ${n} ${n === 1 ? "foi" : "foram"} passado${n === 1 ? "" : "s"}`);
+        throw new ErroAritmetico(`formatar: o modelo pede o valor ${idx}, mas só ${n} ${n === 1 ? "foi" : "foram"} passado${n === 1 ? "" : "s"}`);
       }
       s += _aplicar_espec(valores[idx], espec);
       i = f + 1;
     } else if (c === "}") {
-      throw new ErroDeValor("formatar: `}` sem o `{` que abre");
+      throw new ErroAritmetico("formatar: `}` sem o `{` que abre");
     } else {
       s += c;
       i++;
@@ -2263,7 +2501,7 @@ export function vetor_encaixar(v, inicio, quantidade, ...novos) {
   let ini = Number(inicio);
   if (ini < 0) ini = Math.max(n + ini, 0);
   ini = Math.min(ini, n);
-  if (quantidade < 0) throw new ErroDeValor(`encaixar: quantidade negativa (${quantidade})`);
+  if (quantidade < 0) throw new ErroAritmetico(`encaixar: quantidade negativa (${quantidade})`);
   const fim = Math.min(ini + Number(quantidade), n);
   return v.splice(ini, fim - ini, ...novos);
 }
@@ -2282,6 +2520,7 @@ function _milhares(n) {
 }
 
 function _reais_br(x, casas) {
+  if (!Number.isFinite(x)) return _real(x);
   const s = _fixo(Math.abs(x), casas);
   const ponto = s.indexOf(".");
   const parte = ponto < 0 ? s : s.slice(0, ponto);
@@ -2530,23 +2769,24 @@ tempo.hora = () => {
 // ----- geometria, vetores e matrizes --------------------------------------------------
 
 function _numeros(v, o_que) {
+  if (!Array.isArray(v)) throw _errado(`${o_que} precisa ser um vetor de números`, v);
   return Array.from(v, (x) => {
-    if (typeof x !== "bigint" && typeof x !== "number") throw new ErroDeTipo(`${o_que} precisa ter só números`);
+    if (!_numerico(x)) throw _errado(`${o_que} precisa ter só números`, x);
     return Number(x);
   });
 }
 function _mesma_dimensao(p, q) {
-  if (p.length !== q.length) throw new ErroDeValor(`os vetores têm tamanhos diferentes (${p.length} e ${q.length})`);
+  if (p.length !== q.length) throw new ErroAritmetico(`os vetores têm tamanhos diferentes (${p.length} e ${q.length})`);
 }
 const _somar = (xs) => xs.reduce((s, x) => s + x, 0);
 function _matriz(m) {
   const r = Array.from(m, (l) => _numeros(l, "cada linha da matriz"));
-  if (r.length && r.some((l) => l.length !== r[0].length)) throw new ErroDeValor("as linhas da matriz têm tamanhos diferentes");
+  if (r.length && r.some((l) => l.length !== r[0].length)) throw new ErroAritmetico("as linhas da matriz têm tamanhos diferentes");
   return r;
 }
 function _quadrada(m, o_que) {
   if (m.some((l) => l.length !== m.length)) {
-    throw new ErroDeValor(`${o_que} só existe para matrizes quadradas (mesmo número de linhas e colunas)`);
+    throw new ErroAritmetico(`${o_que} só existe para matrizes quadradas (mesmo número de linhas e colunas)`);
   }
 }
 function _limpo(x) {
@@ -2602,13 +2842,13 @@ Object.assign(matematica, {
   },
   inclinacao(p, q) {
     [p, q] = [_numeros(p, "o ponto"), _numeros(q, "o ponto")];
-    if (p.length !== 2 || q.length !== 2) throw new ErroDeValor("a inclinação é calculada entre pontos do plano: [x, y]");
-    if (p[0] === q[0]) throw new ErroDeValor("os dois pontos estão na mesma vertical: a reta não tem inclinação");
+    if (p.length !== 2 || q.length !== 2) throw new ErroAritmetico("a inclinação é calculada entre pontos do plano: [x, y]");
+    if (p[0] === q[0]) throw new ErroAritmetico("os dois pontos estão na mesma vertical: a reta não tem inclinação");
     return (q[1] - p[1]) / (q[0] - p[0]);
   },
   areaPoligono(vertices) {
     const ps = Array.from(vertices, (p) => _numeros(p, "cada vértice"));
-    if (ps.length < 3 || ps.some((p) => p.length !== 2)) throw new ErroDeValor("o polígono precisa de pelo menos 3 vértices [x, y]");
+    if (ps.length < 3 || ps.some((p) => p.length !== 2)) throw new ErroAritmetico("o polígono precisa de pelo menos 3 vértices [x, y]");
     let s = 0;
     for (let i = 0; i < ps.length; i++) {
       const [p, q] = [ps[i], ps[(i + 1) % ps.length]];
@@ -2623,14 +2863,14 @@ Object.assign(matematica, {
   },
   produtoVetorial(u, v) {
     const [p, q] = [_numeros(u, "o vetor"), _numeros(v, "o vetor")];
-    if (p.length !== 3 || q.length !== 3) throw new ErroDeValor("o produto vetorial é definido para vetores de 3 coordenadas");
+    if (p.length !== 3 || q.length !== 3) throw new ErroAritmetico("o produto vetorial é definido para vetores de 3 coordenadas");
     return [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
   },
   norma: (v) => Math.sqrt(_somar(_numeros(v, "o vetor").map((x) => x * x))),
   normalizar(v) {
     const p = _numeros(v, "o vetor");
     const n = Math.sqrt(_somar(p.map((x) => x * x)));
-    if (n === 0) throw new ErroDeValor("o vetor nulo não tem direção para normalizar");
+    if (n === 0) throw new ErroAritmetico("o vetor nulo não tem direção para normalizar");
     return p.map((x) => x / n);
   },
   somarVetores(u, v) {
@@ -2649,12 +2889,12 @@ Object.assign(matematica, {
     _mesma_dimensao(p, q);
     const np = Math.sqrt(_somar(p.map((x) => x * x)));
     const nq = Math.sqrt(_somar(q.map((x) => x * x)));
-    if (np === 0 || nq === 0) throw new ErroDeValor("o vetor nulo não forma ângulo com outro vetor");
+    if (np === 0 || nq === 0) throw new ErroAritmetico("o vetor nulo não forma ângulo com outro vetor");
     const c = _somar(p.map((x, i) => x * q[i])) / (np * nq);
     return Math.acos(Math.max(-1, Math.min(1, c)));
   },
   identidade(n) {
-    if (n < 0n || n > 1000n) throw new ErroDeValor(`identidade(${n}): o tamanho vai de 0 a 1000`);
+    if (n < 0n || n > 1000n) throw new ErroAritmetico(`identidade(${n}): o tamanho vai de 0 a 1000`);
     const k = Number(n);
     return Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => (i === j ? 1 : 0)));
   },
@@ -2665,14 +2905,14 @@ Object.assign(matematica, {
   },
   somarMatrizes(a, b) {
     const [x, y] = [_matriz(a), _matriz(b)];
-    if (x.length !== y.length || (x.length && x[0].length !== y[0].length)) throw new ErroDeValor("só dá para somar matrizes do mesmo tamanho");
+    if (x.length !== y.length || (x.length && x[0].length !== y[0].length)) throw new ErroAritmetico("só dá para somar matrizes do mesmo tamanho");
     return x.map((l, i) => l.map((p, j) => p + y[i][j]));
   },
   multiplicarMatrizes(a, b) {
     const [x, y] = [_matriz(a), _matriz(b)];
     const cx = x.length ? x[0].length : 0;
     if (cx !== y.length) {
-      throw new ErroDeValor(`a primeira matriz tem ${cx} colunas e a segunda tem ${y.length} linhas; precisam ser iguais`);
+      throw new ErroAritmetico(`a primeira matriz tem ${cx} colunas e a segunda tem ${y.length} linhas; precisam ser iguais`);
     }
     const cy = y.length ? y[0].length : 0;
     return x.map((l) => Array.from({ length: cy }, (_, j) => _somar(Array.from({ length: cx }, (_, k) => l[k] * y[k][j]))));
@@ -2686,7 +2926,7 @@ Object.assign(matematica, {
     m = _matriz(m);
     _quadrada(m, "a inversa");
     const [, inv] = _gauss(m, true);
-    if (inv === null) throw new ErroDeValor("a matriz não tem inversa (o determinante é zero)");
+    if (inv === null) throw new ErroAritmetico("a matriz não tem inversa (o determinante é zero)");
     return inv;
   },
 });

@@ -2,6 +2,14 @@
 
 use super::expr::nome_tipo_ast;
 use super::*;
+use crate::comum::{eh_simples, tem_chamada};
+
+/// O laço que conta: `para i de a ate b` ou `para i em a..b`.
+#[derive(Clone, Copy)]
+enum Contagem {
+    DeAte,
+    Intervalo { inclusivo: bool },
+}
 
 impl<'a> Emissor<'a> {
     pub fn instrs(&mut self, v: &[Instr]) {
@@ -538,7 +546,19 @@ impl<'a> Emissor<'a> {
             }
             InstrK::Atribuicao {
                 alvo, op, valor, ..
-            } => self.atribuicao(alvo, *op, valor),
+            } => {
+                let fixos = match op {
+                    Some(_) => self.fixar_lugar(alvo),
+                    None => Vec::new(),
+                };
+                self.atribuicao(alvo, *op, valor);
+                self.soltar_lugar(fixos);
+            }
+            InstrK::Incremento { alvo, .. } if self.tem_lugar_a_fixar(alvo) => {
+                let fixos = self.fixar_lugar(alvo);
+                self.instr(i);
+                self.soltar_lugar(fixos);
+            }
             InstrK::Incremento { alvo, delta } => {
                 let c = self.ex(alvo);
                 if let Some(f) = self.a.faixas_alvo.get(&alvo.id).copied() {
@@ -550,6 +570,16 @@ impl<'a> Emissor<'a> {
                 if self.java() && matches!(self.tipo(alvo), Tipo::Grande) {
                     let v = format!("{}.add(BigInteger.valueOf({delta}))", c.em(super::P_PRIM));
                     self.atribuir(alvo, v);
+                    return;
+                }
+                if self.java() && matches!(self.tipo(alvo), Tipo::Qualquer) {
+                    let a = self.caixa(c);
+                    let (o, n) = if *delta < 0 {
+                        ("-", -delta)
+                    } else {
+                        ("+", *delta)
+                    };
+                    self.atribuir(alvo, format!("Gandr.operar(\"{o}\", {a}, {n}L)"));
                     return;
                 }
                 if self.eh_simples_alvo(alvo) {
@@ -566,14 +596,14 @@ impl<'a> Emissor<'a> {
                 }
             }
             InstrK::Se { cond, entao, senao } => {
-                let c = self.e(cond);
+                let c = self.condicao(cond).s;
                 self.abrir(format!("if ({c})"));
                 self.bloco(entao);
                 let mut resto = senao.as_deref();
                 while let Some(s) = resto {
                     match &s.tipo {
                         InstrK::Se { cond, entao, senao } => {
-                            let c = self.e(cond);
+                            let c = self.condicao(cond).s;
                             self.emendar(format!("else if ({c})"));
                             self.bloco(entao);
                             resto = senao.as_deref();
@@ -592,7 +622,7 @@ impl<'a> Emissor<'a> {
                 corpo,
                 rotulo,
             } => {
-                let c = self.e(cond);
+                let c = self.condicao(cond).s;
                 let r = self.rotulo(rotulo.as_ref());
                 self.abrir(format!("{r}while ({c})"));
                 self.lacos.push(Laco);
@@ -617,10 +647,10 @@ impl<'a> Emissor<'a> {
                 self.bloco(corpo);
                 self.lacos.pop();
                 let c = if repita {
-                    let s = self.exp(cond, P_UN);
+                    let s = self.condicao(cond).em(P_UN);
                     format!("!{s}")
                 } else {
-                    self.e(cond)
+                    self.condicao(cond).s
                 };
                 self.ind_menos();
                 self.linha(format!("}} while ({c});"));
@@ -637,7 +667,8 @@ impl<'a> Emissor<'a> {
                 inicio,
                 fim,
                 passo.as_ref(),
-                true,
+                Contagem::DeAte,
+                Some(corpo),
                 &mut |s: &mut Self| s.bloco(corpo),
                 rotulo.as_ref(),
             ),
@@ -652,6 +683,7 @@ impl<'a> Emissor<'a> {
                 self.para_cada(
                     alvo,
                     iteravel,
+                    Some(corpo),
                     &mut |s: &mut Self| s.bloco(corpo),
                     rotulo.as_ref(),
                 );
@@ -671,7 +703,7 @@ impl<'a> Emissor<'a> {
                     None => String::new(),
                 };
                 let c = match cond {
-                    Some(c) => self.e(c),
+                    Some(c) => self.condicao(c).s,
                     None => String::new(),
                 };
                 let p = match passo.as_deref() {
@@ -751,7 +783,7 @@ impl<'a> Emissor<'a> {
                 }
             }
             InstrK::Assercao { cond, mensagem } => {
-                let c = self.e(cond);
+                let c = self.condicao(cond).s;
                 let f = if java {
                     "Gandr.afirmar"
                 } else {
@@ -1115,6 +1147,50 @@ impl<'a> Emissor<'a> {
 
     // ----- atribuição ----------------------------------------------------------------
 
+    /// O que um alvo lido e escrito (`v[próximo()] += 1`) tem para calcular antes.
+    fn partes_do_lugar(alvo: &Expr) -> Vec<(&Expr, &'static str)> {
+        match &alvo.tipo {
+            ExprK::Indice(obj, i) => vec![(obj, "vetor"), (i, "posicao")],
+            ExprK::Membro { objeto, .. } => vec![(objeto, "objeto")],
+            _ => Vec::new(),
+        }
+    }
+
+    fn tem_lugar_a_fixar(&self, alvo: &Expr) -> bool {
+        self.java()
+            && Self::partes_do_lugar(alvo)
+                .iter()
+                .any(|(x, _)| tem_chamada(x) && !self.lugares.contains_key(&x.id))
+    }
+
+    /// `v[próximo()] += 1` lê e escreve na mesma posição, e `próximo()` só pode
+    /// ser chamada uma vez: o que tem chamada no alvo vai antes para uma variável.
+    fn fixar_lugar(&mut self, alvo: &Expr) -> Vec<Id> {
+        if !self.tem_lugar_a_fixar(alvo) {
+            return Vec::new();
+        }
+        let mut fixos = Vec::new();
+        for (x, base) in Self::partes_do_lugar(alvo) {
+            if eh_simples(x) {
+                continue;
+            }
+            let t = self.tipo(x);
+            let tj = self.tj(&t);
+            let v = self.para(x, &t);
+            let n = self.novo_temp(base);
+            self.linha(format!("{tj} {n} = {v};"));
+            self.lugares.insert(x.id, Cod::prim(n));
+            fixos.push(x.id);
+        }
+        fixos
+    }
+
+    fn soltar_lugar(&mut self, fixos: Vec<Id>) {
+        for id in fixos {
+            self.lugares.remove(&id);
+        }
+    }
+
     fn atribuicao(&mut self, alvo: &Expr, op: Option<OpBin>, valor: &Expr) {
         let ta = self.tipo(alvo);
         let java = self.java();
@@ -1128,12 +1204,16 @@ impl<'a> Emissor<'a> {
         }
         // faixa do tipo com tamanho: o valor novo passa pela conferência
         if let (Some(op), Some(f)) = (op, self.a.faixas_alvo.get(&alvo.id).copied()) {
-            let atual = self.ex(alvo);
-            let v = self.ex(valor);
-            let s = Cod::novo(
-                format!("{} {} {}", atual.em(P_SOMA), op.simbolo(), v.em(P_MUL + 1)),
-                P_SOMA,
-            );
+            let s = if java && self.tipo(valor).eh_aberto() {
+                self.binaria(alvo, op, alvo, valor)
+            } else {
+                let atual = self.ex(alvo);
+                let v = self.ex(valor);
+                Cod::novo(
+                    format!("{} {} {}", atual.em(P_SOMA), op.simbolo(), v.em(P_MUL + 1)),
+                    P_SOMA,
+                )
+            };
             let c = self.com_faixa(f, s, alvo.span);
             self.atribuir(alvo, c.s);
             return;
@@ -1187,6 +1267,13 @@ impl<'a> Emissor<'a> {
             self.atribuir(alvo, v);
             return;
         };
+        // sem tipo conhecido num dos lados, o apoio faz a conta
+        let aberto = ta.eh_aberto() || self.tipo(valor).eh_aberto();
+        if java && aberto && op != OpBin::Coalescencia {
+            let novo = self.binaria(alvo, op, alvo, valor);
+            self.atribuir(alvo, novo.s);
+            return;
+        }
         // `x op= v` direto quando o alvo é simples
         let simples = self.eh_simples_alvo(alvo) && !self.alvo_em_caixa(alvo);
         let texto = matches!(ta, Tipo::Texto);
@@ -1215,7 +1302,13 @@ impl<'a> Emissor<'a> {
             self.atribuir(alvo, novo);
             return;
         }
-        if simples && !matches!(op, OpBin::Pot | OpBin::Coalescencia | OpBin::DivInt) {
+        let conferida = java
+            .then(|| super::expr::conta_conferida(op, &ta, valor))
+            .flatten();
+        if simples
+            && conferida.is_none()
+            && !matches!(op, OpBin::Pot | OpBin::Coalescencia | OpBin::DivInt)
+        {
             let a = self.e(alvo);
             let v = if texto {
                 self.como_texto(valor).s
@@ -1236,6 +1329,10 @@ impl<'a> Emissor<'a> {
         // os outros: `alvo = alvo op valor`
         let atual = self.ex(alvo);
         let novo = match op {
+            _ if conferida.is_some() => {
+                let v = self.para(valor, &ta);
+                format!("Gandr.{}({}, {v})", conferida.unwrap_or_default(), atual.s)
+            }
             OpBin::Pot => {
                 let v = self.e(valor);
                 if matches!(ta, Tipo::Inteiro) {
@@ -1400,14 +1497,35 @@ impl<'a> Emissor<'a> {
         inicio: &Expr,
         fim: &Expr,
         passo: Option<&Expr>,
-        inclusivo: bool,
+        contagem: Contagem,
+        bloco: Option<&Bloco>,
         corpo: &mut dyn FnMut(&mut Self),
         rotulo: Option<&Rotulo>,
     ) {
         let java = self.java();
+        let inclusivo = !matches!(contagem, Contagem::Intervalo { inclusivo: false });
         let n = self.nome_decl(var);
-        let ini = self.e(inicio);
-        let f = self.exp(fim, P_REL + 1);
+        // sem tipo, o apoio confere que os limites são inteiros
+        let aberto = [Some(inicio), Some(fim), passo]
+            .into_iter()
+            .flatten()
+            .any(|x| self.tipo(x).eh_aberto());
+        let ini = if java && aberto {
+            self.ecx(inicio)
+        } else {
+            self.e(inicio)
+        };
+        // o que muda durante o laço é calculado uma vez só, na entrada
+        let mut guardados = String::new();
+        let f = if java && aberto {
+            self.ecx(fim)
+        } else if java && !crate::comum::fixo_no_laco(fim, bloco, self.a) {
+            let (t, f) = (self.novo_temp("fim"), self.e(fim));
+            guardados.push_str(&format!(", {t} = {f}"));
+            t
+        } else {
+            self.exp(fim, P_REL + 1)
+        };
         let sinal = match passo {
             None => Some(1),
             Some(p) => literal_inteiro(p).map(|k| k.signum()),
@@ -1417,7 +1535,22 @@ impl<'a> Emissor<'a> {
         let menor = if inclusivo { "<=" } else { "<" };
         let maior = if inclusivo { ">=" } else { ">" };
         let cab = match (passo, sinal) {
-            (None, _) => format!("{r}for ({tj} {n} = {ini}; {n} {menor} {f}; {n}++)"),
+            _ if java && aberto => {
+                let p = match passo {
+                    Some(p) => self.ecx(p),
+                    None => "1L".into(),
+                };
+                match contagem {
+                    Contagem::DeAte => format!("{r}for (long {n} : Gandr.deAte({ini}, {f}, {p}))"),
+                    Contagem::Intervalo { .. } if passo.is_none() => {
+                        format!("{r}for (long {n} : Gandr.intervalo({ini}, {f}, {inclusivo}))")
+                    }
+                    Contagem::Intervalo { .. } => {
+                        format!("{r}for (long {n} : Gandr.intervalo({ini}, {f}, {inclusivo}, {p}))")
+                    }
+                }
+            }
+            (None, _) => format!("{r}for ({tj} {n} = {ini}{guardados}; {n} {menor} {f}; {n}++)"),
             (Some(p), Some(s)) if s != 0 => {
                 let lit = literal_inteiro(p);
                 let ps = self.e(p);
@@ -1428,7 +1561,17 @@ impl<'a> Emissor<'a> {
                     Some(k) if k < 0 => format!("{n} -= {}", -k),
                     _ => format!("{n} += {ps}"),
                 };
-                format!("{r}for ({tj} {n} = {ini}; {n} {cmp} {f}; {inc})")
+                format!("{r}for ({tj} {n} = {ini}{guardados}; {n} {cmp} {f}; {inc})")
+            }
+            (Some(p), _) if java => {
+                let (t, ps) = (self.novo_temp("passo"), self.e(p));
+                let conferido = match contagem {
+                    Contagem::DeAte => "passoDoPara",
+                    Contagem::Intervalo { .. } => "passoDoIntervalo",
+                };
+                format!(
+                    "{r}for ({tj} {n} = {ini}{guardados}, {t} = Gandr.{conferido}({ps}); {t} > 0 ? {n} {menor} {f} : {n} {maior} {f}; {n} += {t})"
+                )
             }
             (Some(p), _) => {
                 let ps = self.e(p);
@@ -1461,6 +1604,7 @@ impl<'a> Emissor<'a> {
         &mut self,
         alvo: &Alvo,
         iteravel: &Expr,
+        bloco: Option<&Bloco>,
         corpo: &mut dyn FnMut(&mut Self),
         rotulo: Option<&Rotulo>,
     ) {
@@ -1476,8 +1620,20 @@ impl<'a> Emissor<'a> {
             Alvo::Nome(d),
         ) = (&iteravel.tipo, alvo)
         {
-            if matches!(self.tipo(inicio), Tipo::Inteiro) {
-                self.para_numerico(d, inicio, fim, passo.as_deref(), *inclusivo, corpo, rotulo);
+            if java || matches!(self.tipo(inicio), Tipo::Inteiro) {
+                let contagem = Contagem::Intervalo {
+                    inclusivo: *inclusivo,
+                };
+                self.para_numerico(
+                    d,
+                    inicio,
+                    fim,
+                    passo.as_deref(),
+                    contagem,
+                    bloco,
+                    corpo,
+                    rotulo,
+                );
                 return;
             }
         }
@@ -1491,6 +1647,11 @@ impl<'a> Emissor<'a> {
                 let o = self.exp(iteravel, P_PRIM);
                 let par = self.novo_temp("par");
                 if java {
+                    let o = if crate::comum::muda_no_laco(alvo, iteravel, bloco, self.a) {
+                        format!("new LinkedHashMap<>({o})")
+                    } else {
+                        o
+                    };
                     let tk = self.tjc(k);
                     let tv = self.tjc(v);
                     self.abrir(format!(
@@ -1519,6 +1680,11 @@ impl<'a> Emissor<'a> {
                         let o = self.exp(objeto, P_PRIM);
                         let par = self.novo_temp("par");
                         if java {
+                            let o = if crate::comum::muda_no_laco(alvo, objeto, bloco, self.a) {
+                                format!("new LinkedHashMap<>({o})")
+                            } else {
+                                o
+                            };
                             let tk = self.tjc(&k);
                             let tv = self.tjc(&v);
                             self.abrir(format!(
@@ -1549,7 +1715,11 @@ impl<'a> Emissor<'a> {
             _ => Tipo::Qualquer,
         };
         let o = self.exp(iteravel, P_PRIM);
+        let muda = java && crate::comum::muda_no_laco(alvo, iteravel, bloco, self.a);
         let it = match &t {
+            Tipo::Vetor(_) if muda => format!("Gandr.vivo({o})"),
+            Tipo::Conjunto(_) if muda => format!("new ArrayList<>({o})"),
+            Tipo::Dicionario(..) if muda => format!("new ArrayList<>({o}.keySet())"),
             Tipo::Texto => {
                 if java {
                     format!("{o}.toCharArray()")
@@ -1565,7 +1735,9 @@ impl<'a> Emissor<'a> {
                 }
             }
             Tipo::Qualquer => {
-                if java {
+                if java && !matches!(alvo, Alvo::Nome(_)) {
+                    format!("Gandr.iteravelPares({o})")
+                } else if java {
                     format!("Gandr.iteravel({o})")
                 } else {
                     format!("Gandr.Iteravel({o})")
@@ -1690,7 +1862,7 @@ impl<'a> Emissor<'a> {
                 if java && catches.iter().any(|c| c.3.is_some()) {
                     break;
                 }
-                let quando = filtro.map(|f| self.e(f));
+                let quando = filtro.map(|f| self.condicao(f).s);
                 if java {
                     self.emendar(format!("catch ({} {var})", nomes.join(" | ")));
                 } else if nomes.len() == 1 {
@@ -1777,7 +1949,7 @@ impl<'a> Emissor<'a> {
                 Some(f) => {
                     self.abrir(format!("if ({guarda})"));
                     self.linha(format!("{t} {var} = ({t}) {erro};", t = tipo_var(nomes)));
-                    let c = self.e(f);
+                    let c = self.condicao(f).s;
                     self.linha(format!("if ({c}) {qual} = {k};"));
                     self.fechar();
                 }

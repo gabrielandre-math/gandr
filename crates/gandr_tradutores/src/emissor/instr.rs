@@ -1,6 +1,7 @@
 //! Instruções: variáveis, atribuições, laços (com rótulos), exceções e módulos.
 
 use super::{sem_parenteses, Continua, Emissor, Laco};
+use crate::comum::{eh_simples, tem_chamada};
 use gandr_semantica::{Ref, Tipo};
 use gandr_sintaxe::ast::*;
 
@@ -23,8 +24,19 @@ impl Emissor<'_> {
             InstrK::Expr(e) => self.instr_expr(e),
             InstrK::Atribuicao {
                 alvo, op, valor, ..
-            } => self.atribuicao(alvo, *op, valor),
-            InstrK::Incremento { alvo, delta } => self.incremento(alvo, *delta),
+            } => {
+                let fixos = match op {
+                    Some(op) => self.fixar_lugar(alvo, *op),
+                    None => Vec::new(),
+                };
+                self.atribuicao(alvo, *op, valor);
+                self.soltar_lugar(fixos);
+            }
+            InstrK::Incremento { alvo, delta } => {
+                let fixos = self.fixar_lugar(alvo, OpBin::Soma);
+                self.incremento(alvo, *delta);
+                self.soltar_lugar(fixos);
+            }
             InstrK::Se { cond, entao, senao } => self.se_instr(cond, entao, senao.as_deref()),
             InstrK::Enquanto {
                 cond,
@@ -353,12 +365,64 @@ impl Emissor<'_> {
         }
     }
 
+    /// `v[próximo()] += 1` lê e escreve na mesma posição, e `próximo()` só pode
+    /// ser chamada uma vez: o que tem chamada no alvo vai antes para uma variável.
+    fn fixar_lugar(&mut self, alvo: &Expr, op: OpBin) -> Vec<Id> {
+        let partes: Vec<(&Expr, &str)> = match &alvo.tipo {
+            ExprK::Indice(obj, i) => vec![(obj, "vetor"), (i, "posicao")],
+            ExprK::Membro { objeto, .. } => vec![(objeto, "objeto")],
+            _ => return Vec::new(),
+        };
+        // no Python, `o.x += v` e `d[k] += v` já calculam o alvo uma vez só
+        let direto = self.py
+            && !self.a.faixas_alvo.contains_key(&alvo.id)
+            && !matches!(
+                op,
+                OpBin::Div | OpBin::DivInt | OpBin::Resto | OpBin::Pot | OpBin::Coalescencia
+            )
+            && match &alvo.tipo {
+                ExprK::Indice(obj, _) => !self.confere_posicao(obj),
+                _ => true,
+            };
+        if direto || !partes.iter().any(|(x, _)| tem_chamada(x)) {
+            return Vec::new();
+        }
+        let mut fixos = Vec::new();
+        for (x, base) in partes {
+            if eh_simples(x) {
+                continue;
+            }
+            let v = self.e(x);
+            let t = self.novo_temp(base);
+            if self.py {
+                self.linha(format!("{t} = {v}"));
+            } else {
+                self.linha(format!("const {t} = {v};"));
+            }
+            self.lugares.insert(x.id, t);
+            fixos.push(x.id);
+        }
+        fixos
+    }
+
+    fn soltar_lugar(&mut self, fixos: Vec<Id>) {
+        for id in fixos {
+            self.lugares.remove(&id);
+        }
+    }
+
+    /// Se escrever em `obj[i]` precisa conferir a posição. Dicionários e
+    /// objetos com `operador []=` aceitam qualquer chave.
+    fn confere_posicao(&self, obj: &Expr) -> bool {
+        !matches!(self.tipo(obj), Tipo::Dicionario(..) | Tipo::Objeto(_))
+    }
+
     /// Lê o valor atual de um alvo de atribuição.
     pub fn ler_alvo(&mut self, alvo: &Expr) -> String {
         self.exp(alvo, 15)
     }
 
-    /// Um alvo de atribuição no Python: posições ficam como `o[k]`, sem a leitura conferida.
+    /// Um alvo de atribuição no Python: posições ficam como `o[k]`, sem a conferência.
     fn alvo_escrita_py(&mut self, alvo: &Expr) -> String {
         match &alvo.tipo {
             ExprK::Indice(obj, i) => {
@@ -372,28 +436,57 @@ impl Emissor<'_> {
 
     /// Escreve `alvo = valor` (no JavaScript, dicionários usam `set`).
     pub fn atribuir(&mut self, alvo: &Expr, valor: String) {
-        if self.py {
-            let a = match &alvo.tipo {
-                ExprK::Tupla(itens) | ExprK::Vetor(itens) => {
-                    let p: Vec<String> = itens.iter().map(|x| self.alvo_escrita_py(x)).collect();
-                    p.join(", ")
-                }
-                _ => self.alvo_escrita_py(alvo),
-            };
-            self.linha(format!("{a} = {valor}"));
-            return;
-        }
+        self.atribuir_em(alvo, valor, &[]);
+    }
+
+    /// Como `atribuir`, num alvo que `valor` acabou de ler: a leitura já
+    /// conferiu a posição.
+    fn atribuir_lido(&mut self, alvo: &Expr, valor: String) {
+        let lido = self.ler_alvo(alvo);
+        self.atribuir_em(alvo, valor, &[lido]);
+    }
+
+    /// Escreve `alvo = valor`. `lidos` são as posições que `valor` já leu.
+    fn atribuir_em(&mut self, alvo: &Expr, valor: String, lidos: &[String]) {
         match &alvo.tipo {
             ExprK::Indice(obj, i) => {
+                let confere = self.confere_posicao(obj);
+                let lido = confere && {
+                    let a = self.ler_alvo(alvo);
+                    lidos.contains(&a)
+                };
                 let o = self.exp(obj, 15);
                 let k = self.e(i);
-                match self.tipo(obj) {
-                    Tipo::Vetor(_) => self.linha(format!("{o}[{k}] = {valor};")),
-                    Tipo::Dicionario(..) => self.linha(format!("{o}.set({k}, {valor});")),
-                    Tipo::Objeto(_) => {
-                        self.linha(format!("{o}.$definirIndice({k}, {valor});"));
+                let fim = if self.py { "" } else { ";" };
+                let vetor = matches!(self.tipo(obj), Tipo::Vetor(_));
+                self.linha(match self.tipo(obj) {
+                    Tipo::Dicionario(..) if !self.py => format!("{o}.set({k}, {valor});"),
+                    Tipo::Objeto(_) if !self.py => format!("{o}.$definirIndice({k}, {valor});"),
+                    _ if !confere || (lido && (self.py || vetor)) => {
+                        format!("{o}[{k}] = {valor}{fim}")
                     }
-                    _ => self.linha(format!("gandr.definirIndice({o}, {k}, {valor});")),
+                    _ => format!("gandr.definirIndice({o}, {k}, {valor}){fim}"),
+                });
+            }
+            ExprK::Tupla(itens) | ExprK::Vetor(itens) if self.py => {
+                let direto = itens.iter().all(|x| match &x.tipo {
+                    ExprK::Indice(obj, _) => {
+                        !self.confere_posicao(obj) || {
+                            let a = self.ler_alvo(x);
+                            lidos.contains(&a)
+                        }
+                    }
+                    _ => true,
+                });
+                if direto {
+                    let p: Vec<String> = itens.iter().map(|x| self.alvo_escrita_py(x)).collect();
+                    self.linha(format!("{} = {valor}", p.join(", ")));
+                    return;
+                }
+                let t = self.novo_temp("valores");
+                self.linha(format!("{t} = {valor}"));
+                for (i, x) in itens.iter().enumerate() {
+                    self.atribuir(x, format!("{t}[{i}]"));
                 }
             }
             ExprK::Tupla(itens) | ExprK::Vetor(itens) => {
@@ -411,7 +504,8 @@ impl Emissor<'_> {
             }
             _ => {
                 let a = self.exp(alvo, 15);
-                self.linha(format!("{a} = {valor};"));
+                let fim = if self.py { "" } else { ";" };
+                self.linha(format!("{a} = {valor}{fim}"));
             }
         }
     }
@@ -448,7 +542,7 @@ impl Emissor<'_> {
                     self.binaria_js(op, alvo, valor, &t)
                 };
                 let novo = self.com_faixa(f, novo);
-                self.atribuir(alvo, novo);
+                self.atribuir_lido(alvo, novo);
                 return;
             }
         }
@@ -459,7 +553,7 @@ impl Emissor<'_> {
                 if let Some(f) = self.a.faixas_alvo.get(&a.id).copied() {
                     let v = self.ler_alvo(a);
                     let v = self.com_faixa(f, v);
-                    self.atribuir(a, v);
+                    self.atribuir_lido(a, v);
                 }
             }
             return;
@@ -479,7 +573,7 @@ impl Emissor<'_> {
             };
             let cab = self.se(&cond);
             let m = self.abrir(cab);
-            self.atribuir(alvo, v);
+            self.atribuir_lido(alvo, v);
             self.fechar(m);
             return;
         }
@@ -500,7 +594,15 @@ impl Emissor<'_> {
                         OpBin::DivInt => "divint",
                         _ => "resto",
                     };
-                    self.atribuir(alvo, format!("gandr.{f}({a}, {v})"));
+                    self.atribuir_lido(alvo, format!("gandr.{f}({a}, {v})"));
+                }
+                _ if matches!(&alvo.tipo, ExprK::Indice(obj, _) if self.confere_posicao(obj))
+                    || (op == OpBin::Pot && !super::expr::expoente_simples(valor))
+                    || (matches!(op, OpBin::DeslEsq | OpBin::DeslDir)
+                        && !super::expr::casas_certas(valor)) =>
+                {
+                    let novo = self.binaria_py(op, alvo, valor).0;
+                    self.atribuir_lido(alvo, novo);
                 }
                 _ => {
                     let a = self.alvo_escrita_py(alvo);
@@ -520,14 +622,18 @@ impl Emissor<'_> {
                 OpBin::Soma => {
                     (ti && self.eh_inteiro(valor))
                         || (tr && self.eh_numero(valor))
-                        || (self.eh_texto(alvo))
+                        || (self.eh_texto(alvo) && self.eh_texto(valor))
                 }
                 OpBin::Sub | OpBin::Mul | OpBin::Pot => {
                     (ti && self.eh_inteiro(valor)) || (tr && self.eh_numero(valor))
                 }
-                OpBin::Div => (tr && self.eh_numero(valor)) || (ti && self.eh_inteiro(valor)),
+                OpBin::Div => {
+                    (tr && self.eh_numero(valor) && super::expr::divisor_certo(valor))
+                        || (ti && self.eh_inteiro(valor))
+                }
                 OpBin::DivInt | OpBin::Resto => ti && self.eh_inteiro(valor),
-                OpBin::BitE | OpBin::BitOu | OpBin::BitXou | OpBin::DeslEsq | OpBin::DeslDir => ti,
+                OpBin::DeslEsq | OpBin::DeslDir => ti && super::expr::casas_certas(valor),
+                OpBin::BitE | OpBin::BitOu | OpBin::BitXou => ti && self.eh_inteiro(valor),
                 OpBin::Coalescencia => false,
             };
         if simples {
@@ -539,13 +645,13 @@ impl Emissor<'_> {
         }
         let t = self.tipo(alvo);
         let novo = self.binaria_js(op, alvo, valor, &t);
-        self.atribuir(alvo, novo);
+        self.atribuir_lido(alvo, novo);
     }
 
     fn atribuicao_simples(&mut self, alvo: &Expr, valor: &Expr) {
-        // o Python calcula o valor antes da posição; o Gandr, a posição primeiro
+        // o Python calcula o valor antes da chave; o Gandr, a chave primeiro
         if let (true, ExprK::Indice(obj, i)) = (self.py, &alvo.tipo) {
-            if tem_chamada(i) && tem_chamada(valor) {
+            if !self.confere_posicao(obj) && tem_chamada(i) && tem_chamada(valor) {
                 let o = self.exp(obj, 15);
                 let k = self.e(i);
                 let t = self.novo_temp("posicao");
@@ -564,9 +670,19 @@ impl Emissor<'_> {
                 let p: Vec<String> = itens.iter().map(|x| self.e(x)).collect();
                 p.join(", ")
             }
+            (ExprK::Membro { objeto, nome, .. }, ..) => self.valor_do_campo(objeto, nome, valor),
             _ => self.e(valor),
         };
-        self.atribuir(alvo, v);
+        // `v[i], v[j] = v[j], v[i]`: as posições trocadas já foram conferidas na leitura
+        let lidos: Vec<String> = match &valor.tipo {
+            ExprK::Tupla(itens) => itens
+                .iter()
+                .filter(|x| matches!(x.tipo, ExprK::Indice(..)))
+                .map(|x| self.e(x))
+                .collect(),
+            _ => Vec::new(),
+        };
+        self.atribuir_em(alvo, v, &lidos);
     }
 
     fn incremento(&mut self, alvo: &Expr, delta: i64) {
@@ -583,10 +699,16 @@ impl Emissor<'_> {
                 format!("{n}n")
             };
             let novo = self.com_faixa(f, format!("{a} {o} {n}"));
-            self.atribuir(alvo, novo);
+            self.atribuir_lido(alvo, novo);
             return;
         }
         if self.py {
+            if matches!(&alvo.tipo, ExprK::Indice(obj, _) if self.confere_posicao(obj)) {
+                let a = self.ler_alvo(alvo);
+                let novo = format!("{a} + {delta}").replace("+ -", "- ");
+                self.atribuir_lido(alvo, novo);
+                return;
+            }
             let a = self.alvo_escrita_py(alvo);
             let (o, n) = if delta >= 0 {
                 ("+", delta)
@@ -601,8 +723,15 @@ impl Emissor<'_> {
         let um = if self.eh_inteiro(alvo) { "1n" } else { "1" };
         if dicionario {
             let a = self.ler_alvo(alvo);
-            let o = if delta >= 0 { "+" } else { "-" };
-            self.atribuir(alvo, format!("{a} {o} {um}"));
+            let novo = if self.eh_numero(alvo) {
+                let o = if delta >= 0 { "+" } else { "-" };
+                format!("{a} {o} {um}")
+            } else {
+                // sem tipo conhecido, o apoio decide na execução
+                let f = if delta >= 0 { "soma" } else { "sub" };
+                format!("gandr.{f}({a}, 1n)")
+            };
+            self.atribuir_lido(alvo, novo);
         } else {
             let a = self.ler_alvo(alvo);
             let o = if delta >= 0 { "++" } else { "--" };
@@ -879,13 +1008,25 @@ impl Emissor<'_> {
         }
         let f = self.e(fim);
         let rot = self.rotulo_js(rotulo);
-        let (fim_s, decl_fim) = if eh_simples(fim) {
+        // sem tipo, o apoio confere que os limites são inteiros
+        let inteiros = [Some(inicio), Some(fim), passo]
+            .into_iter()
+            .flatten()
+            .all(|x| self.eh_inteiro(x));
+        let (fim_s, decl_fim) = if !inteiros || self.fim_direto(fim, corpo) {
             (f, String::new())
         } else {
             let t = self.novo_temp("fim");
             (t.clone(), format!(", {t} = {f}"))
         };
         let cab = match (passo, sinal) {
+            _ if !inteiros => {
+                let ps = match passo {
+                    Some(p) => format!(", {}", self.e(p)),
+                    None => String::new(),
+                };
+                format!("{rot}for (const {n} of gandr.de_ate({ini}, {fim_s}{ps}))")
+            }
             (None, _) => format!("{rot}for (let {n} = {ini}{decl_fim}; {n} <= {fim_s}; {n}++)"),
             (Some(p), Some(s)) if s != 0 => {
                 let ps = self.e(p);
@@ -902,6 +1043,12 @@ impl Emissor<'_> {
         self.instrs(&corpo.instrucoes);
         self.fechar(m);
         self.fechar_laco(corpo);
+    }
+
+    /// O fim do laço pode ir direto na condição do `for` do JavaScript: é simples
+    /// e não muda de uma volta para outra.
+    fn fim_direto(&self, fim: &Expr, corpo: &Bloco) -> bool {
+        eh_simples(fim) && crate::comum::fixo_no_laco(fim, Some(corpo), self.a)
     }
 
     /// `fim + 1` (ou `fim - 1`) para o `range` do Python, simplificando literais.
@@ -944,7 +1091,7 @@ impl Emissor<'_> {
             Alvo::Nome(d),
         ) = (&iteravel.tipo, alvo)
         {
-            if self.eh_inteiro(inicio) {
+            if self.eh_inteiro(inicio) && (self.py || self.eh_inteiro(fim)) {
                 let n = self.nome_decl(d);
                 let ini = self.e(inicio);
                 let cab = if self.py {
@@ -956,7 +1103,7 @@ impl Emissor<'_> {
                     format!("for {n} in range({ini}, {f})")
                 } else {
                     let f = self.e(fim);
-                    let (fim_s, decl_fim) = if eh_simples(fim) {
+                    let (fim_s, decl_fim) = if self.fim_direto(fim, corpo) {
                         (f, String::new())
                     } else {
                         let t = self.novo_temp("fim");
@@ -977,7 +1124,7 @@ impl Emissor<'_> {
                 return;
             }
         }
-        let it = self.iteravel(alvo, iteravel);
+        let it = self.iteravel(alvo, iteravel, Some(corpo));
         if self.py {
             let (a, registro) = if tem_registro(alvo) {
                 (self.novo_temp("item"), true)
@@ -1005,22 +1152,34 @@ impl Emissor<'_> {
     }
 
     /// O que o `for` percorre: chaves ou pares de dicionário, caracteres de texto.
-    pub fn iteravel(&mut self, alvo: &Alvo, iteravel: &Expr) -> String {
+    pub fn iteravel(&mut self, alvo: &Alvo, iteravel: &Expr, corpo: Option<&Bloco>) -> String {
         let it = self.exp(iteravel, 15);
+        let copia = |s: String| {
+            if !crate::comum::muda_no_laco(alvo, iteravel, corpo, self.a) {
+                s
+            } else if self.py {
+                format!("list({s})")
+            } else {
+                format!("[...{s}]")
+            }
+        };
         match self.tipo(iteravel) {
             Tipo::Dicionario(..) => {
                 let pares =
                     matches!(alvo, Alvo::Tupla(..)) && !self.a.para_chaves.contains(&iteravel.id);
-                match (self.py, pares) {
+                copia(match (self.py, pares) {
                     (true, true) => format!("{it}.items()"),
                     (true, false) => it,
                     (false, true) => it,
                     (false, false) => format!("{it}.keys()"),
-                }
+                })
             }
             Tipo::Texto => format!("gandr.caracteres({it})"),
-            Tipo::Vetor(_) | Tipo::Tupla(_) | Tipo::Conjunto(_) => it,
-            _ => format!("gandr.iterar({it})"),
+            Tipo::Conjunto(_) => copia(it),
+            Tipo::Vetor(_) | Tipo::Tupla(_) => it,
+            // sem tipo no programa: um nome sozinho percorre as chaves do dicionário
+            _ if matches!(alvo, Alvo::Nome(_)) => format!("gandr.iterar({it})"),
+            _ => format!("gandr.iterar_pares({it})"),
         }
     }
 
@@ -1672,37 +1831,12 @@ pub fn literal_inteiro(e: &Expr) -> Option<i64> {
     }
 }
 
-pub fn eh_simples(e: &Expr) -> bool {
-    match &e.tipo {
-        ExprK::Nome(_) | ExprK::Inteiro(_) | ExprK::Real(_) | ExprK::Texto(_) => true,
-        ExprK::Unaria(OpUn::Neg, x) => matches!(x.tipo, ExprK::Inteiro(_) | ExprK::Real(_)),
-        ExprK::Membro { objeto, .. } => eh_simples(objeto),
-        _ => false,
-    }
-}
-
 fn tem_registro(a: &Alvo) -> bool {
     match a {
         Alvo::Registro(..) => true,
         Alvo::Nome(_) => false,
         Alvo::Tupla(v, _) => v.iter().any(tem_registro),
         Alvo::Vetor { itens, .. } => itens.iter().any(tem_registro),
-    }
-}
-
-/// A expressão chama alguma função (que pode mudar algo). Só olha as contas
-/// comuns numa posição de vetor.
-fn tem_chamada(e: &Expr) -> bool {
-    match &e.tipo {
-        ExprK::Chamada { .. } | ExprK::Novo { .. } => true,
-        ExprK::Unaria(_, x) => tem_chamada(x),
-        ExprK::Binaria(_, x, y) | ExprK::Indice(x, y) => tem_chamada(x) || tem_chamada(y),
-        ExprK::Membro { objeto, .. } => tem_chamada(objeto),
-        ExprK::Ternario(c, x, y) => tem_chamada(c) || tem_chamada(x) || tem_chamada(y),
-        ExprK::Interpolacao(ps) => ps
-            .iter()
-            .any(|p| matches!(p, ParteInterp::Expr { expr, .. } if tem_chamada(expr))),
-        _ => false,
     }
 }
 

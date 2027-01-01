@@ -363,7 +363,7 @@ impl Emissor<'_> {
 
     pub fn escolha(&mut self, valor: &Expr, casos: &[Caso], padrao: Option<&Bloco>) {
         let v = self.e(valor);
-        let alvo = if super::instr::eh_simples(valor) {
+        let alvo = if crate::comum::eh_simples(valor) {
             v
         } else {
             let t = self.novo_temp("valor");
@@ -492,7 +492,7 @@ impl Emissor<'_> {
     /// Prepara o valor de um `se var`/`enquanto var` e devolve o casamento.
     fn preparar_var(&mut self, padrao: &Padrao, valor: &Expr) -> Casamento {
         let v = self.e(valor);
-        let alvo = if super::instr::eh_simples(valor) {
+        let alvo = if crate::comum::eh_simples(valor) {
             v
         } else {
             let t = self.novo_temp("valor");

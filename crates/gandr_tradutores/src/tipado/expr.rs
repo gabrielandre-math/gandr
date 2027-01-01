@@ -39,8 +39,17 @@ impl<'a> Emissor<'a> {
         if self.java() && matches!(alvo, Tipo::Decimal) {
             return self.decimal_de(e);
         }
-        let c = self.ex(e);
+        if self.java() {
+            if let Some(c) = self.classe_como_valor(e) {
+                return c;
+            }
+        }
         let t = self.tipo(e);
+        if self.java() && t.eh_aberto() && !alvo.eh_aberto() {
+            let c = self.ex_em(e, false);
+            return self.encaixar(c, &t, alvo).s;
+        }
+        let c = self.ex(e);
         match (alvo, &t) {
             (Tipo::Real, Tipo::Inteiro) if !self.a.para_real.contains(&e.id) => {
                 if let ExprK::Inteiro(n) = &e.tipo {
@@ -70,7 +79,10 @@ impl<'a> Emissor<'a> {
                     && (c.s.contains("::") || c.s.contains("->"))
                     && !matches!(alvo, Tipo::Funcao(..)) =>
             {
-                self.com_interface(c, &t).s
+                if let Some(c) = self.funcao_livre(e) {
+                    return c.s;
+                }
+                self.com_interface(c, &self.tipo_no_lugar(e)).s
             }
             _ => self.caixa(c),
         }
@@ -83,6 +95,44 @@ impl<'a> Emissor<'a> {
         }
         let f = self.tj(t);
         Cod::novo(format!("({f}) {}", c.em(P_UN)), P_UN)
+    }
+
+    /// O código `c`, de um valor do tipo `de`, num lugar do tipo `para`, quando
+    /// um dos dois tem parte sem tipo e o Java não deixa um passar pelo outro.
+    fn encaixar(&self, c: Cod, de: &Tipo, para: &Tipo) -> Cod {
+        let alvo = self.tjc(para);
+        if matches!(para, Tipo::Vazio | Tipo::Nunca | Tipo::Nulo)
+            || c.s == "null"
+            || alvo == "Object"
+            || alvo == self.tjc(de)
+        {
+            return c;
+        }
+        if let Some(como) = Conversao::entre(de, para) {
+            return self.converter(&como, c, de, para);
+        }
+        if !de.eh_aberto() {
+            // `Classe::f` e `x -> ...` se ajustam aos parâmetros do lugar, mas não ao retorno
+            let c = if c.s.contains("::") || c.s.contains("->") {
+                match (de, para) {
+                    (Tipo::Funcao(_, a), Tipo::Funcao(_, b))
+                        if a == b || b.eh_aberto() || matches!(**b, Tipo::Vazio) =>
+                    {
+                        return c;
+                    }
+                    _ => self.com_interface(c, de),
+                }
+            } else {
+                c
+            };
+            return Cod::novo(format!("({alvo}) (Object) {}", c.em(P_UN)), P_UN);
+        }
+        match para {
+            Tipo::Inteiro | Tipo::Real | Tipo::Logico | Tipo::Caractere => {
+                Cod::prim(self.de_qualquer(c, para))
+            }
+            _ => Cod::novo(format!("({alvo}) {}", c.em(P_UN)), P_UN),
+        }
     }
 
     /// Um valor do tipo `qualquer` (um `Object`) usado onde se espera um primitivo.
@@ -124,18 +174,323 @@ impl<'a> Emissor<'a> {
     }
 
     pub fn ex(&mut self, e: &Expr) -> Cod {
-        let mut c = self.ex_cru(e);
+        self.ex_em(e, true)
+    }
+
+    /// O código de `e`, com a conversão que o lugar dele pede. Sem `real`, o
+    /// inteiro que vai para um lugar `real` sai como está.
+    fn ex_em(&mut self, e: &Expr, real: bool) -> Cod {
+        if let Some(c) = self.lugares.get(&e.id) {
+            return c.clone();
+        }
+        let java = self.java();
+        // uma tupla escrita ali mesmo já nasce com os tipos do lugar
+        if let (true, true, ExprK::Tupla(itens), Some(Tipo::Tupla(tipos))) = (
+            real,
+            java,
+            &e.tipo,
+            self.a.encaixes.get(&e.id).map(Tipo::sem_nativos),
+        ) {
+            if tipos.len() == itens.len() && (2..=6).contains(&itens.len()) {
+                let v: Vec<String> = itens
+                    .iter()
+                    .zip(&tipos)
+                    .map(|(x, t)| self.elemento(x, t))
+                    .collect();
+                let g: Vec<String> = tipos.iter().map(|t| self.tjc(t)).collect();
+                let (n, g, v) = (v.len(), g.join(", "), v.join(", "));
+                return Cod::prim(format!("new Tupla{n}<{g}>({v})"));
+            }
+        }
         let t = self.tipo(e);
-        if self.a.para_real.contains(&e.id) && matches!(t, Tipo::Inteiro) {
-            c = match &e.tipo {
-                ExprK::Inteiro(n) => Cod::prim(literal_real(*n as f64, self.java())),
-                _ => Cod::novo(format!("(double) {}", c.em(P_UN)), P_UN),
+        let mut c = match self.a.conversoes.get(&e.id) {
+            Some((c, _)) if java => {
+                let c = c.clone();
+                self.convertida(e, &c, &t)
+            }
+            _ => self.ex_cru(e),
+        };
+        if real && self.a.para_real.contains(&e.id) {
+            c = match (&e.tipo, &t) {
+                (ExprK::Inteiro(n), _) => Cod::prim(literal_real(*n as f64, java)),
+                (_, Tipo::Inteiro) => self.converter(&Conversao::Real, c, &t, &Tipo::Real),
+                (_, Tipo::Opcional(_) | Tipo::Qualquer) if java => {
+                    let para = self.a.encaixes.get(&e.id).unwrap_or(&Tipo::Qualquer);
+                    self.converter(&Conversao::Real, c, &t, para)
+                }
+                _ => c,
             };
         }
         if let Some(f) = self.a.faixas_valor.get(&e.id).copied() {
             c = self.com_faixa(f, c, e.span);
         }
+        let encaixe = self.a.encaixes.get(&e.id).filter(|t| **t != Tipo::Real);
+        if let (true, true, Some(para)) = (real, java, encaixe) {
+            c = self.encaixar(c, &t, &para.sem_nativos());
+        }
         c
+    }
+
+    /// O tipo de `e` depois da conversão que o lugar dele pede. Uma função num
+    /// lugar sem tipo fica com os parâmetros que ela converte em aberto.
+    pub fn tipo_no_lugar(&self, e: &Expr) -> Tipo {
+        let t = self.tipo(e);
+        let Some((c, para)) = self.a.conversoes.get(&e.id) else {
+            return t;
+        };
+        match (c, t, para.sem_nativos()) {
+            (_, Tipo::Opcional(_), para) => para,
+            (_, _, Tipo::Opcional(para)) => *para,
+            (Conversao::Funcao(ps, _), Tipo::Funcao(p, r), para)
+                if !matches!(para, Tipo::Funcao(..)) =>
+            {
+                let p = p
+                    .into_iter()
+                    .zip(ps)
+                    .map(|(t, c)| if c.is_some() { Tipo::Qualquer } else { t })
+                    .collect();
+                Tipo::Funcao(p, r)
+            }
+            (_, _, para) => para,
+        }
+    }
+
+    /// Uma tupla ou uma função num lugar que pede outros números (Java).
+    fn convertida(&mut self, e: &Expr, c: &Conversao, t: &Tipo) -> Cod {
+        let para = self.tipo_no_lugar(e);
+        // na função anônima, a conversão vai em cada uso do parâmetro
+        if let (
+            ExprK::Lambda(f),
+            Conversao::Funcao(ps, _),
+            Tipo::Funcao(p1, _),
+            Tipo::Funcao(p2, _),
+        ) = (&e.tipo, c, t, &para)
+        {
+            let muda = f.params.iter().any(|p| self.mudadas.contains(&p.decl.id));
+            if !muda {
+                for (i, p) in f.params.iter().enumerate() {
+                    if let (Some(Some(c)), Some(de), Some(para)) = (ps.get(i), p2.get(i), p1.get(i))
+                    {
+                        let x = Cod::prim(self.nome_decl(&p.decl));
+                        let x = self.converter(c, x, de, para);
+                        self.usos.insert(p.decl.id, x);
+                    }
+                }
+                return self.lambda(f, &para);
+            }
+        }
+        let cod = self.ex_cru(e);
+        // o que muda depois não entra direto numa função anônima do Java
+        let decl = match self.a.refs.get(&e.id) {
+            Some(Ref::Local(d)) => Some(*d),
+            Some(Ref::Global(g)) => self.global_decl.get(g).copied(),
+            _ => None,
+        };
+        let fixo = decl.is_none_or(|d| !self.mudadas.contains(&d));
+        self.converter_em(c, cod, t, &para, fixo)
+    }
+
+    fn converter(&self, c: &Conversao, x: Cod, de: &Tipo, para: &Tipo) -> Cod {
+        self.converter_em(c, x, de, para, true)
+    }
+
+    /// O código `x`, de um valor do tipo `de`, como um valor do tipo `para`.
+    /// `fixo`: se `x` é um nome, ele não muda depois.
+    fn converter_em(&self, c: &Conversao, x: Cod, de: &Tipo, para: &Tipo, fixo: bool) -> Cod {
+        let dentro = |t: &Tipo| match t {
+            Tipo::Opcional(t) => (**t).clone(),
+            t => t.clone(),
+        };
+        let nome =
+            x.s.chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '_' | '$'));
+        // o valor num nome: o dele mesmo, ou o parâmetro de uma função
+        let com_nome = |n: &str, corpo: &dyn Fn(&str) -> Cod| -> Cod {
+            if nome && fixo {
+                return corpo(&x.s);
+            }
+            let corpo = corpo(n).s;
+            Cod::prim(format!("Gandr.converter({}, {n} -> {corpo})", x.s))
+        };
+        match c {
+            Conversao::Real if matches!(de, Tipo::Inteiro) => {
+                Cod::novo(format!("(double) {}", x.em(P_UN)), P_UN)
+            }
+            Conversao::Real if matches!(para, Tipo::Real) => {
+                Cod::prim(format!("Gandr.comoReal({})", x.s))
+            }
+            Conversao::Real => Cod::prim(format!("Gandr.realOuNulo({})", x.s)).caixa(),
+            Conversao::Grande => Cod::prim(format!("BigInteger.valueOf({})", x.s)),
+            Conversao::Decimal => Cod::prim(format!("Gandr.decimal({})", x.s)),
+            Conversao::Opcional(c) => {
+                let (de, para) = (dentro(de), dentro(para));
+                com_nome("v", &|n| {
+                    let v = self.converter(c, Cod::prim(n), &de, &para);
+                    Cod::novo(format!("{n} == null ? null : {}", v.em(P_TERN)), P_TERN)
+                })
+            }
+            Conversao::Tupla(itens) => com_nome("t", &|n| {
+                let v: Vec<String> = itens
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| {
+                        let item = Cod::prim(format!("{n}.item{}()", i + 1)).caixa();
+                        match (c, de, para) {
+                            (Some(c), Tipo::Tupla(de), Tipo::Tupla(para)) => {
+                                self.converter(c, item, &de[i], &para[i]).s
+                            }
+                            _ => item.s,
+                        }
+                    })
+                    .collect();
+                Cod::prim(format!("new Tupla{}<>({})", v.len(), v.join(", ")))
+            }),
+            Conversao::Funcao(ps, r) => {
+                let (Tipo::Funcao(p1, r1), Tipo::Funcao(p2, r2)) = (de, para) else {
+                    return x;
+                };
+                let nomes: Vec<String> = match ps.len() {
+                    k @ 0..=3 => ["x", "y", "z"][..k]
+                        .iter()
+                        .map(|n| {
+                            if *n == x.s {
+                                format!("{n}1")
+                            } else {
+                                n.to_string()
+                            }
+                        })
+                        .collect(),
+                    k => (1..=k).map(|i| format!("x{i}")).collect(),
+                };
+                let args: Vec<String> = ps
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| {
+                        let a = Cod::prim(nomes[i].as_str());
+                        match c {
+                            Some(c) => self.converter(c, a, &p2[i], &p1[i]).s,
+                            None => a.s,
+                        }
+                    })
+                    .collect();
+                let cab = if nomes.len() == 1 {
+                    nomes[0].clone()
+                } else {
+                    format!("({})", nomes.join(", "))
+                };
+                let funcao = |f: &str| {
+                    let chamada = Cod::prim(format!("{f}({})", args.join(", ")));
+                    let corpo = match r {
+                        Some(c) => self.converter(c, chamada, r1, r2).s,
+                        None => chamada.s,
+                    };
+                    format!("{cab} -> {corpo}")
+                };
+                let aplica = self.metodo_funcional(p1.len(), r1);
+                if let Some((dono, metodo)) = x.s.split_once("::") {
+                    if dono
+                        .chars()
+                        .all(|c| c.is_alphanumeric() || matches!(c, '_' | '$' | '.'))
+                    {
+                        return Cod::novo(funcao(&format!("{dono}.{metodo}")), P_LAMBDA);
+                    }
+                } else if nome && fixo {
+                    return Cod::novo(funcao(&format!("{}.{aplica}", x.s)), P_LAMBDA);
+                }
+                let f = if x.s.contains("::") || x.s.contains("->") {
+                    self.com_interface(x, de).s
+                } else {
+                    x.s
+                };
+                let corpo = funcao(&format!("f.{aplica}"));
+                Cod::prim(format!(
+                    "Gandr.converter({f}, f -> ({}) {corpo})",
+                    self.tj(para)
+                ))
+            }
+        }
+    }
+
+    /// Uma classe do programa usada como valor: `Ponto.class`, no Java.
+    fn classe_como_valor(&self, e: &Expr) -> Option<String> {
+        if !matches!(self.tipo(e), Tipo::Classe(_)) {
+            return None;
+        }
+        let escrita = self.classe_escrita(e)?;
+        self.classes
+            .contains_key(escrita.as_str())
+            .then(|| format!("{}.class", self.nome_classe(&escrita)))
+    }
+
+    /// Uma função com valor padrão ou parâmetro variádico num lugar sem tipo
+    /// (Java): quem chama pode passar mais ou menos argumentos.
+    fn funcao_livre(&mut self, e: &Expr) -> Option<Cod> {
+        if let Some(Ref::Nativa(i)) = self.a.refs.get(&e.id).copied() {
+            return self.nativa_livre(i);
+        }
+        let (f, nome) = self.funcao_usada(e)?;
+        let variadico = f.params.iter().position(|p| p.variadico);
+        if variadico.is_none() && f.params.iter().all(|p| p.padrao.is_none()) {
+            return None;
+        }
+        let mut args = Vec::new();
+        for (i, p) in f.params.iter().enumerate() {
+            let t = self.tipo_decl(p.decl.id);
+            if Some(i) == variadico {
+                let el = match t {
+                    Tipo::Vetor(t) => *t,
+                    t => t,
+                };
+                let x = self.de_objeto(Cod::prim("x"), &el);
+                args.push(format!("Gandr.resto(a, {i}, x -> {x})"));
+                continue;
+            }
+            let x = self.de_objeto(Cod::prim(format!("a[{i}]")), &t);
+            args.push(match &p.padrao {
+                Some(v) => {
+                    let v = self.para(v, &t);
+                    format!("a.length > {i} ? {x} : {v}")
+                }
+                None => x,
+            });
+        }
+        Some(Cod::novo(
+            format!("(FuncaoLivre) a -> {nome}({})", args.join(", ")),
+            P_UN,
+        ))
+    }
+
+    /// A função do programa que um nome usa como valor, e como ela é chamada
+    /// (`Programa.dobro`).
+    fn funcao_usada(&self, e: &Expr) -> Option<(&'a Funcao, String)> {
+        let (true, ExprK::Nome(n)) = (self.java(), &e.tipo) else {
+            return None;
+        };
+        let Some(Ref::Global(g)) = self.a.refs.get(&e.id) else {
+            return None;
+        };
+        match self.global_decl.get(g) {
+            Some(d) => {
+                let f = self.funcoes.get(d)?;
+                Some((f, format!("{}.{}", self.principal, self.nome_id(*d, n))))
+            }
+            None => {
+                let x = self.externos.get(g)?;
+                Some((x.funcao?, format!("{}.{}", x.modulo, x.nome)))
+            }
+        }
+    }
+
+    /// Um `Object` como um valor do tipo `t`.
+    fn de_objeto(&self, c: Cod, t: &Tipo) -> String {
+        match t {
+            Tipo::Inteiro | Tipo::Real | Tipo::Logico | Tipo::Caractere => self.de_qualquer(c, t),
+            Tipo::Opcional(x) if matches!(**x, Tipo::Real) => {
+                self.converter(&Conversao::Real, c, &Tipo::Qualquer, t).s
+            }
+            t if t.eh_aberto() => c.s,
+            t => format!("({}) {}", self.tjc(t), c.em(P_UN)),
+        }
     }
 
     pub fn com_faixa(&mut self, f: gandr_diagnosticos::numeros::Faixa, c: Cod, span: Span) -> Cod {
@@ -193,12 +548,17 @@ impl<'a> Emissor<'a> {
             ExprK::Logica(op, a, b) => {
                 let p = if *op == OpLogico::E { P_E } else { P_OU };
                 let o = if *op == OpLogico::E { "&&" } else { "||" };
-                let sa = self.exp(a, p);
-                let sb = self.exp(b, p + 1);
+                // sem tipo declarado, o `ou` só para no `verdadeiro`
+                let sa = if java && *op != OpLogico::E && matches!(self.tipo(a), Tipo::Qualquer) {
+                    format!("Boolean.TRUE.equals({})", self.ecx(a))
+                } else {
+                    self.condicao(a).em(p)
+                };
+                let sb = self.condicao(b).em(p + 1);
                 Cod::novo(format!("{sa} {o} {sb}"), p)
             }
             ExprK::Ternario(c, a, b) => {
-                let sc = self.exp(c, P_OU);
+                let sc = self.condicao(c).em(P_OU);
                 let t = self.tipo(e);
                 let sa = self.para(a, &t);
                 let sb = self.para(b, &t);
@@ -244,7 +604,20 @@ impl<'a> Emissor<'a> {
                     Some(p) => format!("{i}, {f}, {p}"),
                     None => format!("{i}, {f}"),
                 };
-                if java && tupla {
+                let aberta = [
+                    Some(&**objeto),
+                    inicio.as_deref(),
+                    fim.as_deref(),
+                    passo.as_deref(),
+                ]
+                .into_iter()
+                .flatten()
+                .any(|x| self.tipo(x).eh_aberto());
+                if java && aberta {
+                    let c = Cod::prim(format!("Gandr.fatiaAberta({o}, {resto})"));
+                    let t = self.tipo(e);
+                    self.encaixar(c, &Tipo::Qualquer, &t)
+                } else if java && tupla {
                     let tj = self.tj(&self.tipo(e));
                     Cod::prim(format!("(({tj}) Gandr.fatia({o}, {resto}))"))
                 } else if java {
@@ -287,6 +660,17 @@ impl<'a> Emissor<'a> {
                 inclusivo,
                 passo,
             } => {
+                let aberto = [Some(&**inicio), Some(&**fim), passo.as_deref()]
+                    .into_iter()
+                    .flatten()
+                    .any(|x| self.tipo(x).eh_aberto());
+                if java && aberto {
+                    let mut v = vec![self.ecx(inicio), self.ecx(fim), inclusivo.to_string()];
+                    if let Some(p) = passo {
+                        v.push(self.ecx(p));
+                    }
+                    return Cod::prim(format!("Gandr.intervalo({})", v.join(", ")));
+                }
                 let i = self.e(inicio);
                 let f = self.e(fim);
                 let p = match passo {
@@ -349,6 +733,7 @@ impl<'a> Emissor<'a> {
             && matches!(x.tipo, ExprK::Inteiro(_))
             && matches!(self.tipo(x), Tipo::Inteiro)
             && !self.a.para_real.contains(&x.id)
+            && !s.ends_with('L')
         {
             return format!("{s}L");
         }
@@ -380,6 +765,9 @@ impl<'a> Emissor<'a> {
         }
         match self.a.refs.get(&e.id).copied() {
             Some(Ref::Local(d)) => {
+                if let Some(c) = self.usos.get(&d) {
+                    return c.clone();
+                }
                 let s = self.nome_id(d, n);
                 let c = if self.em_ref.contains(&d) {
                     Cod::prim(format!("{s}.valor")).caixa()
@@ -390,12 +778,11 @@ impl<'a> Emissor<'a> {
             }
             Some(Ref::Global(g)) => match self.global_decl.get(&g).copied() {
                 Some(d) => {
-                    if self.funcoes.contains_key(&d) {
+                    if let Some(func) = self.funcoes.get(&d).copied() {
                         // função usada como valor
                         let f = self.nome_id(d, n);
-                        let p = self.principal.clone();
                         return if self.java() {
-                            let c = Cod::prim(format!("{p}::{f}"));
+                            let c = funcao_como_valor(func, &self.principal, &f);
                             // a função que devolve a si mesma, por exemplo, é um `Object`
                             if matches!(self.tipo(e), Tipo::Funcao(..)) {
                                 c
@@ -436,6 +823,14 @@ impl<'a> Emissor<'a> {
         if self.sem_estreito {
             return c;
         }
+        if self.java() {
+            let (agora, antes) = (self.tipo(e), self.tipo_decl(decl));
+            if antes.eh_aberto() && !agora.eh_aberto() {
+                let c = self.encaixar(c, &antes, &agora);
+                let s = c.em(P_PRIM);
+                return Cod { s, p: P_PRIM, ..c };
+            }
+        }
         let (Tipo::Objeto(agora), Tipo::Objeto(antes)) = (self.tipo(e), self.tipo_decl(decl))
         else {
             return c;
@@ -452,7 +847,7 @@ impl<'a> Emissor<'a> {
         let x = self.externos.get(&g)?;
         let java = self.java();
         Some(match (x.funcao, java) {
-            (Some(_), true) => Cod::prim(format!("{}::{}", x.modulo, x.nome)),
+            (Some(f), true) => funcao_como_valor(f, &x.modulo, &x.nome),
             _ => Cod::prim(format!("{}.{}", x.modulo, x.nome)),
         })
     }
@@ -644,6 +1039,11 @@ impl<'a> Emissor<'a> {
         if self.java() && matches!(el, Tipo::Decimal) {
             return self.decimal_de(x);
         }
+        if self.java() {
+            if let Some(c) = self.classe_como_valor(x) {
+                return c;
+            }
+        }
         if matches!(el, Tipo::Real) && matches!(self.tipo(x), Tipo::Inteiro) {
             return self.para(x, &Tipo::Real);
         }
@@ -729,7 +1129,15 @@ impl<'a> Emissor<'a> {
             return Cod::prim(format!("({})", v.join(", ")));
         }
         if (2..=6).contains(&itens.len()) {
-            Cod::prim(format!("new Tupla{}<>({})", itens.len(), v.join(", ")))
+            // o Java não descobre sozinho o tipo de uma função (`Gandr::tamanho`)
+            let tipos: Vec<Tipo> = itens.iter().map(|x| self.tipo(x).sem_nativos()).collect();
+            let g = if tipos.iter().any(|t| matches!(t, Tipo::Funcao(..))) {
+                let g: Vec<String> = tipos.iter().map(|t| self.tjc(t)).collect();
+                g.join(", ")
+            } else {
+                String::new()
+            };
+            Cod::prim(format!("new Tupla{}<{g}>({})", itens.len(), v.join(", ")))
         } else {
             Cod::prim(format!("Gandr.tupla({})", v.join(", ")))
         }
@@ -737,7 +1145,31 @@ impl<'a> Emissor<'a> {
 
     // ----- operadores ----------------------------------------------------------------
 
+    /// Uma condição. No Java, a de um valor sem tipo passa pelo apoio.
+    pub fn condicao(&mut self, e: &Expr) -> Cod {
+        if self.java() && matches!(self.tipo(e), Tipo::Qualquer) {
+            let s = self.ecx(e);
+            return Cod::prim(format!("Gandr.vale({s})"));
+        }
+        self.ex(e)
+    }
+
     fn unaria(&mut self, op: OpUn, x: &Expr) -> Cod {
+        if self.java() && op == OpUn::Neg && self.classe_de(x).is_some() {
+            let s = self.exp(x, P_PRIM);
+            return Cod::prim(format!("{s}.{}()", super::poo::metodo_operador("neg")));
+        }
+        if self.java() && matches!(self.tipo(x), Tipo::Qualquer) {
+            let f = match op {
+                OpUn::Neg => "negar",
+                OpUn::Nao => "nao",
+                OpUn::BitNao => "inverterBits",
+                OpUn::Pos => return self.ex(x),
+            };
+            let s = self.ecx(x);
+            let c = Cod::prim(format!("Gandr.{f}({s})"));
+            return if op == OpUn::Neg { c.caixa() } else { c };
+        }
         match op {
             OpUn::Neg => {
                 if self.java() && matches!(self.tipo(x), Tipo::Grande | Tipo::Decimal) {
@@ -787,7 +1219,7 @@ impl<'a> Emissor<'a> {
         matches!(self.tipo(e), Tipo::Inteiro) && !self.a.para_real.contains(&e.id)
     }
 
-    fn binaria(&mut self, e: &Expr, op: OpBin, a: &Expr, b: &Expr) -> Cod {
+    pub fn binaria(&mut self, e: &Expr, op: OpBin, a: &Expr, b: &Expr) -> Cod {
         let java = self.java();
         let t = self.tipo(e);
         // operador redefinido numa classe
@@ -804,11 +1236,18 @@ impl<'a> Emissor<'a> {
             let sb = self.para(b, &t);
             return Cod::novo(format!("{sa} ?? {sb}"), P_OU);
         }
+        let ta = self.tipo(a);
+        let tb = self.tipo(b);
+        if java && (ta.eh_aberto() || tb.eh_aberto()) {
+            if let Some(o) = op_dinamico(op) {
+                let (sa, sb) = (self.ecx(a), self.ecx(b));
+                let c = Cod::prim(format!("Gandr.operar(\"{o}\", {sa}, {sb})")).caixa();
+                return self.encaixar(c, &Tipo::Qualquer, &t);
+            }
+        }
         if op == OpBin::Soma && matches!(t, Tipo::Texto) {
             let ca = self.como_texto(a);
             let cb = self.como_texto(b);
-            let ta = self.tipo(a);
-            let tb = self.tipo(b);
             // char + char somaria os códigos
             let sa = if matches!(ta, Tipo::Texto) || matches!(tb, Tipo::Texto) {
                 ca.em(P_SOMA)
@@ -832,22 +1271,18 @@ impl<'a> Emissor<'a> {
         if java && matches!(t, Tipo::Decimal) {
             return self.binaria_decimal(op, a, b);
         }
-        let ta = self.tipo(a);
-        let tb = self.tipo(b);
         if matches!(ta, Tipo::Qualquer) || matches!(tb, Tipo::Qualquer) {
             if let Some(o) = op_dinamico(op) {
                 if matches!(t, Tipo::Inteiro | Tipo::Real) && op != OpBin::Pot {
                     // o resultado tem tipo conhecido: os lados viram números
                     let sa = self.para(a, &t);
                     let sb = self.para(b, &t);
-                    let f = if java { "Gandr.operar" } else { "Gandr.Operar" };
-                    let c = Cod::prim(format!("{f}(\"{o}\", {sa}, {sb})"));
+                    let c = Cod::prim(format!("Gandr.Operar(\"{o}\", {sa}, {sb})"));
                     return Cod::prim(self.de_qualquer(c, &t));
                 }
                 let sa = self.ecx(a);
                 let sb = self.ecx(b);
-                let f = if java { "Gandr.operar" } else { "Gandr.Operar" };
-                return Cod::prim(format!("{f}(\"{o}\", {sa}, {sb})")).caixa();
+                return Cod::prim(format!("Gandr.Operar(\"{o}\", {sa}, {sb})")).caixa();
             }
         }
         if op == OpBin::Pot {
@@ -879,6 +1314,16 @@ impl<'a> Emissor<'a> {
             OpBin::DeslDir => (P_DESL, ">>"),
             _ => (P_SOMA, "+"),
         };
+        // no Java, dividir um real por zero daria infinito, e deslocar 64 casas não mudaria nada
+        if java {
+            let inteiros = self.eh_int(a) && self.eh_int(b);
+            let conta = if inteiros { Tipo::Inteiro } else { Tipo::Real };
+            if let Some(f) = conta_conferida(op, &conta, b) {
+                let sa = self.e(a);
+                let sb = self.e(b);
+                return Cod::prim(format!("Gandr.{f}({sa}, {sb})"));
+            }
+        }
         let ca = self.ex(a);
         let cb = self.ex(b);
         // `\` entre reais: a parte inteira da divisão
@@ -1022,7 +1467,8 @@ impl<'a> Emissor<'a> {
             let sa = self.exp(a, P_PRIM);
             let sb = self.e(b);
             let f = m(super::poo::metodo_operador(simb));
-            return Some(Cod::prim(format!("{sa}.{f}({sb})")));
+            let s = self.logico_do_operador(&c, simb, format!("{sa}.{f}({sb})"));
+            return Some(Cod::prim(s));
         }
         if !self.tem_operador(&c, "<") {
             return None;
@@ -1036,12 +1482,35 @@ impl<'a> Emissor<'a> {
         };
         let sx = self.exp(x, P_PRIM);
         let sy = self.e(y);
-        let s = format!("{sx}.{menor}({sy})");
+        let s = self.logico_do_operador(&c, "<", format!("{sx}.{menor}({sy})"));
         Some(if negar {
             Cod::novo(format!("!{s}"), P_UN)
         } else {
             Cod::prim(s)
         })
+    }
+
+    /// O método da classe devolve um valor sem tipo no programa
+    /// (`operador <(o) { ... }`), que no Java é um `Object`.
+    pub fn devolve_aberto(&self, classe: &str, metodo: &str) -> bool {
+        let t = Tipo::Objeto(gandr_semantica::tipos::RefClasse {
+            id: 0,
+            nome: classe.into(),
+            args: Vec::new(),
+        });
+        self.java()
+            && self
+                .funcao_de_metodo_em(&t, metodo, None)
+                .is_some_and(|f| self.assinatura(f, true).0.eh_aberto())
+    }
+
+    /// A chamada de `operador <` ou `operador ==`, como um lógico do Java.
+    pub fn logico_do_operador(&self, classe: &str, simb: &str, chamada: String) -> String {
+        if self.devolve_aberto(classe, &format!("operador {simb}")) {
+            format!("Gandr.comoLogico({chamada})")
+        } else {
+            chamada
+        }
     }
 
     /// Nome da classe do valor, se for um objeto de classe do programa.
@@ -1081,6 +1550,17 @@ impl<'a> Emissor<'a> {
                 };
                 let neg = matches!(op, OpCmp::NaoEm | OpCmp::NaoContem);
                 let tc = self.tipo(col);
+                let solto =
+                    |t: &Tipo| t.eh_aberto() || matches!(t, Tipo::Generico(..) | Tipo::Tupla(_));
+                if java && (solto(&tc) || self.tipo(x).eh_aberto()) {
+                    let (sc, sx) = (self.ecx(col), self.ecx(x));
+                    let s = format!("Gandr.contem({sc}, {sx})");
+                    return if neg {
+                        Cod::novo(format!("!{s}"), P_UN)
+                    } else {
+                        Cod::prim(s)
+                    };
+                }
                 let sc = self.exp(col, P_PRIM);
                 let el = match &tc {
                     Tipo::Vetor(t) | Tipo::Conjunto(t) => (**t).clone(),
@@ -1152,10 +1632,14 @@ impl<'a> Emissor<'a> {
                     OpCmp::Maior => ">",
                     _ => ">=",
                 };
+                let ta = self.tipo(a);
+                if java && (ta.eh_aberto() || self.tipo(b).eh_aberto()) {
+                    let (sa, sb) = (self.ecx(a), self.ecx(b));
+                    return Cod::novo(format!("Gandr.comparar({sa}, {sb}) {o} 0"), P_REL);
+                }
                 if let Some(c) = self.comparacao_de_classe(op, a, b) {
                     return c;
                 }
-                let ta = self.tipo(a);
                 let numerico = |t: &Tipo| {
                     matches!(t, Tipo::Inteiro | Tipo::Real | Tipo::Caractere)
                         || matches!(t, Tipo::Opcional(x) if matches!(**x, Tipo::Inteiro | Tipo::Real))
@@ -1239,6 +1723,10 @@ impl<'a> Emissor<'a> {
             let sa = self.exp(a, P_IGUAL);
             let sb = self.exp(b, P_IGUAL + 1);
             return Cod::novo(format!("{sa} == {sb}"), P_IGUAL);
+        }
+        if ta.eh_aberto() || tb.eh_aberto() {
+            let (sa, sb) = (self.ecx(a), self.ecx(b));
+            return Cod::prim(format!("Gandr.igual({sa}, {sb})"));
         }
         if matches!(ta, Tipo::Decimal) || matches!(tb, Tipo::Decimal) {
             let sa = self.decimal_de(a);
@@ -1853,6 +2341,9 @@ impl<'a> Emissor<'a> {
 
     /// Um índice como `int`.
     pub fn indice_int(&mut self, i: &Expr) -> String {
+        if self.java() && self.tipo(i).eh_aberto() {
+            return format!("Gandr.indice({})", self.ecx(i));
+        }
         let c = self.ex(i);
         if c.int {
             return c.s;
@@ -2018,7 +2509,7 @@ impl<'a> Emissor<'a> {
                 }
                 Clausula::Se(cond) => {
                     let n = nome_atual.clone().unwrap_or_default();
-                    let sc = self.e(cond);
+                    let sc = self.condicao(cond).s;
                     if java {
                         v.push(format!(".filter({n} -> {sc})"));
                     } else {
@@ -2124,12 +2615,13 @@ impl<'a> Emissor<'a> {
                 self.para_cada(
                     alvo,
                     iteravel,
+                    None,
                     &mut |s: &mut Self| s.clausulas(c, i + 1, r, t),
                     None,
                 );
             }
             Some(Clausula::Se(cond)) => {
-                let sc = self.e(cond);
+                let sc = self.condicao(cond).s;
                 self.abrir(format!("if ({sc})"));
                 self.clausulas(c, i + 1, r, t);
                 self.fechar();
@@ -2189,6 +2681,10 @@ impl<'a> Emissor<'a> {
             passo: None,
         } = &iteravel.tipo
         {
+            if java && (self.tipo(inicio).eh_aberto() || self.tipo(fim).eh_aberto()) {
+                let o = self.e(iteravel);
+                return format!("Gandr.fluxo({o})");
+            }
             let i = self.e(inicio);
             let f = self.e(fim);
             if java {
@@ -2221,6 +2717,7 @@ impl<'a> Emissor<'a> {
                     format!("{o}.Keys")
                 }
             }
+            Tipo::Qualquer if java => format!("Gandr.fluxo({o})"),
             _ => {
                 if java {
                     format!("{o}.stream()")
@@ -2486,6 +2983,14 @@ impl<'a> Emissor<'a> {
                 let caixa = matches!(self.tipo(e), Tipo::Generico(..));
                 let mut c = Cod::prim(format!("{o}.{nm}({})", a.join(", ")));
                 c.caixa = caixa;
+                // a classe diz inteiro, e a mãe ou a interface dela diz real
+                if matches!(self.tipo(e), Tipo::Inteiro) {
+                    c = match self.retorno_alargado(&to, nome, Some(e.id)) {
+                        Some(Tipo::Real) => Cod::novo(format!("(long) {}", c.s), P_UN),
+                        Some(_) => Cod::prim(format!("Gandr.comoInteiro({})", c.s)),
+                        None => c,
+                    };
+                }
                 return c;
             }
             _ => {}
@@ -2509,6 +3014,16 @@ impl<'a> Emissor<'a> {
             }
             // construção sem `novo`
             if let Tipo::Classe(_) = self.tipo(funcao) {
+                if java
+                    && !self.classes.contains_key(n.as_str())
+                    && !super::bib::ERROS_JAVA.contains(&n.as_str())
+                {
+                    // a classe guardada numa variável
+                    let f = self.exp(funcao, P_PRIM);
+                    let mut todos = vec![f];
+                    todos.extend(self.argumentos(e.id, args, None));
+                    return Cod::prim(format!("Gandr.criar({})", todos.join(", ")));
+                }
                 return self.novo_(e, n, &[], args);
             }
         }
@@ -2704,6 +3219,26 @@ impl<'a> Emissor<'a> {
         nome: &str,
         chamada: Option<Id>,
     ) -> Option<&'a Funcao> {
+        self.metodo_em(t, nome, chamada).map(|(_, f)| f)
+    }
+
+    /// O retorno que um método tem no Java, quando a classe diz inteiro e a mãe
+    /// ou a interface dela diz real.
+    fn retorno_alargado(&self, t: &Tipo, nome: &str, chamada: Option<Id>) -> Option<&Tipo> {
+        if !self.java() {
+            return None;
+        }
+        let (c, _) = self.metodo_em(t, nome, chamada)?;
+        self.alargados.get(&(c.nome.nome.clone(), nome.to_string()))
+    }
+
+    /// A classe que declara o método, a partir do tipo do objeto, e o método.
+    fn metodo_em(
+        &self,
+        t: &Tipo,
+        nome: &str,
+        chamada: Option<Id>,
+    ) -> Option<(&'a Classe, &'a Funcao)> {
         let n = match t {
             Tipo::Objeto(c) | Tipo::Classe(c) => c.nome.to_string(),
             _ => return None,
@@ -2721,7 +3256,7 @@ impl<'a> Emissor<'a> {
                     if funcao.nome.as_ref().is_some_and(|x| x.nome == nome)
                         && self.eh_versao_escolhida(chamada, funcao, nome)
                     {
-                        return Some(&**funcao);
+                        return Some((i.classe, &**funcao));
                     }
                 }
             }
@@ -3229,7 +3764,7 @@ impl<'a> Emissor<'a> {
             }
         }
         if self.tipo(objeto).eh_aberto() || matches!(self.tipo(objeto), Tipo::Generico(..)) {
-            return self.metodo_aberto(e, def.nome, def.assinatura, objeto, &v);
+            return self.metodo_aberto(e, def.nome, objeto, &v);
         }
         match self.metodo(e, &chave, objeto, &v) {
             Some(c) => c,
@@ -3239,14 +3774,7 @@ impl<'a> Emissor<'a> {
 
     /// Método da biblioteca num valor de tipo aberto: quem escolhe a forma é
     /// o tipo que o valor tem quando o programa roda.
-    fn metodo_aberto(
-        &mut self,
-        e: &Expr,
-        nome: &str,
-        assin: &str,
-        objeto: &Expr,
-        v: &[Option<&Expr>],
-    ) -> Cod {
+    fn metodo_aberto(&mut self, e: &Expr, nome: &str, objeto: &Expr, v: &[Option<&Expr>]) -> Cod {
         let java = self.java();
         let o = self.e(objeto);
         let mut todos = vec![o, format!("\"{nome}\"")];
@@ -3254,14 +3782,17 @@ impl<'a> Emissor<'a> {
             todos.push(match x {
                 None => "null".into(),
                 Some(x) => {
-                    let tx = self.tipo(x);
-                    let c = self.e(x);
                     // uma função anônima solta como `Object` precisa do tipo
                     if matches!(x.tipo, ExprK::Lambda(_)) && java {
+                        let tx = self.tipo(x);
+                        let c = self.e(x);
                         let tc = self.tjc(&tx);
                         format!("({tc}) {c}")
+                    } else if java {
+                        // `3` entraria como `Integer`, e o inteiro do Gandr é `Long`
+                        self.para(x, &Tipo::Qualquer)
                     } else {
-                        c
+                        self.e(x)
                     }
                 }
             });
@@ -3272,19 +3803,7 @@ impl<'a> Emissor<'a> {
             "Gandr.MetodoAberto"
         };
         let chamada = format!("{fx}({})", todos.join(", "));
-        let mut t = self.tipo(e);
-        if t.eh_aberto() {
-            // o tipo do resultado não depende do receptor: vem da assinatura
-            let ret = assin.rsplit_once("):").map(|(_, r)| r.trim()).unwrap_or("");
-            t = match ret {
-                "logico" => Tipo::Logico,
-                "inteiro" => Tipo::Inteiro,
-                "real" => Tipo::Real,
-                "texto" => Tipo::Texto,
-                "caractere" => Tipo::Caractere,
-                _ => t,
-            };
-        }
+        let t = self.tipo(e);
         if t.eh_aberto() || matches!(t, Tipo::Vazio) {
             return Cod::prim(chamada).caixa();
         }
@@ -3296,15 +3815,53 @@ impl<'a> Emissor<'a> {
         }
     }
 
+    /// Uma função da biblioteca num lugar sem tipo (Java): o apoio escolhe a
+    /// forma dela pelos argumentos da chamada.
+    fn nativa_livre(&self, i: u32) -> Option<Cod> {
+        let n = &NATIVAS[i as usize];
+        let funcao = n.assinatura.starts_with('(');
+        if !self.java() || !funcao || !self.tem_apoio(n.nome) {
+            return None;
+        }
+        let f = crate::biblioteca::funcao_metodo(n.nome).replace('.', "_");
+        Some(Cod::prim(format!("Gandr.nativa(\"{f}\")")))
+    }
+
     fn nativa_como_valor(&mut self, i: u32, e: &Expr) -> Cod {
         let nome = NATIVAS[i as usize].nome;
         if let Some(c) = self.limite_de_tipo(nome) {
             return c;
         }
+        match self.tipo(e).sem_nativos() {
+            Tipo::Funcao(ps, r) => {
+                let inteiros = matches!(ps.first(), Some(Tipo::Vetor(t)) if **t == Tipo::Inteiro);
+                if let (true, "somar", false) = (self.java(), nome, inteiros) {
+                    let (p, r) = (self.tjc(&ps[0]), self.tjc(&r));
+                    return Cod::prim(format!("Gandr.<{p}, {r}>nativa1(\"somar\")"));
+                }
+            }
+            _ => {
+                if let Some(c) = self.nativa_livre(i) {
+                    return c;
+                }
+            }
+        }
         match self.nativa_valor(nome) {
             Some(c) => c,
             None => self.ainda_nao(&format!("a função `{nome}` usada como valor"), e.span),
         }
+    }
+}
+
+/// `Programa::dobro` ou, com um parâmetro variádico, a função que o Java não
+/// escreve assim: quem chama passa um valor, e ela recebe uma lista.
+fn funcao_como_valor(f: &Funcao, dona: &str, nome: &str) -> Cod {
+    match f.params.as_slice() {
+        [p] if p.variadico => Cod::novo(
+            format!("x -> {dona}.{nome}(new ArrayList<>(List.of(x)))"),
+            P_LAMBDA,
+        ),
+        _ => Cod::prim(format!("{dona}::{nome}")),
     }
 }
 
@@ -3322,8 +3879,10 @@ fn op_dinamico(op: OpBin) -> Option<&'static str> {
         OpBin::Soma => "+",
         OpBin::Sub => "-",
         OpBin::Mul => "*",
-        OpBin::Div | OpBin::DivInt => "/",
+        OpBin::Div => "/",
+        OpBin::DivInt => "\\\\",
         OpBin::Resto => "%",
+        OpBin::Pot => "**",
         OpBin::BitE => "&",
         OpBin::BitOu => "|",
         OpBin::BitXou => "^",
@@ -3346,6 +3905,31 @@ pub fn longo_literal(t: &Tipo, s: String) -> String {
 
 /// O método do `BigInteger` (Java) para o operador.
 /// A função do apoio Java que faz a conta entre decimais.
+/// A função do apoio que faz a conta quando o operador do Java não avisaria do
+/// erro: um real dividido por zero dá infinito, e `<<` só olha 6 bits das casas.
+pub fn conta_conferida(op: OpBin, t: &Tipo, direito: &Expr) -> Option<&'static str> {
+    let literal = match &direito.tipo {
+        ExprK::Real(x) => Some(*x),
+        ExprK::Inteiro(n) => Some(*n as f64),
+        _ => None,
+    };
+    match op {
+        OpBin::Div | OpBin::Resto
+            if !matches!(t, Tipo::Real) || literal.is_some_and(|x| x != 0.0) =>
+        {
+            None
+        }
+        OpBin::Div => Some("dividir"),
+        OpBin::Resto => Some("resto"),
+        OpBin::DeslEsq | OpBin::DeslDir if literal.is_some_and(|x| (0.0..64.0).contains(&x)) => {
+            None
+        }
+        OpBin::DeslEsq => Some("deslocarEsquerda"),
+        OpBin::DeslDir => Some("deslocarDireita"),
+        _ => None,
+    }
+}
+
 pub fn funcao_decimal(op: OpBin) -> &'static str {
     match op {
         OpBin::Sub => "decSubtrair",

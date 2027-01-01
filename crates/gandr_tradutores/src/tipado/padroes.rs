@@ -185,6 +185,11 @@ impl<'a> Emissor<'a> {
                 return format!("{alvo} == {v}");
             }
         }
+        // `caso 1` também casa com 1.0
+        if tipo.eh_aberto() {
+            let v = self.ecx(e);
+            return format!("Gandr.igual({alvo}, {v})");
+        }
         let v = if prim {
             let c = self.ex(e);
             self.caixa(c)
@@ -228,6 +233,12 @@ impl<'a> Emissor<'a> {
                     ..
                 },
             ) => {
+                if java && tipo.eh_aberto() {
+                    let (a, b) = (self.ecx(inicio), self.ecx(fim));
+                    c.conds
+                        .push(format!("Gandr.entre({alvo}, {a}, {b}, {inclusivo})"));
+                    return;
+                }
                 if nulavel {
                     c.conds.push(nao_nulo.clone());
                 }
@@ -591,6 +602,12 @@ impl<'a> Emissor<'a> {
                 fim,
                 inclusivo,
             } => {
+                if self.java() && tipo.eh_aberto() {
+                    let (a, b) = (self.ecx(inicio), self.ecx(fim));
+                    c.conds
+                        .push(format!("Gandr.entre({alvo}, {a}, {b}, {inclusivo})"));
+                    return;
+                }
                 let t = if tipo.eh_aberto() {
                     self.tipo(inicio)
                 } else {
@@ -736,7 +753,7 @@ impl<'a> Emissor<'a> {
             self.declarar_ligacoes(&ligacoes);
             match &caso.guarda {
                 Some(g) => {
-                    let sg = self.e(g);
+                    let sg = self.condicao(g).s;
                     self.abrir(format!("if ({sg})"));
                     if !saem {
                         self.linha(format!("{marca} = true;"));

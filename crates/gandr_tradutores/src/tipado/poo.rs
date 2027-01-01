@@ -261,9 +261,9 @@ impl<'a> Emissor<'a> {
             };
             let o = "o";
             self.abrir(format!("{f}({nome} {o})"));
-            self.linha(format!(
-                "return this.{m}({o}) ? -1 : {o}.{m}(this) ? 1 : 0;"
-            ));
+            let antes = self.logico_do_operador(&c.nome.nome, "<", format!("this.{m}({o})"));
+            let depois = self.logico_do_operador(&c.nome.nome, "<", format!("{o}.{m}(this)"));
+            self.linha(format!("return {antes} ? -1 : {depois} ? 1 : 0;"));
             self.fechar();
         }
         // `operador ==`: a igualdade de valor vale também nas coleções do alvo
@@ -283,7 +283,9 @@ impl<'a> Emissor<'a> {
                 .is_some_and(|f| f.params.len() <= 1);
             let hash = if dispersao {
                 let m = self.nome_metodo_chamado("dispersao");
-                if java {
+                if self.devolve_aberto(&c.nome.nome, "dispersao") {
+                    format!("Long.hashCode(Gandr.comoInteiro(this.{m}()))")
+                } else if java {
                     format!("Long.hashCode(this.{m}())")
                 } else {
                     format!("this.{m}().GetHashCode()")
@@ -297,7 +299,9 @@ impl<'a> Emissor<'a> {
             if java {
                 self.linha("@Override");
                 self.abrir("public boolean equals(Object o)");
-                self.linha(format!("return o instanceof {nome} x && this.{igual}(x);"));
+                let iguais =
+                    self.logico_do_operador(&c.nome.nome, "==", format!("this.{igual}(x)"));
+                self.linha(format!("return o instanceof {nome} x && {iguais};"));
                 self.fechar();
                 self.linha("");
                 self.linha("@Override");
@@ -359,6 +363,7 @@ impl<'a> Emissor<'a> {
                 continue;
             };
             let (ret, ps) = self.assinatura(funcao, !m.estatico);
+            let ret = self.retorno_no_alvo(c, funcao, ret);
             let r = self.tj(&ret);
             let n = self.nome_metodo_decl(*tipo, funcao, &ret);
             if *sem_corpo {
@@ -533,6 +538,7 @@ impl<'a> Emissor<'a> {
                 // métodos de interface: `default`
                 if let MembroK::Metodo { tipo, funcao, .. } = &m.k {
                     let (ret, ps) = self.assinatura(funcao, !m.estatico);
+                    let ret = self.retorno_no_alvo(c, funcao, ret);
                     let r = self.tj(&ret);
                     let n = self.nome_metodo_decl(*tipo, funcao, &ret);
                     let kw = if m.estatico { "static" } else { "default" };
@@ -737,6 +743,21 @@ impl<'a> Emissor<'a> {
     }
 
     /// Nome de um método no alvo, pelo tipo de método.
+    /// O retorno do método no Java: o que a mãe ou a interface diz, quando ela
+    /// diz real e a classe escreve inteiro.
+    fn retorno_no_alvo(&self, c: &Classe, f: &Funcao, ret: Tipo) -> Tipo {
+        let (true, Some(n)) = (self.java(), &f.nome) else {
+            return ret;
+        };
+        if n.nome == "paraTexto" && ret.eh_aberto() {
+            return Tipo::Texto;
+        }
+        self.alargados
+            .get(&(c.nome.nome.clone(), n.nome.clone()))
+            .cloned()
+            .unwrap_or(ret)
+    }
+
     fn nome_metodo_decl(&self, tipo: TipoMetodo, f: &Funcao, ret: &Tipo) -> String {
         let java = self.java();
         let n = f.nome.as_ref().map(|d| d.nome.clone()).unwrap_or_default();
@@ -822,6 +843,7 @@ impl<'a> Emissor<'a> {
                     (false, Vec::new())
                 };
                 let (ret, ps) = self.assinatura_c(funcao, !m.estatico, &caixa);
+                let ret = self.retorno_no_alvo(c, funcao, ret);
                 let r = if ret_caixa {
                     self.tjc(&ret)
                 } else {
