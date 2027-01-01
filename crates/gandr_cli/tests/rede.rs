@@ -3,6 +3,9 @@
 //! sistema). Nada aqui depende da internet. A suíte de conformidade roda
 //! isolada e só vê a rede recusada, por isso estes casos ficam aqui.
 
+mod apoio;
+
+use apoio::porta_livre;
 use gandr_cli::{compilar, executar, nova_vm};
 use gandr_vm::Captura;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -192,12 +195,8 @@ escreva(rede.disponível());
 
 #[test]
 fn conexao_recusada_da_erro_claro() {
-    // uma porta que acabou de ser liberada: ninguém ouve nela
-    let porta = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    // ninguém ouve nesta porta
+    let porta = porta_livre();
     let prog = format!(
         r#"importar rede;
 tente {{
@@ -255,22 +254,6 @@ tendo rede.conectar("127.0.0.1", {porta}, tempoLimite: 5000) como c {{
         rodar(&prog),
         "OLÁ\nMUNDO\ntchau\nsem quebra\nnulo falso verdadeiro\n"
     );
-}
-
-/// Uma porta livre. Outro teste que abre um processo nessa hora fica por um
-/// instante com uma cópia do ouvinte daqui, e quem se conecta nela cai logo
-/// depois. Por isso a porta só sai quando ninguém mais atende.
-fn porta_livre() -> u16 {
-    let porta = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    #[cfg(unix)]
-    while TcpStream::connect(("127.0.0.1", porta)).is_ok() {
-        std::thread::sleep(std::time::Duration::from_millis(1));
-    }
-    porta
 }
 
 /// Conecta, tentando de novo enquanto o programa Gandr ainda não abriu a porta.

@@ -1,6 +1,8 @@
 //! `gandr turmas` de ponta a ponta: exemplo, professor, senha e servir (as
 //! rotas das contas são testadas em crates/gandr_turmas/tests/contas.rs).
 
+mod apoio;
+
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -475,12 +477,7 @@ fn iniciar_sobe_o_pacote_sem_configurar() {
             std::fs::copy(a.path(), banco.join(a.file_name())).unwrap();
         }
     }
-    let porta = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-        .to_string();
+    let porta = apoio::porta_livre().to_string();
     let iniciar = |extras: &[&str], entrada: &str| {
         use std::io::Write;
         let mut c = gandr()
