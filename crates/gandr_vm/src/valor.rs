@@ -1336,13 +1336,128 @@ pub fn texto_medicao(campos: &[Valor]) -> String {
     format!("Medição: {}, {ms:.3} ms", partes.join(", "))
 }
 
+/// Se `x` cai no meio entre dois números de `casas` casas: 6.25 com uma, 2.5 com
+/// nenhuma.
+///
+/// Valem 15 algarismos, como nas planilhas: na base 2 a média de 2.3 e 2.4 é
+/// 2.3499999999999996, e na conta do papel é 2.35. Um número que precisa de mais
+/// algarismos que isso vale como o Gandr o escreve.
+fn no_meio(x: f64, casas: usize) -> bool {
+    let unidades = x.abs() * 10f64.powi(casas as i32);
+    // longe do meio, nem precisa escrever o número
+    if !x.is_finite() || (unidades.fract() - 0.5).abs() > unidades * 1e-14 {
+        return false;
+    }
+    let algarismos = |s: String| {
+        let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
+        let d = m.replace('.', "").trim_end_matches('0').to_string();
+        (d, e.parse::<i64>().unwrap_or(0))
+    };
+    let seguinte = casas as i64 + 1;
+    let (mut d, mut e) = algarismos(format!("{:.14e}", x.abs()));
+    if e + seguinte > 14 {
+        (d, e) = algarismos(format!("{:e}", x.abs()));
+    }
+    d.ends_with('5') && d.len() as i64 - 1 - e == seguinte
+}
+
+/// `x` com `casas` casas e ponto. O 5 sobe, como na conta do papel: 6.25 com uma
+/// casa é 6.3, e -2.5 sem nenhuma é -3.
+pub fn casas_fixas(x: f64, casas: usize) -> String {
+    if !x.is_finite() {
+        return exibir_real(x);
+    }
+    let meia = 0.5 / 10f64.powi(casas as i32);
+    let x = if no_meio(x, casas) {
+        x + meia.copysign(x)
+    } else {
+        x
+    };
+    format!("{x:.casas$}")
+}
+
+/// `x` arredondado, com a mesma conta de [`casas_fixas`]. Casas negativas
+/// arredondam para dezenas, centenas...
+pub fn arredondar(x: f64, casas: i32) -> f64 {
+    let f = 10f64.powi(casas);
+    let y = x * f;
+    if casas < 0 || (y.abs() < 1e14 && !no_meio(x, casas as usize)) {
+        return y.round() / f;
+    }
+    casas_fixas(x, casas as usize).parse().unwrap_or(x)
+}
+
 pub fn formatar_numero(x: f64, casas: usize) -> String {
-    format!("{x:.casas$}").replace('.', ",")
+    casas_fixas(x, casas).replace('.', ",")
 }
 
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn o_cinco_sobe_como_no_papel() {
+        for (x, casas, certo) in [
+            (6.25, 1, "6.3"),
+            (-6.25, 1, "-6.3"),
+            (2.5, 0, "3"),
+            (0.5, 0, "1"),
+            (0.15, 1, "0.2"),
+            (1.275, 2, "1.28"),
+            (9.995, 2, "10.00"),
+            (2.34, 1, "2.3"),
+            (2.349, 1, "2.3"),
+            (0.004, 1, "0.0"),
+            (-0.04, 1, "-0.0"),
+            (0.0, 2, "0.00"),
+            (1e300, 0, format!("{:.0}", 1e300).as_str()),
+            (f64::MAX, 15, format!("{:.15}", f64::MAX).as_str()),
+            // a soma que a base 2 deixa um pouco abaixo do meio
+            (1.005 * 1000.0, 0, "1005"),
+            (1.1 * 1.15, 2, "1.27"),
+            // mais de 15 algarismos: vale o número inteiro
+            (100000000000000.5, 0, "100000000000001"),
+            (123456789012345.67, 1, "123456789012345.7"),
+            (2251799813685246.5, 0, "2251799813685247"),
+        ] {
+            assert_eq!(casas_fixas(x, casas), certo, "{x} com {casas}");
+            let r: f64 = certo.parse().unwrap();
+            assert_eq!(arredondar(x, casas as i32), r, "{x} com {casas}");
+        }
+        // os algarismos do número na base 2 continuam à vista
+        assert_eq!(casas_fixas(0.1, 20), "0.10000000000000000555");
+        assert_eq!(casas_fixas(f64::NEG_INFINITY, 2), "-infinito");
+        assert_eq!(arredondar(f64::INFINITY, 2), f64::INFINITY);
+        assert!(arredondar(f64::NAN, 2).is_nan());
+        assert_eq!(arredondar(1250.0, -2), 1300.0);
+        assert_eq!(arredondar(-1249.0, -2), -1200.0);
+    }
+
+    /// Médias de notas com uma casa, conferidas com a conta em inteiros.
+    #[test]
+    fn a_media_das_notas_arredonda_como_no_papel() {
+        let conferir = |media: f64, soma: i64, quantas: i64, casas: usize| {
+            // `soma` está em décimos; o resultado, em unidades da última casa
+            let unidades = soma * 10i64.pow(casas as u32) / 10 * 2 / quantas;
+            let certo = (unidades + 1) / 2;
+            let base = 10i64.pow(casas as u32);
+            let texto = format!("{}.{:0casas$}", certo / base, certo % base);
+            assert_eq!(casas_fixas(media, casas), texto, "{media}");
+            assert_eq!(arredondar(media, casas as i32), certo as f64 / base as f64);
+        };
+        let nota = |n: i64| n as f64 / 10.0;
+        for a in 0..=100 {
+            for b in 0..=100 {
+                conferir((nota(a) + nota(b)) / 2.0, a + b, 2, 1);
+                conferir((nota(a) + nota(b)) / 2.0, a + b, 2, 2);
+            }
+        }
+        for n in (0..101i64.pow(4)).step_by(1009) {
+            let v = [n % 101, n / 101 % 101, n / 10201 % 101, n / 1030301];
+            let soma: f64 = v.iter().map(|&n| nota(n)).sum();
+            conferir(soma / 4.0, v.iter().sum(), 4, 2);
+        }
+    }
 
     #[test]
     fn texto_concatenado_igual_a_juntar_os_dois() {

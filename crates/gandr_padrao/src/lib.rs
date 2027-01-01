@@ -414,13 +414,7 @@ fn eh_primo(n: i64) -> bool {
 }
 
 fn arredondar_casas(x: f64, casas: Option<i64>) -> f64 {
-    match casas {
-        None | Some(0) => x.round(),
-        Some(c) => {
-            let f = 10f64.powi(c.clamp(-15, 15) as i32);
-            (x * f).round() / f
-        }
-    }
+    gandr_vm::arredondar(x, casas.unwrap_or(0).clamp(-15, 15) as i32)
 }
 
 fn formatar_valor(x: f64, casas: Option<i64>, largura: Option<i64>) -> String {

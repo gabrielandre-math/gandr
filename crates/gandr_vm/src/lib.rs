@@ -54,8 +54,8 @@ use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::rc::Rc;
 pub use valor::{
-    exibir_real, formatar_numero, Celula, Chave, ClasseRt, Closure, Dic, Iterador, Memo, Objeto,
-    Valor,
+    arredondar, casas_fixas, exibir_real, formatar_numero, Celula, Chave, ClasseRt, Closure, Dic,
+    Iterador, Memo, Objeto, Valor,
 };
 
 /// Erro durante a execução.

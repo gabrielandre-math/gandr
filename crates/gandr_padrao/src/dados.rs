@@ -13,7 +13,9 @@ use crate::{arg, chamar_bool, int, real, somar_valores, texto, v_texto};
 use gandr_diagnosticos::{mais_parecido, sem_acentos};
 use gandr_semantica::Receptor;
 use gandr_vm::nativo::{Vista, VISTA_COLUNAS, VISTA_LINHAS, VISTA_VALORES};
-use gandr_vm::{exibir_real, Chave, Dic, ErroExec, FnNativa, Resultado, Valor, ValorNativo, Vm};
+use gandr_vm::{
+    casas_fixas, exibir_real, Chave, Dic, ErroExec, FnNativa, Resultado, Valor, ValorNativo, Vm,
+};
 use std::any::Any;
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -544,7 +546,7 @@ fn casas_coluna(vals: &[Valor]) -> usize {
     for v in vals {
         if let Valor::Real(r) = v {
             if faixa_normal(*r) {
-                let s = format!("{r:.6}");
+                let s = casas_fixas(*r, 6);
                 let t = s.trim_end_matches('0');
                 casas = casas.max(t.split('.').nth(1).map_or(0, |x| x.len()));
             }
@@ -561,7 +563,7 @@ fn texto_celula(v: &Valor, casas: usize) -> String {
     match v {
         Valor::Nulo | Valor::Ausente => "nulo".into(),
         Valor::Real(r) if faixa_normal(*r) => {
-            let s = format!("{r:.casas$}");
+            let s = casas_fixas(*r, casas);
             if s.starts_with('-') && s[1..].chars().all(|c| c == '0' || c == '.') {
                 s[1..].to_string()
             } else {

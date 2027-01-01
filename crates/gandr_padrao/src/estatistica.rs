@@ -7,7 +7,7 @@
 //! o aluno conferir os resultados nelas.
 
 use crate::{arg, int, real, tipo_errado, v_texto, vazia};
-use gandr_vm::{exibir_real, Chave, Dic, ErroExec, FnNativa, Resultado, Valor};
+use gandr_vm::{casas_fixas, exibir_real, Chave, Dic, ErroExec, FnNativa, Resultado, Valor};
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -412,7 +412,7 @@ fn contagens(v: &[Valor]) -> Vec<(Valor, usize)> {
 }
 
 fn por_cento(x: f64) -> String {
-    format!("{:.1}%", x * 100.0).replace('.', ",")
+    format!("{}%", casas_fixas(x * 100.0, 1)).replace('.', ",")
 }
 
 fn tabela_frequencias(v: &[Valor]) -> String {
@@ -473,7 +473,7 @@ fn tabela_frequencias(v: &[Valor]) -> String {
 }
 
 fn curto(x: f64) -> String {
-    let r = (x * 100.0).round() / 100.0;
+    let r = gandr_vm::arredondar(x, 2);
     exibir_real(if r == 0.0 { 0.0 } else { r })
 }
 

@@ -4,7 +4,7 @@
 use crate::{arg, int, real, texto, v_texto, vetor};
 use gandr_semantica::Receptor;
 use gandr_vm::dispersao::usa_dispersao;
-use gandr_vm::{exibir_real, Chave, Dic, ErroExec, FnNativa, Resultado, Valor, Vm};
+use gandr_vm::{casas_fixas, exibir_real, Chave, Dic, ErroExec, FnNativa, Resultado, Valor, Vm};
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -83,20 +83,16 @@ fn mdc(a: i64, b: i64) -> i64 {
     a as i64
 }
 
-fn milhares(n: i64) -> String {
-    let s = n.unsigned_abs().to_string();
+/// Os algarismos de um número sem sinal, de três em três: 1234567 é 1.234.567.
+pub(crate) fn milhares(algarismos: &str) -> String {
     let mut r = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
+    for (i, c) in algarismos.chars().enumerate() {
+        if i > 0 && (algarismos.len() - i).is_multiple_of(3) {
             r.push('.');
         }
         r.push(c);
     }
-    if n < 0 {
-        format!("-{r}")
-    } else {
-        r
-    }
+    r
 }
 
 /// Até que profundidade `formatos.json` desce (mais que isso é quase sempre
@@ -245,19 +241,16 @@ fn texto_json(t: &str, s: &mut String) {
     s.push('"');
 }
 
-fn reais_br(x: f64, casas: usize) -> String {
-    let s = format!("{:.*}", casas, x.abs());
-    let (int, frac) = match s.split_once('.') {
-        Some((a, b)) => (a.to_string(), Some(b.to_string())),
-        None => (s, None),
-    };
-    let n: i64 = int.parse().unwrap_or(0);
-    let mut r = milhares(n);
-    if let Some(f) = frac {
-        r.push(',');
-        r.push_str(&f);
+pub(crate) fn reais_br(x: f64, casas: usize) -> String {
+    if !x.is_finite() {
+        return exibir_real(x);
     }
-    if x < 0.0 && r.chars().any(|c| c != '0' && c != ',' && c != '.') {
+    let s = casas_fixas(x.abs(), casas);
+    let mut r = match s.split_once('.') {
+        Some((int, frac)) => format!("{},{frac}", milhares(int)),
+        None => milhares(&s),
+    };
+    if x < 0.0 && r.contains(|c: char| c.is_ascii_digit() && c != '0') {
         r.insert(0, '-');
     }
     r
@@ -347,13 +340,8 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "matematica.arredondar" => |_, a| {
             let x = real(a, 0)?;
-            let casas = arg(a, 1)
-                .map(|_| int(a, 1))
-                .transpose()?
-                .unwrap_or(0)
-                .clamp(0, 15);
-            let f = 10f64.powi(casas as i32);
-            Ok(Valor::Real((x * f).round() / f))
+            let casas = arg(a, 1).map(|_| int(a, 1)).transpose()?;
+            Ok(Valor::Real(crate::arredondar_casas(x, casas)))
         },
         "matematica.absoluto" => |_, a| Ok(Valor::Real(real(a, 0)?.abs())),
         "matematica.radianos" => |_, a| Ok(Valor::Real(real(a, 0)?.to_radians())),
@@ -459,7 +447,14 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let s = s.strip_suffix(",0").map(String::from).unwrap_or(s);
             Ok(v_texto(format!("{s}%")))
         },
-        "formatos.milhares" => |_, a| Ok(v_texto(milhares(int(a, 0)?))),
+        "formatos.milhares" => |_, a| {
+            let n = int(a, 0)?;
+            let sinal = if n < 0 { "-" } else { "" };
+            Ok(v_texto(format!(
+                "{sinal}{}",
+                milhares(&n.unsigned_abs().to_string())
+            )))
+        },
         _ => return None,
     })
 }

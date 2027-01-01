@@ -6,13 +6,24 @@
 //! mudar; estes arquivos não. O arquivo `LACRE` tem a soma de todos eles, e o
 //! teste acusa qualquer arquivo editado, tirado ou acrescentado.
 //!
-//! Avisos novos podem aparecer. Um erro, ou uma saída diferente, quebra a promessa.
+//! Avisos novos podem aparecer. Um erro, ou uma saída diferente, quebra a promessa,
+//! a não ser nas `EXCECOES`.
 //!
 //! O conjunto só se refaz antes de a versão ser lançada:
 //! `cargo test -p gandr_cli --test compatibilidade -- --ignored congelar`
 
 use std::fs;
 use std::path::{Path, PathBuf};
+
+/// O que uma 1.x mudou de propósito na saída de um programa guardado: a versão, o
+/// programa, o que ele escrevia e o que escreve agora. A razão de cada uma está em
+/// docs/compatibilidade.md e nas notas da versão.
+const EXCECOES: &[(&str, &str, &str, &str)] = &[(
+    "1.0.1",
+    "1.0/11_classes/classes_e_ponteiros.gandr",
+    "retângulo (6,2)",
+    "retângulo (6,3)",
+)];
 
 fn raiz() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -97,8 +108,17 @@ fn programas_da_1_0_continuam_iguais() {
         let mut falhas = Vec::new();
         for p in &lista {
             let r = rodar(p);
-            let esperado = ler(&p.with_extension("saida")).unwrap();
+            let mut esperado = ler(&p.with_extension("saida")).unwrap();
             let rel = relativo(p, &versao);
+            for (quando, qual, antes, agora) in EXCECOES {
+                if *qual == format!("{nome}/{rel}") {
+                    assert!(
+                        esperado.contains(antes),
+                        "a exceção da {quando} não vale mais: {qual} não escrevia {antes}"
+                    );
+                    esperado = esperado.replace(antes, agora);
+                }
+            }
             if !r.ok() {
                 falhas.push(format!(
                     "{rel} não roda mais:\n{}",

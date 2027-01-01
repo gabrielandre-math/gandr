@@ -1,0 +1,8 @@
+// um número no meio do caminho entre dois arredondados sobe para longe do zero
+escreva(formatar(2.345, 2), formatar(1.005, 2), formatar(8.25, 1), formatar(8.35, 1), formatar(-8.25, 1));
+escreva(arredondar(2.5), arredondar(-2.5), arredondar(3.5), arredondar(2.675, 2), arredondar(1.005, 2), arredondar(1250.0, -2));
+escreva(formatar(2.344999, 2), formatar(0.1 + 0.2, 1), formatar(1234567.885, 2), formatar(0.5, 0), formatar(1.5, 0));
+// a média de duas notas
+var notas = [7.5, 8.6, 6.25, 9.05];
+para cada n em notas { escreva(formatar((n + 7.0) / 2, 1), formatar((n + 7.0) / 2, 2)); }
+escreva([0.125, 0.375, 0.625].mapear(x => arredondar(x, 2)));

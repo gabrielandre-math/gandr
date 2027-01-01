@@ -489,10 +489,40 @@ GD_APOIO gd_texto gd_exibir_r(double r) {
     return gd_copia(s);
 }
 
-/* número com casas fixas e vírgula decimal: ${x:.2} e formatar(x, casas: 2) */
+/* se x cai no meio entre dois números de `casas` casas, como 6.25 com uma. Valem
+ * 15 algarismos, como nas planilhas: a média de 2.3 e 2.4 é 2.3499999999999996
+ * na base 2, e 2.35 na conta do papel */
+GD_APOIO bool gd_no_meio(double x, int casas) {
+    char s[40], ultimo = 0;
+    int i, n = 0, k = 0, exp;
+    x = fabs(x);
+    snprintf(s, sizeof s, "%.14e", x);
+    exp = atoi(strchr(s, 'e') + 1);
+    if (exp + casas + 1 > 14) {
+        for (i = 0; i < 17; i++) {
+            snprintf(s, sizeof s, "%.*e", i, x);
+            if (strtod(s, NULL) == x) break;
+        }
+        exp = atoi(strchr(s, 'e') + 1);
+    }
+    for (i = 0; s[i] != 'e'; i++) {
+        if (s[i] == '.') continue;
+        n++;
+        if (s[i] != '0') {
+            ultimo = s[i];
+            k = n;
+        }
+    }
+    return ultimo == '5' && k - 1 - exp == casas + 1;
+}
+
+/* número com casas fixas e vírgula decimal: ${x:.2} e formatar(x, casas: 2). O 5
+ * sobe, como na conta do papel: 6.25 dá 6,3 */
 GD_APOIO gd_texto gd_formatar_r(double x, int64_t casas) {
-    char b[400];
+    char b[700];
     char *v;
+    if (!isfinite(x)) return gd_exibir_r(x);
+    if (gd_no_meio(x, (int)casas)) x += copysign(0.5 / pow(10, (double)casas), x);
     snprintf(b, sizeof b, "%.*f", (int)casas, x);
     v = strchr(b, '.');
     if (v) *v = ',';

@@ -8,6 +8,7 @@
 //! depois. As datas conversam com o módulo `tempo`: as funções aceitam uma
 //! data dele ou um texto como "25/12/2026" e devolvem datas dele.
 
+use crate::modulos::reais_br;
 use crate::nativos::{como, valor, DataV};
 use crate::{arg, int, real, texto, tipo_errado, v_texto};
 use gandr_vm::{exibir_real, Chave, Dic, ErroExec, FnNativa, Resultado, Valor, Vm};
@@ -618,25 +619,11 @@ fn email_valido(t: &str) -> bool {
 
 // ----- moeda e números por extenso -------------------------------------------------
 
-fn milhares(n: u64) -> String {
-    let s = n.to_string();
-    let mut r = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            r.push('.');
-        }
-        r.push(c);
-    }
-    r
-}
-
 fn moeda(x: f64) -> String {
-    let centavos = (x.abs() * 100.0).round() as u64;
-    let s = format!("R$ {},{:02}", milhares(centavos / 100), centavos % 100);
-    if x < 0.0 && centavos > 0 {
-        format!("-{s}")
-    } else {
-        s
+    let s = reais_br(x, 2);
+    match s.strip_prefix('-') {
+        Some(s) => format!("-R$ {s}"),
+        None => format!("R$ {s}"),
     }
 }
 
@@ -849,7 +836,7 @@ fn moeda_por_extenso(x: f64) -> Resultado<String> {
     if !x.is_finite() || x.abs() >= 1e15 {
         return Err(erro("valor grande demais para escrever por extenso"));
     }
-    let centavos_total = (x.abs() * 100.0).round() as u64;
+    let centavos_total = (gandr_vm::arredondar(x.abs(), 2) * 100.0).round() as u64;
     let (reais, centavos) = (centavos_total / 100, centavos_total % 100);
     let mut partes = Vec::new();
     if reais > 0 {

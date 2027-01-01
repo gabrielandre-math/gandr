@@ -49,5 +49,5 @@ oculto = true
 [[teste]]
 nome = "oculto 2"
 entrada = "-273.15\n-273.16\nfim\n"
-saida = "inválida\n-273,1 -459,7\n"
+saida = "inválida\n-273,2 -459,7\n"
 oculto = true
