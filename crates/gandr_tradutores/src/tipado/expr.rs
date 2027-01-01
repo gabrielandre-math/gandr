@@ -45,6 +45,9 @@ impl<'a> Emissor<'a> {
             }
         }
         let t = self.tipo(e);
+        if let Some(c) = self.sem_resultado_em(e, alvo) {
+            return c;
+        }
         if self.java() && t.eh_aberto() && !alvo.eh_aberto() {
             let c = self.ex_em(e, false);
             return self.encaixar(c, &t, alvo).s;
@@ -85,6 +88,50 @@ impl<'a> Emissor<'a> {
                 self.com_interface(c, &self.tipo_no_lugar(e)).s
             }
             _ => self.caixa(c),
+        }
+    }
+
+    /// A função `e`, que devolve um valor, num lugar que pede uma sem resultado:
+    /// `v.paraCada(x => conta.depositar(x))`. No Java são interfaces diferentes.
+    /// `x -> conta.depositar(x)` serve nas duas; o resto passa por `::apply`, que
+    /// joga fora o que a função devolve. `None` quando `e` já serve. Com `molde`, a
+    /// interface vai sempre escrita, para um método genérico do apoio.
+    pub(crate) fn sem_resultado(&mut self, e: &Expr, molde: bool) -> Option<String> {
+        if !self.java() {
+            return None;
+        }
+        let t = self.tipo_no_lugar(e);
+        let Tipo::Funcao(ps, r) = &t else {
+            return None;
+        };
+        if matches!(**r, Tipo::Vazio | Tipo::Nunca) {
+            return None;
+        }
+        let c = self.ex(e);
+        let acao = self.tjc(&Tipo::Funcao(ps.clone(), Box::new(Tipo::Vazio)));
+        let anonima = matches!(e.tipo, ExprK::Lambda(_));
+        let chamada = anonima && c.s.split_once("-> ").is_some_and(|(_, x)| so_chamada(x));
+        if chamada || c.s.contains("::") {
+            return molde.then(|| format!("(({acao}) {})", c.s));
+        }
+        let c = if anonima {
+            self.com_interface(c, &t)
+        } else {
+            c
+        };
+        let m = self.metodo_funcional(ps.len(), r);
+        Some(format!("(({acao}) {}::{m})", c.em(P_PRIM)))
+    }
+
+    /// O mesmo, quando o lugar é de uma função sem resultado (ou de uma que pode ser nula).
+    fn sem_resultado_em(&mut self, e: &Expr, lugar: &Tipo) -> Option<String> {
+        let lugar = match lugar {
+            Tipo::Opcional(t) => t,
+            t => t,
+        };
+        match lugar {
+            Tipo::Funcao(_, r) if matches!(**r, Tipo::Vazio) => self.sem_resultado(e, false),
+            _ => None,
         }
     }
 
@@ -1043,6 +1090,9 @@ impl<'a> Emissor<'a> {
             if let Some(c) = self.classe_como_valor(x) {
                 return c;
             }
+        }
+        if let Some(c) = self.sem_resultado_em(x, el) {
+            return c;
         }
         if matches!(el, Tipo::Real) && matches!(self.tipo(x), Tipo::Inteiro) {
             return self.para(x, &Tipo::Real);
@@ -4021,4 +4071,30 @@ fn metodos_da_classe(c: &Classe, interno: impl Fn(Id) -> Option<String>) -> Vec<
     }
     inst.extend(est);
     inst
+}
+
+/// O código é só uma chamada (`conta.depositar(x)`), que o Java aceita como instrução?
+fn so_chamada(s: &str) -> bool {
+    let mut nivel = 0i32;
+    let mut aspas: Option<char> = None;
+    let mut escape = false;
+    for c in s.chars() {
+        if let Some(a) = aspas {
+            match c {
+                _ if escape => escape = false,
+                '\\' => escape = true,
+                _ if c == a => aspas = None,
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '"' | '\'' => aspas = Some(c),
+            '(' | '[' | '{' => nivel += 1,
+            ')' | ']' | '}' => nivel -= 1,
+            _ if nivel > 0 || c == '.' || c == '_' || c.is_alphanumeric() => {}
+            _ => return false,
+        }
+    }
+    s.ends_with(')') && s.starts_with(|c: char| c == '_' || c.is_alphabetic())
 }

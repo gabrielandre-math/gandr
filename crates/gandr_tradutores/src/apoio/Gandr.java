@@ -66,7 +66,7 @@ public final class Gandr {
         if (r == Math.rint(r) && Math.abs(r) < 1e16) {
             return String.format(Locale.ROOT, "%.1f", r);
         }
-        BigDecimal d = new BigDecimal(Double.toString(r)).stripTrailingZeros();
+        BigDecimal d = curto(r);
         String s = d.toPlainString();
         if (s.length() < 24) {
             return s.contains(".") ? s : s + ".0";
@@ -76,6 +76,19 @@ public final class Gandr {
         int e10 = digitos.length() - limpo.scale() - 1;
         String mant = digitos.charAt(0) + (digitos.length() > 1 ? "." + digitos.substring(1) : "");
         return (r < 0 ? "-" : "") + mant + "e" + e10;
+    }
+
+    /**
+     * O decimal com menos algarismos que dá o mesmo número. Antes do Java 19, o
+     * `Double.toString` às vezes escreve um algarismo a mais (5e22 sai 4.9999999999999996E22).
+     */
+    private static BigDecimal curto(double r) {
+        BigDecimal d = new BigDecimal(Double.toString(r)).stripTrailingZeros();
+        for (int n = 15; n <= 16 && d.precision() > n; n++) {
+            BigDecimal menor = new BigDecimal(r).round(new MathContext(n, RoundingMode.HALF_EVEN)).stripTrailingZeros();
+            if (menor.doubleValue() == r) return menor;
+        }
+        return d;
     }
 
     /** Um `float` como o Gandr mostra (com a precisão do float). */
@@ -246,7 +259,7 @@ public final class Gandr {
     private static boolean noMeio(double x, int casas) {
         BigDecimal d = new BigDecimal(x).round(new MathContext(15, RoundingMode.HALF_EVEN));
         if (d.precision() - d.scale() + casas > 14) {
-            d = new BigDecimal(Double.toString(x));
+            d = curto(x);
         }
         d = d.stripTrailingZeros();
         return d.scale() == casas + 1 && d.unscaledValue().mod(BigInteger.TEN).intValue() == 5;
@@ -1500,7 +1513,7 @@ public final class Gandr {
             if (Double.isNaN(x) || Double.isInfinite(x)) {
                 throw new ErroDeConversao(texto(x) + " não vira decimal");
             }
-            BigDecimal d = new BigDecimal(Double.toString(x)).stripTrailingZeros();
+            BigDecimal d = curto(x);
             return decAjustar(d);
         }
         if (v instanceof String t) {
@@ -14936,7 +14949,12 @@ public final class Gandr {
 
     public static Map<Object, Long> estatistica_frequencias(Object... a) {
         Map<Object, Long> d = new LinkedHashMap<>();
-        for (Object[] xc : contagensEstat(itensQuaisquer(argumento(a, 0)))) d.put(xc[0], (Long) xc[1]);
+        for (Object[] xc : contagensEstat(itensQuaisquer(argumento(a, 0)))) {
+            if (xc[0] instanceof Double || xc[0] instanceof Collection<?> || xc[0] instanceof Map<?, ?>) {
+                throw new ErroDeTipo("estatística.frequências: " + tipoDe(xc[0]) + " não pode ser chave de dicionário");
+            }
+            d.put(xc[0], (Long) xc[1]);
+        }
         return d;
     }
 

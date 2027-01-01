@@ -1,0 +1,58 @@
+// onde se pede uma função sem resultado, vale uma que devolve um valor: ele fica sem uso
+classe Conta {
+    saldo: real = 0;
+
+    depositar(valor: real): real {
+        isto.saldo += valor;
+        retorna isto.saldo;
+    }
+}
+
+funcao vezes(n: inteiro, acao: funcao()) {
+    para i de 1 ate n {
+        acao();
+    }
+}
+
+funcao aplicar(v: real[], f: funcao(real)) {
+    para x em v {
+        f(x);
+    }
+}
+
+funcao dobro(x: real): real {
+    escreva("dobro de", x);
+    retorna x * 2;
+}
+
+var conta = novo Conta();
+[10.0, 20.0].paraCada(x => conta.depositar(x));
+escreva(conta.saldo);
+var fila = [1, 2, 3];
+[0, 0].paraCada(p => fila.remover(p));
+escreva(fila);
+[1, 2].paraCada(x => x * 2);
+[1.5].paraCada(dobro);
+
+vezes(3, () => conta.depositar(1));
+vezes(2, () => 7);
+aplicar([1.5, 2.5], dobro);
+aplicar([1.0, 2.0], x => conta.depositar(x));
+aplicar([1.0], x => x * 2);
+escreva(conta.saldo);
+
+var guardada = (x: real) => conta.depositar(x);
+aplicar([1.0, 2.0], guardada);
+[3.0].paraCada(guardada);
+var f: funcao(real) = guardada;
+f(4);
+f = dobro;
+f(5);
+escreva(conta.saldo);
+var lista: funcao(real)[] = [];
+lista.adicionar(guardada);
+lista.adicionar(dobro);
+para g em lista {
+    g(1);
+}
+escreva(conta.saldo);

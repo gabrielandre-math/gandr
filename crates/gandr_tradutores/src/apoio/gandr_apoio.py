@@ -1032,8 +1032,7 @@ def _arredondar_casas(x, c):
         return float(_fixo(x, c))
     f = 10.0**c
     y = x * f
-    y = math.floor(abs(y) + 0.5) * (1 if y >= 0 else -1)
-    return y / f
+    return math.copysign(math.floor(abs(y) + 0.5), y) / f
 
 
 def _para_inteiro(x, o_que):

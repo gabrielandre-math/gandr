@@ -56,6 +56,9 @@ impl<'a> Emissor<'a> {
                 }
             }
         }
+        if let Some(c) = self.lugares.get(&x.id) {
+            return c.s.clone();
+        }
         let c = self.ecx(x);
         // uma função anônima solta como `Object` precisa do tipo
         let solta = matches!(x.tipo, ExprK::Lambda(_))
@@ -106,10 +109,23 @@ impl<'a> Emissor<'a> {
         r
     }
 
+    /// Os argumentos que são funções com resultado vão para um lugar que pede
+    /// funções sem resultado, como em `v.paraCada(x => conta.depositar(x))`.
+    fn fixar_acoes(&mut self, v: &[Option<&Expr>]) {
+        for x in v.iter().flatten() {
+            if let Some(c) = self.sem_resultado(x, true) {
+                self.lugares.insert(x.id, Cod::prim(c));
+            }
+        }
+    }
+
     fn chamar_apoio(&mut self, f: &str, pre: Option<String>, v: &[Option<&Expr>]) -> Cod {
         let mut a = Vec::new();
         if let Some(p) = pre {
             a.push(p);
+        }
+        if matches!(f, "paraCada" | "vetor_paraCada") {
+            self.fixar_acoes(v);
         }
         a.extend(self.args_apoio(v));
         // um `null` sozinho num `Object...` viraria o próprio vetor de argumentos
@@ -334,6 +350,11 @@ impl<'a> Emissor<'a> {
         }
         let (rec, nome) = chave.split_once('.')?;
         let obj = self.ecx(objeto);
+        if let Tipo::Vetor(t) | Tipo::Conjunto(t) | Tipo::Dicionario(_, t) = self.tipo(objeto) {
+            if matches!(&*t, Tipo::Funcao(_, r) if matches!(**r, Tipo::Vazio)) {
+                self.fixar_acoes(v);
+            }
+        }
         let f = match (rec, nome) {
             ("vetor", "somar") if self.eh_real_vetor(objeto) => "vetor_somarReais".to_string(),
             ("vetor", "somar") if self.eh_grande_vetor(objeto) => "somarGrandes".to_string(),
