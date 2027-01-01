@@ -77,7 +77,7 @@ impl Vm {
             Valor::Dicionario(d) | Valor::Conjunto(d) if usa_dispersao(item) => {
                 self.dic_contem(d, item)
             }
-            Valor::Vetor(_) | Valor::Tupla(_) if self.operador(item, "operador ==").is_some() => {
+            Valor::Vetor(_) | Valor::Tupla(_) if crate::poo::contem_objeto(item) => {
                 let itens: Vec<Valor> = match colecao {
                     Valor::Vetor(v) => v.borrow().to_vec(),
                     Valor::Tupla(t) => t.to_vec(),

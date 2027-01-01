@@ -1,0 +1,18 @@
+// o `operador ==` da classe vale também para os objetos que estão dentro de
+// vetores, tuplas, dicionários e registros
+classe Conta {
+    numero: inteiro;
+    construtor(numero: inteiro) { isto.numero = numero; }
+    operador ==(o: Conta): logico { retorna isto.numero == o.numero; }
+}
+classe Simples { numero: inteiro = 1; }
+registro Par { conta: Conta; ordem: inteiro; }
+var a = novo Conta(3);
+var b = novo Conta(3);
+var c = novo Conta(4);
+escreva(a == b, [a] == [b], [a] == [c], [a] != [b], (a, 1) == (b, 1), (a, 1) == (b, 2));
+escreva({"k": a} == {"k": b}, [[a], [c]] == [[b], [c]], Par(a, 1) == Par(b, 1), Par(a, 1) == Par(c, 1));
+escreva([a] em [[c], [b]], [[c], [a]].indice([b]), [[a], [b], [c]].contar([a]), [(a, 1)].contem((b, 1)));
+// sem `operador ==`, vale a identidade
+var s = novo Simples();
+escreva([s] == [s], [s] == [novo Simples()], s em [novo Simples()], [s] em [[s]]);

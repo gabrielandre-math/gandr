@@ -1044,16 +1044,16 @@ impl Vm {
         }
     }
 
-    /// Igualdade com `operador ==` quando a classe o define.
+    /// Igualdade com `operador ==` quando a classe o define. Ele só vale entre
+    /// dois objetos, e vale também para os que estão dentro de uma coleção.
     pub fn igual_valores(&mut self, a: &Valor, b: &Valor) -> Resultado<bool> {
-        // o `operador ==` só vale entre dois objetos (e procurá-lo custa)
-        if let (Valor::Objeto(_), Valor::Objeto(_)) = (a, b) {
-            if let Some(f) = self.operador(a, "operador ==") {
-                let r = self.chamar(&f, &[a.clone(), b.clone()])?;
-                return Ok(matches!(r, Valor::Logico(true)));
-            }
-        }
-        Ok(a.igual(b))
+        a.igual_com(b, &mut |x, y| {
+            let Some(f) = self.operador(x, "operador ==") else {
+                return Ok(None);
+            };
+            let r = self.chamar(&f, &[x.clone(), y.clone()])?;
+            Ok(Some(matches!(r, Valor::Logico(true))))
+        })
     }
 
     /// Texto de um valor usando o `paraTexto` dos objetos.
@@ -1275,7 +1275,7 @@ fn iniciar_erro(o: &Objeto, args: &[Valor]) {
 /// Há algum objeto dentro de `v`? Percorre com uma lista de pendentes e
 /// lembra as coleções já vistas, então ciclos e aninhamentos fundos não
 /// usam a pilha do Rust.
-fn contem_objeto(v: &Valor) -> bool {
+pub(crate) fn contem_objeto(v: &Valor) -> bool {
     match v {
         Valor::Objeto(_) => return true,
         Valor::Vetor(_)

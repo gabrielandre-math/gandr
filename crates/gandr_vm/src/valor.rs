@@ -1,6 +1,6 @@
 //! Valores em tempo de execução.
 
-use crate::{Fina, Lista, Txt};
+use crate::{Fina, Lista, Resultado, Txt};
 use gandr_bytecode::Proto;
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -647,7 +647,24 @@ impl Valor {
         match igual_raso(self, outro) {
             Raso::Sim => true,
             Raso::Nao => false,
-            Raso::Fundo => igual_fundo(self, outro),
+            Raso::Fundo => igual_fundo(self, outro, &mut |_, _| Ok(None)).unwrap_or(false),
+        }
+    }
+
+    /// A igualdade em que `objetos` decide os pares de objetos, os de dentro das
+    /// coleções também: a máquina chama ali o `operador ==` da classe.
+    pub(crate) fn igual_com(
+        &self,
+        outro: &Valor,
+        objetos: &mut dyn FnMut(&Valor, &Valor) -> Resultado<Option<bool>>,
+    ) -> Resultado<bool> {
+        match (self, outro) {
+            (Valor::Objeto(_), Valor::Objeto(_)) => igual_fundo(self, outro, objetos),
+            _ => match igual_raso(self, outro) {
+                Raso::Sim => Ok(true),
+                Raso::Nao => Ok(false),
+                Raso::Fundo => igual_fundo(self, outro, objetos),
+            },
         }
     }
 
@@ -848,13 +865,26 @@ fn igual_raso(a: &Valor, b: &Valor) -> Raso {
     }
 }
 
-fn igual_fundo(a: &Valor, b: &Valor) -> bool {
+/// Compara as partes de `a` e `b`. `objetos` decide antes cada par de objetos;
+/// com `None`, vale a igualdade de sempre.
+fn igual_fundo(
+    a: &Valor,
+    b: &Valor,
+    objetos: &mut dyn FnMut(&Valor, &Valor) -> Resultado<Option<bool>>,
+) -> Resultado<bool> {
     let mut pendentes: Vec<(Valor, Valor)> = vec![(a.clone(), b.clone())];
     let mut vistos: HashSet<(usize, usize)> = HashSet::new();
     while let Some((x, y)) = pendentes.pop() {
+        if let (Valor::Objeto(_), Valor::Objeto(_)) = (&x, &y) {
+            match objetos(&x, &y)? {
+                Some(true) => continue,
+                Some(false) => return Ok(false),
+                None => {}
+            }
+        }
         match igual_raso(&x, &y) {
             Raso::Sim => continue,
-            Raso::Nao => return false,
+            Raso::Nao => return Ok(false),
             Raso::Fundo => {}
         }
         let par = (x.endereco().unwrap_or(0), y.endereco().unwrap_or(0));
@@ -865,7 +895,7 @@ fn igual_fundo(a: &Valor, b: &Valor) -> bool {
             (Valor::Vetor(p), Valor::Vetor(q)) => {
                 let (p, q) = (p.borrow(), q.borrow());
                 if p.len() != q.len() {
-                    return false;
+                    return Ok(false);
                 }
                 pendentes.extend(p.iter().cloned().zip(q.iter().cloned()));
             }
@@ -875,12 +905,12 @@ fn igual_fundo(a: &Valor, b: &Valor) -> bool {
             (Valor::Dicionario(p), Valor::Dicionario(q)) => {
                 let (p, q) = (p.borrow(), q.borrow());
                 if p.len() != q.len() {
-                    return false;
+                    return Ok(false);
                 }
                 for (k, v) in &p.entradas {
                     match Chave::de(k).and_then(|k| q.obter(&k)) {
                         Some(w) => pendentes.push((v.clone(), w.clone())),
-                        None => return false,
+                        None => return Ok(false),
                     }
                 }
             }
@@ -892,20 +922,20 @@ fn igual_fundo(a: &Valor, b: &Valor) -> bool {
                         .iter()
                         .all(|(k, _)| Chave::de(k).is_some_and(|k| q.contem(&k)))
                 {
-                    return false;
+                    return Ok(false);
                 }
             }
             (Valor::Objeto(p), Valor::Objeto(q)) => {
                 let (p, q) = (p.campos.borrow(), q.campos.borrow());
                 if p.len() != q.len() {
-                    return false;
+                    return Ok(false);
                 }
                 pendentes.extend(p.iter().cloned().zip(q.iter().cloned()));
             }
-            _ => return false,
+            _ => return Ok(false),
         }
     }
-    true
+    Ok(true)
 }
 
 /// Endereço das coleções que a cópia profunda refaz.

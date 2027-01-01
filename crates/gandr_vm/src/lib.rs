@@ -2221,7 +2221,13 @@ impl Vm {
                     let a = self.pop();
                     let r = match (&a, &b) {
                         (Valor::Inteiro(x), Valor::Inteiro(y)) => x == y,
-                        (Valor::Objeto(_), _) => {
+                        (
+                            Valor::Objeto(_)
+                            | Valor::Vetor(_)
+                            | Valor::Tupla(_)
+                            | Valor::Dicionario(_),
+                            _,
+                        ) => {
                             salvar!();
                             tentar!(self.igual_valores(&a, &b))
                         }
