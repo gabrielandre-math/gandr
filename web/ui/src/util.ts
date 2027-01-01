@@ -70,7 +70,7 @@ export function hash(texto: string) {
 /** Parte final de um caminho: "util/listas.gandr" -> "listas.gandr". */
 export const nomeBase = (caminho: string) => String(caminho).split('/').pop() || '';
 
-export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+export const plural = (n: number, um: string, varios: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
 
 export const ehMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 export const teclaCtrl = ehMac ? '⌘' : 'Ctrl';

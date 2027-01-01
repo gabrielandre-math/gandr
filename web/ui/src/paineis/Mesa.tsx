@@ -397,7 +397,7 @@ export function Mesa() {
       )}
       {conferindo && certo && (
         <div className="mesa-veredito certo" id="mesaVeredito" role="status">
-          Tudo certo nas {fmt(visiveis.length)} linhas.
+          {visiveis.length === 1 ? 'Tudo certo.' : `Tudo certo nas ${fmt(visiveis.length)} linhas.`}
         </div>
       )}
 

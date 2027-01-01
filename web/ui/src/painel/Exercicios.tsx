@@ -9,6 +9,7 @@ import { Check, Plus, Search, Trash2, X } from 'lucide-react';
 import { AreaDeTexto, Botao, BotaoIcone, Campo, Esqueleto, ErroDeCarga, Marcar, Progresso, Segmento, TextoDaAcao, useAcao, useAvisos } from '../componentes/ui';
 import { api, iaDoApp, PELO_APP, type Inicio, type Rascunho, type TesteDoRascunho, type Validacao } from './api';
 import { ListaDeEscolha, num, Recolhivel, useBusca } from './comum';
+import { plural } from '../util';
 
 const VAZIO: Rascunho = {
   titulo: '',
@@ -405,8 +406,8 @@ function ResultadoDaConferencia({ v, vez }: { v: Validacao; vez: number }) {
         <header>
           <h3>
             {v.ok
-              ? `O gabarito passou nos ${casos.length} testes${v.nota !== undefined ? `, nota ${num(v.nota)} de ${num(v.maximo || 10)}` : ''}.`
-              : v.erro || (casos.length ? `O gabarito passou em ${passaram} de ${casos.length} testes.` : 'O gabarito não passou em todos os testes.')}
+              ? `O gabarito passou ${casos.length === 1 ? 'no teste' : `nos ${casos.length} testes`}${v.nota !== undefined ? `, nota ${num(v.nota)} de ${num(v.maximo || 10)}` : ''}.`
+              : v.erro || (casos.length ? `O gabarito passou em ${passaram} de ${plural(casos.length, 'teste', 'testes')}.` : 'O gabarito não passou em todos os testes.')}
           </h3>
           {casos.length > 0 && (
             <Progresso

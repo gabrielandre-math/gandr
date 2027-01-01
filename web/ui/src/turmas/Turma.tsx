@@ -47,6 +47,7 @@ import { AreaDoAluno } from './Aluno';
 import { CapaDaTurma, estiloDaCor, LogoDaTurma } from './Capa';
 import { enquadrar, lerImagem, paraEnviar } from './imagens';
 import { quando } from '../painel/comum';
+import { plural } from '../util';
 
 export function Fato({ rotulo, valor }: { rotulo: string; valor: ReactNode }) {
   return (
@@ -424,7 +425,7 @@ export function Alunos({ chamar, alunos, arquivada, recarregar, fotos }: { chama
             <div className="tm-busca">
               <Campo antes={<Search size={14} />} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome, e-mail ou matrícula" aria-label="Procurar aluno" type="search" />
               <span className="pn-texto-3" aria-live="polite">
-                {termo ? `${lista.length} de ${alunos.length}` : `${alunos.length} alunos`}
+                {termo ? `${lista.length} de ${alunos.length}` : plural(alunos.length, 'aluno', 'alunos')}
               </span>
             </div>
           )}
@@ -740,7 +741,7 @@ function ImportarLista({ chamar, alunos, importou }: { chamar: ChamarTurma; alun
                 </ul>
               )}
               <div className="tm-linha tm-depois">
-                {convites.length > 0 && <BotaoCopiar texto={todos} rotulo="Copiar todos os convites" primario aviso={`${convites.length} convites copiados`} />}
+                {convites.length > 0 && <BotaoCopiar texto={todos} rotulo="Copiar todos os convites" primario aviso={plural(convites.length, 'convite copiado', 'convites copiados')} />}
                 <Botao
                   onClick={() => {
                     setR(null);

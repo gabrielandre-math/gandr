@@ -11,6 +11,7 @@ import type { Inicio } from './api';
 import { num, quando } from './comum';
 import type { Destino } from './Mesa';
 import { NOME_DO_ESTADO, type AtividadeDaMesa, type Estado, type EstadoDaCelula, type Mesa } from './mesaApi';
+import { plural } from '../util';
 
 type Filtro = 'todos' | 'atencao' | 'avaliar' | 'travou' | 'sem_entrega';
 
@@ -107,7 +108,7 @@ export function VisaoDaTurma({ mesa, inicio, ir }: { mesa: Mesa; inicio: Inicio;
         <LogoDaTurma aparencia={mesa.aparencia} altura={30} className="ms-topo-logo" />
         <h1>{inicio.turma.titulo}</h1>
         <p className="ms-topo-sub">
-          {alunos.length} alunos, {atividades.length} {atividades.length === 1 ? 'atividade' : 'atividades'}
+          {plural(alunos.length, 'aluno', 'alunos')}, {plural(atividades.length, 'atividade', 'atividades')}
           {mesa.media !== null && `, média da turma ${num(mesa.media)}`}
         </p>
       </CapaDaTurma>
@@ -131,7 +132,7 @@ export function VisaoDaTurma({ mesa, inicio, ir }: { mesa: Mesa; inicio: Inicio;
           </Pendencia>
         )}
         {pendencias.prazos.map((p) => (
-          <Pendencia key={`z${p.atividade}`} numero={p.sem_entrega} titulo="não entregaram" acao="Ver quem falta" onClick={() => setFiltro('sem_entrega')}>
+          <Pendencia key={`z${p.atividade}`} numero={p.sem_entrega} titulo={p.sem_entrega === 1 ? 'não entregou' : 'não entregaram'} acao="Ver quem falta" onClick={() => setFiltro('sem_entrega')}>
             {tituloDa(p.atividade)}, prazo até {dataCurta(p.prazo)}
           </Pendencia>
         ))}
@@ -202,7 +203,7 @@ export function VisaoDaTurma({ mesa, inicio, ir }: { mesa: Mesa; inicio: Inicio;
                       </span>
                       <BarraDeSituacao contagem={porAtividade[k].c} total={alunos.length} />
                       <span className="ms-th-meta">
-                        {porAtividade[k].entregaram} de {alunos.length} entregaram
+                        {porAtividade[k].entregaram} de {alunos.length} {porAtividade[k].entregaram === 1 ? 'entregou' : 'entregaram'}
                         {a.media !== null && `, média ${num(a.media)}`}
                       </span>
                     </button>

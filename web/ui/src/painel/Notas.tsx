@@ -23,6 +23,7 @@ import {
 } from '../componentes/ui';
 import { api, type AlunoDoLivro, type AtividadeDoLivro, type CelulaDoLivro, type EntregaDoLivro, type Inicio, type LivroDeNotas } from './api';
 import { CelulaClicavel, EsqueletoDeTabela, irParaParte, Link, linkDoTesteDeMesa, num, quando, Resumo, Situacao, useBaixar, useBusca, useDados } from './comum';
+import { plural } from '../util';
 
 const MOMENTO: Record<AtividadeDoLivro['momento'], string> = {
   antes: 'ainda fechada',
@@ -86,7 +87,7 @@ export function AbaNotas({ inicio }: { inicio: Inicio }) {
                 itens={[
                   { valor: d.media, casas: 2, rotulo: 'média da turma, de 0 a 10' },
                   { valor: d.alunos.length, rotulo: d.alunos.length === 1 ? 'aluno' : 'alunos' },
-                  { valor: naMedia, rotulo: `de ${d.atividades.length} atividades entram na média` },
+                  { valor: naMedia, rotulo: `de ${plural(d.atividades.length, 'atividade', 'atividades')} na média` },
                   { valor: d.alteracoes.length, rotulo: d.alteracoes.length === 1 ? 'nota alterada pelo professor' : 'notas alteradas pelo professor' },
                 ]}
               />

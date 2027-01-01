@@ -8,6 +8,7 @@ import type { Destino } from './Mesa';
 import type { ErrosDaTurma, GrupoDeErro, Mesa } from './mesaApi';
 import { AbaTravas } from './Travas';
 import { Botao, Estado, Marcar, Progresso, Selecao, useAcao, useAvisos, Vazio } from '../componentes/ui';
+import { plural } from '../util';
 
 const maiuscula = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 
@@ -110,7 +111,7 @@ function Grupo({ g, total, agora, aberto, abrir, ir, mandou }: { g: GrupoDeErro;
             ]}
           />
           <span>
-            <b>{g.alunos.length}</b> de {total} alunos,{' '}
+            <b>{g.alunos.length}</b> de {plural(total, 'aluno', 'alunos')},{' '}
             <b className={presos.length ? 'ms-t-travou' : 'ms-t-completa'}>{presos.length ? `${presos.length} ainda com erro` : 'todos corrigiram'}</b>
           </span>
         </span>

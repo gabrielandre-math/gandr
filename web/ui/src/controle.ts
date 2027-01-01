@@ -1664,7 +1664,7 @@ async function gravarPassos(entrada = ler().entrada, semente?: number): Promise<
     });
     if (gravados) irParaPasso(Number(r.primeiro) || 0);
     else aviso('O programa não tem passos para mostrar.');
-    definirRodando(false, `Passo a passo pronto, com ${gravados.toLocaleString('pt-BR')} passos. Use as setas para avançar e voltar.`);
+    definirRodando(false, `Passo a passo pronto, com ${plural(gravados, 'passo', 'passos')}. Use as setas para avançar e voltar.`);
     return { total: gravados, saida: r.saida || '', erro: r.erro, truncado: !!r.truncado };
   } catch (e) {
     if ((e as ErroParado).parado) definirRodando(false, 'Passo a passo interrompido.');
