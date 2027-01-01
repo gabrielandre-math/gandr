@@ -1440,14 +1440,14 @@ dependencies = [
 
 [[package]]
 name = "gandr_bytecode"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_diagnosticos",
 ]
 
 [[package]]
 name = "gandr_c"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_diagnosticos",
  "gandr_semantica",
@@ -1456,7 +1456,7 @@ dependencies = [
 
 [[package]]
 name = "gandr_cli"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_bytecode",
  "gandr_c",
@@ -1478,7 +1478,7 @@ dependencies = [
 
 [[package]]
 name = "gandr_compilador"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_bytecode",
  "gandr_diagnosticos",
@@ -1488,7 +1488,7 @@ dependencies = [
 
 [[package]]
 name = "gandr_desktop"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_cli",
  "gandr_vm",
@@ -1507,11 +1507,11 @@ dependencies = [
 
 [[package]]
 name = "gandr_diagnosticos"
-version = "1.0.0"
+version = "1.0.1"
 
 [[package]]
 name = "gandr_diagramas"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_diagnosticos",
  "gandr_sintaxe",
@@ -1519,7 +1519,7 @@ dependencies = [
 
 [[package]]
 name = "gandr_dialetos"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_diagnosticos",
  "gandr_semantica",
@@ -1528,7 +1528,7 @@ dependencies = [
 
 [[package]]
 name = "gandr_formatador"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_diagnosticos",
  "gandr_sintaxe",
@@ -1536,7 +1536,7 @@ dependencies = [
 
 [[package]]
 name = "gandr_nativo"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
@@ -1550,11 +1550,11 @@ dependencies = [
 
 [[package]]
 name = "gandr_pacotes"
-version = "1.0.0"
+version = "1.0.1"
 
 [[package]]
 name = "gandr_padrao"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_diagnosticos",
  "gandr_pacotes",
@@ -1564,14 +1564,14 @@ dependencies = [
 
 [[package]]
 name = "gandr_padrao_gandr"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_diagnosticos",
 ]
 
 [[package]]
 name = "gandr_semantica"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_diagnosticos",
  "gandr_padrao_gandr",
@@ -1580,7 +1580,7 @@ dependencies = [
 
 [[package]]
 name = "gandr_sintaxe"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_diagnosticos",
  "gandr_padrao_gandr",
@@ -1588,7 +1588,7 @@ dependencies = [
 
 [[package]]
 name = "gandr_tradutores"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_diagnosticos",
  "gandr_semantica",
@@ -1597,7 +1597,7 @@ dependencies = [
 
 [[package]]
 name = "gandr_turmas"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "argon2",
  "gandr_diagnosticos",
@@ -1607,7 +1607,7 @@ dependencies = [
 
 [[package]]
 name = "gandr_vm"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_bytecode",
  "gandr_diagnosticos",
@@ -1615,7 +1615,7 @@ dependencies = [
 
 [[package]]
 name = "gandr_web"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gandr_cli",
  "gandr_diagnosticos",

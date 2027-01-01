@@ -92,7 +92,7 @@ cd desktop/src-tauri
 ../../web/ui/node_modules/.bin/tauri build --bundles nsis --config ../instalador/windows.json
 ```
 
-Para instalar em vários computadores sem abrir as telas, use `Gandr-1.0.0-Windows.exe /S` na conta de cada aluno.
+Para instalar em vários computadores sem abrir as telas, use `Gandr-1.0.1-Windows.exe /S` na conta de cada aluno.
 
 ## Testes
 
