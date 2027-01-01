@@ -1,0 +1,38 @@
+// `paraDicionario` só com a chave guarda os próprios itens do vetor, com o tipo deles
+classe Aluno {
+    nome: texto;
+    nota: real;
+
+    construtor(nome: texto, nota: real) {
+        isto.nome = nome;
+        isto.nota = nota;
+    }
+
+    dobro(): real {
+        retorna isto.nota * 2;
+    }
+
+    paraTexto(): texto {
+        retorna "${isto.nome} (${isto.nota})";
+    }
+}
+
+funcao mostrar(a: Aluno) {
+    escreva("aluno", a.nome);
+}
+
+var alunos = [novo Aluno("Ana", 7.5), novo Aluno("Bia", 9)];
+var porNome = alunos.paraDicionario(a => a.nome);
+var bia = porNome["Bia"];
+escreva(bia, bia.nota, bia.dobro() + 1);
+porNome["Bia"].nota = 3;
+escreva(alunos[1].nota / 2, porNome["Ana"].dobro());
+mostrar(porNome["Ana"]);
+para (nome, aluno) em porNome {
+    escreva(nome, aluno.nota);
+}
+
+var numeros = [3, 1, 2].paraDicionario(n => "n${n}");
+escreva(numeros, numeros["n3"] + 1, numeros["n1"] / 2);
+var tamanhos = ["um", "dois"].paraDicionario(t => t, valor: t => t.tamanho());
+escreva(tamanhos, tamanhos["dois"] + 1);

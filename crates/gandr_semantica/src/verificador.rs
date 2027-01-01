@@ -4480,6 +4480,10 @@ impl<'c> Verificador<'c> {
             }
             _ => {}
         }
+        // só com a chave, o dicionário guarda os próprios itens do vetor
+        if let (Tipo::Vetor(t), "paraDicionario", [_]) = (&to, METODOS[idx].nome, args) {
+            ligados.insert(g(b'V'), (**t).clone());
+        }
         let inst = self.instanciar_sig(&sig, &mut ligados);
         let nome_completo = format!("{}.{}", rec.nome(), METODOS[idx].nome);
         let r = self.verificar_args(e, &inst, args, &nome_completo);
