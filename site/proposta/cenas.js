@@ -2,7 +2,6 @@
 const { gsap, ScrollTrigger, LOGO, PROGRAMAS, DADOS, USO, PONTO } = window;
 if (!ScrollTrigger) { // sem a biblioteca de animação, os textos e as telas do editor aparecem um embaixo do outro
   for (const el of document.querySelectorAll('#logo-heroi, .topo-logo, #logo-fim')) el.innerHTML = `<svg class="logo-svg" viewBox="${LOGO.caixa}" role="img" aria-label="gandr"><g class="letras">${LOGO.letras}</g><g class="bola">${LOGO.ponto}</g></svg>`;
-  for (const i of document.querySelectorAll('.uso-parada')) i.src = i.dataset.src;
   throw new Error('a biblioteca de animação não carregou');
 }
 gsap.registerPlugin(ScrollTrigger);
@@ -477,13 +476,14 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   const css3d = (n) => { const [a, b, c, d, e, f, g, h] = n.map((v) => v / n[8]); return `matrix3d(${a},${d},0,${g},${b},${e},0,${h},0,0,1,0,${c},${f},0,1)`; };
   const perspectiva = (w, h, quad) => css3d(plano(w, h, quad));
   const DA_CENA = inversa(plano(EDITOR.w, EDITOR.h, CENA.cantos)); // da cena filmada para a tela do editor
+  const abriu = performance.now() / 1000; // o balanço da câmera cresce do zero, senão o quarto daria um pulo quando ela começa
   let casa = null, cantos = null; // casa: a volta para o quarto, no fim da página; cantos: onde estão os da tela do editor, na janela
   function camera() {
     const cam = casa ? casa.u : est.cam, u = calmo ? (cam < 0.4 ? 0 : 1) : cam;
     const { s0, x0, y0 } = casa ? m.inteiro : m;
     // a câmera chega perto e dá a volta até ficar de frente para o monitor; a cena toda gira junto com a tela
     const e = m.e1 * ((EDITOR.w * s0) / CENA.larga / m.e1) ** u, f = suave(0, 1, u), reto = suave(0.12, 1, u);
-    const agora = performance.now() / 1000, solta = calmo ? 0 : (1 - f) * (estreita() ? 0.4 : 1);
+    const agora = performance.now() / 1000, solta = calmo ? 0 : (1 - f) * (estreita() ? 0.4 : 1) * suave(abriu, abriu + 2, agora);
     const x = entre(m.x1, x0 + (EDITOR.w * s0) / 2, f) - (rato.x * 11 + Math.sin(agora * 0.5) * 3) * solta, y = entre(m.y1, y0 + (EDITOR.h * s0) / 2, f) - (rato.y * 7 + Math.sin(agora * 0.37 + 1) * 3) * solta;
     const a = x0, b = y0, c = x0 + EDITOR.w * s0, d = y0 + EDITOR.h * s0, fim = [[a, b], [c, b], [c, d], [a, d]];
     cantos = CENA.cantos.map(([cx, cy], i) => [entre(x + (cx - CENA.cx) * e, fim[i][0], reto), entre(y + (cy - CENA.cy) * e, fim[i][1], reto)]);

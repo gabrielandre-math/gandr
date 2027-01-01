@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="simples">
 <head>
 <meta charset="utf-8" />
+<script>document.documentElement.classList.remove('simples');</script>
 <!-- a raiz já foi só um atalho para o editor: link de projeto ou de exercício que chega aqui continua indo para lá -->
 <script>if (/(^#|&)p=/.test(location.hash) || /[?&](exercicio|atividade)=/.test(location.search)) location.replace('editor/' + location.search + location.hash);</script>
 <title>Gandr: linguagem de programação em português</title>
@@ -128,7 +129,7 @@
     </div>
 
     <div class="heroi">
-      <h1 class="logo-grande" id="logo-heroi"></h1>
+      <h1 class="logo-grande" id="logo-heroi"><noscript>gandr.</noscript></h1>
       <div class="heroi-pe">
       <p class="heroi-frase">Uma linguagem de programação em português, feita pras aulas de algoritmos e POO.</p>
       <p class="heroi-acoes">
@@ -281,7 +282,7 @@
       <h2 class="fala" data-fala="uso3">Se você criar um método, gere o diagrama de novo e ele aparece lá. O editor faz os 14 diagramas da UML.</h2>
     </div>
     <div class="mundo"><canvas id="uso" role="img" aria-label="O editor do Gandr em uso: um teste de mesa é corrigido e o diagrama é gerado de novo depois de criar um método."></canvas></div>
-    <img class="uso-parada" alt="" data-src="uso/d-c11.webp" width="1920" height="1080" />
+    <img class="uso-parada" alt="" loading="lazy" src="uso/d-c11.webp" width="1920" height="1080" />
   </div>
 </section>
 
@@ -294,7 +295,7 @@
       <h2 class="fala" data-fala="turma2">A turma pode ter a logo e as cores da escola.</h2>
     </div>
     <div class="mundo"><canvas id="mesa" role="img" aria-label="A plataforma de turmas do Gandr em uso: a visão geral de uma turma de 16 alunos, a correção de quatro provas em seguida, com nota e comentário, e a troca da cor e da capa da turma."></canvas></div>
-    <img class="uso-parada" alt="" data-src="turma/d-v00.webp" width="2880" height="1800" />
+    <img class="uso-parada" alt="" loading="lazy" src="turma/d-v00.webp" width="2880" height="1800" />
   </div>
 </section>
 

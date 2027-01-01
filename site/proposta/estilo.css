@@ -79,6 +79,9 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 /* ----------------------------------------------------- a tomada: filme */
 .filme { position: absolute; z-index: 1; inset: 0 0 calc(-1 * var(--rodape)); overflow: hidden; background: #06080c; }
 .cena-filmada { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+/* enquanto cenas.js não chega, o quarto e os textos já ficam no lugar certo: são as contas de medir(), que depois assume dali */
+#tomada .quadra { --qe: calc(1.04 * max(100vw / 1920, 100svh / 1080)); --qx: -17px; --qy: calc((100svh - 1080 * var(--qe)) / 2); --mx: max(var(--lado), var(--qx) + 60 * var(--qe)); --my: calc(var(--qy) + 344 * var(--qe)); --mw: calc(min(var(--qx) + 960 * var(--qe), 100vw - var(--lado)) - var(--mx)); --mh: calc(438 * var(--qe)); }
+.cena-filmada:not([style]) { width: calc(1920 * var(--qe)); height: calc(1080 * var(--qe)); transform: translate(var(--qx), var(--qy)); } .tela:not([style]) { visibility: hidden; }
 .cena-filmada img, .cena-filmada video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; }
 .cena-filmada video { opacity: 0; } .cena-filmada video.pronto { opacity: 1; }
 .penumbra { position: absolute; inset: 0 0 auto; height: 120px; background: linear-gradient(rgba(5, 7, 11, 0.9), rgba(5, 7, 11, 0.7) 45%, transparent); opacity: 0; }
@@ -86,7 +89,7 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 
 /* no computador, os textos do quarto ficam na parte vazia da tela do monitor (medidas em cenas.js), e a cena aparece inteira */
 .heroi, .legenda, .casa-texto { position: absolute; left: var(--mx); top: var(--my); width: var(--mw); height: var(--mh); display: flex; flex-direction: column; justify-content: center; }
-.logo-grande { width: 47%; margin: 0 0 calc(var(--mw) * 0.012); }
+.logo-grande { width: 47%; margin: 0 0 calc(var(--mw) * 0.012); aspect-ratio: 2808 / 956; } .logo-grande noscript { font: 700 min(22vw, 112px)/1 'Onest', sans-serif; letter-spacing: -0.05em; }
 .logo-grande svg { display: block; width: 100%; overflow: visible; }
 .heroi-pe { display: grid; gap: calc(var(--mw) * 0.026); }
 .heroi-frase { font-weight: 540; font-size: calc(var(--mw) * 0.036); line-height: 1.18; letter-spacing: -0.024em; max-width: 24em; text-wrap: balance; }
@@ -408,6 +411,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 
 /* ------------------------------------------------------- telas em pé */
 @media (max-width: 860px) {
+  #tomada .quadra { --qe: max(100vw / 1560, 37svh / 1080); --qx: calc(100vw - 1890 * var(--qe)); --qy: 28svh; }
   .topo { padding-block: 10px; } .topo nav { gap: 0; } .topo nav a:not(.botao) { display: none; } .topo-logo { width: 74px; }
   .cena-filmada { -webkit-mask-image: linear-gradient(transparent, #000 12% 84%, transparent); mask-image: linear-gradient(transparent, #000 12% 84%, transparent); } .penumbra { display: none; }
   .heroi, .casa-texto, .legenda { left: 0; top: 0; width: 100%; height: 100%; display: block; }
@@ -468,13 +472,13 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } }
 
-/* ------------------------------ se a biblioteca de animação não carregar */
+/* -------------- a versão simples: sem JavaScript, ou se a biblioteca de animação não carregar */
 .simples .cena { height: auto; } .simples .quadra { position: relative; height: auto; overflow: visible; padding: 90px var(--lado); }
-.simples #tomada .quadra { min-height: 100svh; padding-top: calc(100svh + 40px); } .simples .filme { inset: 0 0 auto; height: 100svh; } .simples .cena-filmada { width: 100%; height: 100%; } .simples .cena-filmada img { object-fit: cover; }
-.simples #tomada .quadra { --mw: min(700px, 88vw); } .simples .heroi { inset: 0 var(--lado) auto; width: auto; height: 100svh; justify-content: flex-end; padding-bottom: 50px; }
-.simples :is(.acompanha, .tela, .veu, .apaga, .lugar, .trecho, .noitinha, .assiste-cena, .sua-cena, .codigo, .lembra, #ponto, #casa, #pontos, .erro-pe, .erro-codigo, .objetos-grade, #uso, #mesa, .sobra) { display: none; }
-.simples :is(.assiste, .assiste-fala, .sua) { position: static; display: block; height: auto; padding: 0; opacity: 1; visibility: visible; transform: none; clip-path: none; } .simples .assiste h2 { position: static; width: auto; max-width: 13em; } .simples :is(.assiste-linha, .assiste-frase, .assiste-codigo, .sua-nomes, .sua-codigo, .sua-rodar, .sua-palco, .abre) { display: none; } .simples .sua-pe { margin-top: 28px; }
+.simples #tomada .quadra { min-height: 100svh; padding-top: calc(100svh + 40px); } .simples .filme { inset: 0 0 auto; height: 100svh; } .simples .heroi { max-height: 100svh; } .simples :is(.legenda, .casa-texto) { --mw: min(700px, 88vw); }
+/* sem o desenho ao lado, estas frases não dizem nada */
+.simples :is(#tomada .assiste, #recursao, #arvore, #grafo, #sua, #volta, #erro .cabeca p) { display: none; }
+.simples :is(.acompanha, .tela, .veu, .abre, .apaga, .lugar, .trecho, .noitinha, .lembra, #ponto, #casa, #pontos, .erro-pe, .erro-codigo, .objetos-grade, #uso, #mesa, .sobra) { display: none; }
 .simples #mascotes :is(.masc-codigo, .masc-cor, .masc-turma, .masc-falas, .masc-nome, .masc-conversa) { display: none; } .simples .masc-fim { position: static; opacity: 1; }
 .simples .uso-parada { display: block; width: 100%; height: auto; }
 .simples :is(.fala, .legenda, .casa-texto, .cabeca, .tempo-texto, .mundo, .falas) { position: static; opacity: 1; visibility: visible; transform: none; height: auto; margin-bottom: 34px; }
-.simples .quem { margin-top: 0; } .simples .topo-logo { opacity: 1; } .simples .topo { position: absolute; }
+.simples .quem { margin-top: 0; } .simples .topo { position: absolute; }
