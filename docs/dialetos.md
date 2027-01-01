@@ -289,7 +289,8 @@ BIRL
 
 O formato do `printf` é lido na tradução: `%d`, `%i`, `%u`, `%f`, `%e`,
 `%g`, `%c`, `%s`, com largura e casas (`%5.2f`) e `%%`. Os reais saem com
-ponto, como no C. Fica de fora: `VAMO` (`continue`) e os formatos `%x`,
+ponto, como no C, e arredondados como no resto do Gandr: 8.25 com uma casa
+dá 8.3, onde um compilador C costuma dar 8.2. Fica de fora: `VAMO` (`continue`) e os formatos `%x`,
 `%o` e `%p`.
 
 ## Prisma

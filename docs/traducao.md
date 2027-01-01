@@ -155,7 +155,12 @@ A lista exata do que tem tradução fica em `crates/gandr_tradutores/src/bibliot
 A tradução procura dar a mesma saída do Gandr, mas algumas diferenças são da própria linguagem de destino:
 
 - **Inteiros sem limite.** No Gandr, passar de 64 bits é o erro E3001. Os inteiros do Python e o `BigInt` do JavaScript crescem sem limite, então o programa traduzido segue com o número grande. O cabeçalho do arquivo traduzido avisa isso. No Java é o contrário: o `long` dá a volta (`9223372036854775807 + 1` vira `-9223372036854775808`) sem erro, e o cabeçalho avisa também.
-- **Índices negativos.** As leituras `v[i]` passam por `gandr.indice`, que dá o mesmo erro de posição fora dos limites do Gandr. Já a escrita `v[i] = x` no Python usa a lista direto, e `v[-1] = x` muda o último elemento em vez de dar erro.
+- **Nomes sem tipo.** Num programa com os tipos escritos, a conta errada já é recusada na verificação. Sem eles, o tipo só aparece na execução, e a tradução confere ali a divisão, o resto, a potência, os deslocamentos, as posições e as comparações, com os mesmos erros do Gandr. Ficam diferentes:
+  - no Python, `verdadeiro` e `falso` contam como 1 e 0 numa conta e na busca num vetor, texto vezes inteiro repete o texto, e um caractere se junta a um texto com `+`;
+  - uma condição sem tipo que não é `logico` (`se 0 { }` com o 0 num nome sem tipo) vale o que a linguagem de destino disser;
+  - no JavaScript, ler um campo que o objeto não tem dá `undefined`, e o programa segue;
+  - no Java, uma variável com tipo escrito não recebe um valor de outro tipo que venha de um nome sem tipo.
+- **Objetos de classes diferentes.** Com `operador ==`, comparar objetos de duas classes dá `falso` no JavaScript e no Java. No Gandr, o operador roda e pode parar num campo que o outro objeto não tem.
 - **Visibilidade.** `privado` e `protegido` são conferidos pelo verificador antes da tradução, mas não durante a execução. No Python e no JavaScript, um acesso que só aparece com um valor `qualquer` passa no código traduzido; no Java, esse acesso passa pelo apoio, que confere a visibilidade e dá o mesmo erro do Gandr.
 - **Registros imutáveis.** O verificador do Gandr impede mudar um campo de registro; o código traduzido não impede.
 - **Números aleatórios.** O gerador do apoio é próprio e reproduzível com a mesma semente, mas não dá a mesma sequência do Gandr.
@@ -303,13 +308,13 @@ Os quatro imprimem:
 
 O teste `crates/gandr_cli/tests/tradutores.rs` traduz os programas de `conformidade/` que não têm erro esperado, roda cada um com `python3` e com `node` (com a `.entrada` do programa, quando houver) e compara com a `.saida`. O teste `traducoes_para_java` faz o mesmo com `javac` e `java`: compila o `Gandr.java` uma vez, compila cada programa contra ele e roda com `LANG=C.UTF-8`, até oito programas ao mesmo tempo. Sem `python3`, `node` ou `javac` no sistema, aquela parte é pulada com um aviso. O teste falha se menos de 98% dos programas traduzidos (99% no Java) derem a mesma saída. `GANDR_TRADUCAO_FILTRO=parte_do_nome` roda só os programas cujo caminho contém o texto.
 
-Resultado atual, dos 465 programas sem erro esperado:
+Resultado atual, dos 475 programas sem erro esperado:
 
 | Destino | Traduzidos | Mesma saída | Percentual |
 |---|---|---|---|
-| Python (3.8 e 3.14) | 342 | 341 | 99,7% |
-| JavaScript (Node) | 342 | 341 | 99,7% |
-| Java (17) | 434 | 431 | 99,3% |
+| Python (3.8 e 3.14) | 352 | 351 | 99,7% |
+| JavaScript (Node) | 352 | 351 | 99,7% |
+| Java (17) | 444 | 441 | 99,3% |
 
 O programa que falha no Python e no JavaScript é `25_maquina/visibilidade.gandr`: ele acessa um campo privado por um valor `qualquer` e espera o erro de execução do Gandr, que o código traduzido não confere (veja "Visibilidade" acima). No Java ele dá a mesma saída do Gandr, porque o acesso por `qualquer` passa pelo apoio, que confere a visibilidade. Os três que falham no Java contam ou percorrem textos com emoji e letras compostas (`27_biblioteca/grafemas.gandr`, `27_biblioteca/regex_textos.gandr` e `45_ordem_das_contas/letras_como_se_leem.gandr`; veja "Grafemas" acima).
 

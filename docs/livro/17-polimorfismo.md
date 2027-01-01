@@ -144,7 +144,8 @@ o comportamento deveria estar num método sobrescrito.
 
 Uma classe pode definir o que os operadores significam para os seus objetos,
 com `operador +`, `operador ==`, `operador <` e outros. Com `==` e `<`
-definidos, `!=`, `>`, `<=` e `>=` vêm de graça:
+definidos, `!=`, `>`, `<=` e `>=` vêm de graça. O `operador -` sem parâmetro
+é o sinal na frente do objeto, como em `-v`:
 
 ```gandr
 classe Dinheiro {

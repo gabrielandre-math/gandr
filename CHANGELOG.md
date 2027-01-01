@@ -2,12 +2,36 @@
 
 Cada versão também tem as suas notas em `docs/lancamentos/`, que viram o texto do lançamento no GitHub quando a etiqueta é enviada.
 
-## 1.0.1 (ainda não publicada)
+## 1.0.1 (1º de janeiro de 2027)
+
+### O que muda no resultado dos programas
+
+A 1.0.0 saiu no mesmo dia com estes defeitos. Um programa que dependia de algum deles escreve outra coisa a partir desta versão. A lista, com o motivo de cada um, fica em [compatibilidade entre versões](docs/compatibilidade.md#o-que-já-mudou).
+
+- **O 5 sobe ao arredondar.** `formatar(8.25, casas: 1)` escrevia 8,2, e agora escreve 8,3, como na conta feita no papel. Vale para `formatar`, `arredondar`, `${nota:.1}`, `moeda`, `porcentagem` e as tabelas. Na 1.0.0, metade das notas terminadas em 5 na segunda casa saía com um décimo a menos, e `arredondar(1.005, 2)` dava 1.0 no lugar de 1.01.
+- **Um inteiro num lugar que pede real vira real.** `[3, 5].mapear(metade)` dava `[1, 2]` quando `metade` recebe um `real` e divide por 2, e agora dá `[1.5, 2.5]`. O mesmo defeito aparecia em `var k: real? = 3`, em `maximo(3, 2.5)`, num parâmetro `real?` e em `var r: real = x` com o `x` sem tipo: a divisão seguinte perdia a parte quebrada, sem aviso.
+- **Limite do `para` que não é inteiro dá erro.** Com um real, um texto ou nulo num nome sem tipo, o laço não dava nenhuma volta e o programa seguia.
+- **Dicionário sem tipo escrito.** `para cada x em d` percorre as chaves mesmo quando a função recebe `d` sem dizer o tipo. Antes, `x` recebia o par.
+- **Coleções com objetos.** `[a] == [b]` usa o `operador ==` da classe, e `contem`, `indice` e `contar` também, quando o objeto está dentro de outra coleção.
+- **`escreva` como valor.** Guardado num nome sem tipo, escrevia uma linha vazia ou só o primeiro valor. Agora escreve todos.
 
 ### Linguagem e linha de comando
 
+- **Funções da biblioteca como valor.** `linhas.mapear(somar)`, `var maior = maximo` e `{"soma": somar}` paravam com erro interno (E3099). Agora rodam.
+- **Função sem tipo de retorno.** Uma função que devolve o resultado da biblioteca (`retorna somar(v)`) ou de outra função declarada mais abaixo era recusada com "isto não produz valor". Agora roda, e o tipo do resultado é mantido.
+- **Operador de classe num nome sem tipo.** Em `var r = v * 2.5`, com `v` sem tipo, o resultado era tratado como real, e `r.x` era recusado mesmo quando `v` era um objeto com `operador *`. Agora o resultado é o que o operador devolve.
+- **O sinal de menos numa classe.** A mensagem de erro mandava definir `operador -` sem parâmetro, e a linguagem não aceitava. Agora `operador -(): Vetor2` é o `-v`, e pode ficar na mesma classe que a subtração.
+- **Valores grandes e infinito.** `formatos.moeda(1e19)` escrevia "R$ 0,00", `formatar` escrevia `inf` no lugar de `infinito`, e `matematica.arredondar(1250.0, -2)` ignorava o -2.
 - **`gandr formatar` mostra o erro no lugar certo.** Quando faltavam `;` antes do erro, a mensagem apontava uma coluna adiante para cada um que faltava. Se essa posição caía no meio de um emoji ou de uma letra com acento, o comando parava com erro interno (E3099). O arquivo não era alterado em nenhum dos casos. Vale também para o Formatar do editor.
 - **A tradução para Java roda no Java 17.** O arquivo de apoio só compilava a partir do Java 21, e a documentação dizia 17. Os geradores continuam em threads virtuais no Java 21 e usam threads comuns antes dele.
+- **Traduções com o mesmo resultado do Gandr.** Os programas da conformidade foram traduzidos também sem os tipos escritos, e a saída de cada um foi comparada com a do Gandr nas três linguagens. Os defeitos que davam resultado errado sem aviso, e que esta versão corrige:
+  - no Python, `v[-1] = 9` mudava o último elemento, e `objeto + "texto"` não usava o `operador +` da classe;
+  - no JavaScript, `v[9] = 9` esticava o vetor, `7 + "ab"` dava "7ab", e dividir por zero dava infinito;
+  - no Java, sem tipos escritos, `-7 / 2` dava -4, `"ab" + 3` dava "ab3", `1 << 64` dava 1 e a divisão por zero dava infinito; chamar um vetor como função punha um elemento nele, e muitas funções não compilavam;
+  - no JavaScript e no Java, `v[proximo()] += 1` chamava a função duas vezes, e o fim do `para` era calculado de novo a cada volta;
+  - no Python e no JavaScript, `x é logico`, `x é dicionario` e `x é funcao` davam sempre falso;
+  - um laço que muda a coleção que está percorrendo parava com erro no Python e no Java e não terminava no JavaScript;
+  - `raiz(-1)` e o logaritmo de um negativo davam um número inválido no Java, no lugar do erro.
 - **Recursão funda no Python antigo.** Até o Python 3.10, um programa traduzido com recursão sem fim derrubava o interpretador. Agora ele recebe o erro de estouro de pilha, que o programa pode pegar, como no Gandr. No Windows e no macOS essas versões vão menos fundo: mil e três mil chamadas, uma dentro da outra.
 - **Ajuda de cada comando.** `gandr formatar --ajuda` (ou `--help`, ou `-h`) mostra só a parte que fala do comando. Antes, vários respondiam com erro. `gandr --version` e `gandr -v` mostram a versão.
 - **Mensagens de erro mais certas.** Deslocar 64 casas ou mais com `<<` e `>>` dizia que o resultado não cabia em 64 bits, e agora diz quantas casas valem. O `iterador()` com `produzir` e sem tipo de retorno sugere `Iterador<T>`, que é o que a interface pede. Quando o teste de tipo é feito num campo (`se dono.bicho é Gato`), a dica manda guardar o objeto numa variável.

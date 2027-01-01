@@ -20,6 +20,17 @@
 
 Há duas exceções, e as duas aparecem com destaque nas [notas das versões](../CHANGELOG.md): uma falha de segurança, e um defeito em que o Gandr fazia diferente do que a [especificação](especificacao.md) diz.
 
+## O que já mudou
+
+- **Arredondamento, na 1.0.1.** A 1.0.0 escrevia `6,2` em `formatar(6.25, casas: 1)` e dava `6.3` em `arredondar(6.25, 1)`. A especificação não dizia qual era a certa. A 1.0.1 saiu no mesmo dia e usa a conta do papel nas duas: o 5 sobe, e dá `6,3`. Dos 436 programas guardados, um escreve outra coisa.
+- **Inteiro num lugar que pede real, na 1.0.1.** A especificação diz que ele vira real, e em alguns caminhos a 1.0.0 não convertia: `[3, 5].mapear(metade)`, com `metade` recebendo um `real`, dava `[1, 2]` no lugar de `[1.5, 2.5]`, e `var k: real? = 3` dividido por 2 dava `1`. Um programa que escrevia `3` num desses lugares passa a escrever `3.0`.
+- **Limites do `para` sem tipo escrito, na 1.0.1.** Os limites e o passo são inteiros. Quando chegava um real, um texto ou nulo por um nome sem tipo, o laço da 1.0.0 não dava nenhuma volta e o programa seguia. Agora ele para com o erro E3011, que diz qual dos três está errado.
+- **Dicionário sem tipo escrito no `para cada`, na 1.0.1.** Com um nome só, o laço percorre as chaves. Na 1.0.0 era assim quando o tipo do dicionário estava escrito; sem ele, o nome recebia o par. Para receber o par, use dois nomes: `para cada (chave, valor) em d`.
+- **Igualdade de coleções com objetos, na 1.0.1.** O `operador ==` da classe vale também dentro de vetores, tuplas, dicionários e registros. Na 1.0.0, `[a] == [b]` dava `falso` mesmo com `a == b`.
+- **`escreva` guardado num nome sem tipo, na 1.0.1.** A 1.0.0 escrevia uma linha vazia, ou só o primeiro valor. Agora escreve todos.
+
+Essas cinco últimas são defeitos em que a 1.0.0 fazia diferente da especificação. Nenhum dos 436 programas guardados mudou por causa delas.
+
 ## Como algo sai da linguagem
 
 1. Uma versão 1.x passa a avisar, com o que usar no lugar. O programa continua rodando igual.
@@ -34,7 +45,7 @@ A pasta [`compatibilidade/1.0`](../compatibilidade/1.0) guarda uma cópia parada
 cargo test -p gandr_cli --test compatibilidade
 ```
 
-Esses arquivos não são editados: a soma deles fica no arquivo `LACRE`, e o teste acusa qualquer mudança. Quando um programa deixa de passar, quem muda é a linguagem. Programas de turmas de verdade entram no conjunto da versão seguinte, com autorização e sem o nome do aluno.
+Esses arquivos não são editados: a soma deles fica no arquivo `LACRE`, e o teste acusa qualquer mudança. Quando um programa deixa de passar, quem muda é a linguagem. O que mudou de propósito fica na lista `EXCECOES` do teste, com o que o programa escrevia e o que escreve agora. Programas de turmas de verdade entram no conjunto da versão seguinte, com autorização e sem o nome do aluno.
 
 ## Antes da 1.0
 

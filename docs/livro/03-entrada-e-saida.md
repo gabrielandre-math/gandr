@@ -181,19 +181,23 @@ O `escreva()` sem nada dentro termina a linha que ficou aberta.
 ### Casas decimais
 
 Um real é escrito com todas as casas necessárias, e com ponto. Para mostrar
-dinheiro ou médias, use `formatar`, que arredonda e usa vírgula:
+dinheiro ou médias, use `formatar`, que arredonda e usa vírgula. Quando o
+número fica bem no meio, o 5 sobe, como na conta feita no papel: com uma
+casa, 8.25 vira 8,3.
 
 ```gandr
 var media = 20.0 / 3;
 escreva(media);
 escreva(formatar(media, casas: 2));
 escreva(formatar(1234567.891, casas: 2));
+escreva(formatar(8.25, casas: 1));
 ```
 
 ```saida
 6.666666666666667
 6,67
 1234567,89
+8,3
 ```
 
 ### Interpolação
