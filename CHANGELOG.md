@@ -2,9 +2,9 @@
 
 Cada versão também tem as suas notas em `docs/lancamentos/`, que viram o texto do lançamento no GitHub quando a etiqueta é enviada.
 
-## 1.0.0 (dezembro de 2026)
+## 1.0.0 (1º de janeiro de 2027)
 
-A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do Windows, e nenhum pacote saiu. A versão publicada junta o que já estava pronto naquele dia e o que entrou até 22 de dezembro, que vem primeiro nesta lista.
+A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do Windows, e nenhum pacote saiu. A versão publicada junta o que já estava pronto naquele dia e o que entrou até o fim de dezembro, que vem primeiro nesta lista.
 
 ### Licença
 

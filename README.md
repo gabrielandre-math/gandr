@@ -26,10 +26,9 @@ O Gandr confere os tipos antes de rodar, explica cada erro e mostra a memória d
 
 **No navegador.** Abra o [editor](https://gabrielandre-math.github.io/gandr/editor/) e aperte Executar. Não precisa instalar nem criar conta: o programa roda no próprio navegador, no computador ou no celular, e o projeto fica guardado nele. Depois da primeira visita, o editor abre também sem internet. O botão Exemplos tem programas prontos, o Exercícios corrige na hora, e o Aprender ensina a linguagem desde o começo.
 
-<!-- Instalação: quando a 1.0 sair, troque o parágrafo abaixo e o bloco de comandos por este:
-**No computador.** Baixe o instalador do seu sistema na [página de lançamentos](https://github.com/gabrielandre-math/gandr/releases). No Windows, avance até o fim e o editor abre pronto, sem senha de administrador. No Mac, siga o [passo a passo](docs/instalar-no-mac.md). O Gandr não coleta dados, e um programa que roda na 1.0 [roda em toda versão 1.x](docs/compatibilidade.md). Quem prefere compilar instala o Rust e roda `cargo install --path crates/gandr_cli` na pasta do repositório.
--->
-**No computador.** Os instaladores da 1.0 para Windows, macOS e Linux ainda não saíram. Até lá, dá para instalar o [Rust](https://www.rust-lang.org/pt-BR/tools/install) e compilar o comando `gandr`:
+**No computador.** Baixe o instalador do seu sistema na [página de lançamentos](https://github.com/gabrielandre-math/gandr/releases/latest). No Windows, avance até o fim e o editor abre pronto, sem senha de administrador. No Mac, siga o [passo a passo](docs/instalar-no-mac.md). No Linux, há pacotes `.deb` e `.rpm` e um `.AppImage`. O Gandr não coleta dados, e um programa que roda na 1.0 [roda em toda versão 1.x](docs/compatibilidade.md).
+
+Para compilar do código-fonte, instale o [Rust](https://www.rust-lang.org/pt-BR/tools/install) e rode:
 
 ```sh
 git clone https://github.com/gabrielandre-math/gandr.git

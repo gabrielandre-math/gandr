@@ -12,9 +12,23 @@ apêndice B mostra a tela.
 
 ## A.2 Instalar
 
-A versão 1.0.0 ainda não está na página de lançamentos, e a 0.2.0, que está
-lá, não roda parte dos programas deste livro. Até a 1.0.0 sair, use o editor
-web ou compile o Gandr do código-fonte.
+Os instaladores ficam na [página de lançamentos](https://github.com/gabrielandre-math/gandr/releases/latest).
+
+- **Windows 10 e 11:** baixe o arquivo que termina em `Windows.exe`, abra e
+  avance até o fim. Ele instala o editor e o comando `gandr` do terminal, e não
+  pede senha de administrador.
+- **Mac:** abra o Terminal, cole a linha abaixo e aperte Enter. Ela instala o
+  editor e o comando `gandr`.
+- **Linux:** o editor vem em `.deb` (Ubuntu, Debian e Mint), em `.rpm` (Fedora)
+  e em `.AppImage`, que roda sem instalar. Para ter o comando `gandr`, cole a
+  linha abaixo no terminal.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/gabrielandre-math/gandr/main/instalar.sh | sh
+```
+
+Para atualizar, instale a versão nova por cima. Os seus programas continuam no
+computador. A 0.2.0, mais antiga, não roda parte dos programas deste livro.
 
 Para compilar a partir do código-fonte, você precisa do Rust estável
 (instalado com o `rustup`, a partir do site oficial da linguagem Rust). O

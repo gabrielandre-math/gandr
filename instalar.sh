@@ -142,7 +142,7 @@ instalar() {
     versao=${versao##*/}
   fi
   case "$versao" in
-    v0.*) erro "a versão 1.0 ainda não foi publicada. Enquanto isso, use o editor no navegador." ;;
+    v0.*) erro "este instalador serve da versão 1.0 em diante." ;;
     v[0-9]*) ;;
     *) erro "não achei nenhuma versão publicada." ;;
   esac
