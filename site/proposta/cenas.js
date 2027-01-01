@@ -57,6 +57,18 @@ new IntersectionObserver((es) => es.forEach((e) => {
 const grande = innerWidth * Math.min(devicePixelRatio, 2) > 1000 ? 2048 : 1100;
 const carregar = () => $$('.tela img[data-src]').forEach((i) => { if (i.dataset.srcset) i.srcset = i.dataset.srcset; i.src = i.dataset.src.endsWith('.webp') ? i.dataset.src : `${i.dataset.src}-${grande}.webp`; });
 if (document.readyState === 'complete') carregar(); else addEventListener('load', carregar);
+/* As fotos do editor e da turma chegam na ordem em que aparecem, três por vez: pedidas juntas numa rede lenta, a
+   primeira só chegaria com a última. As da cena que está esperando passam na frente, e é por isso que a fila só anda
+   um instante depois de ser feita. */
+let porVir = [], vindo = 0;
+const puxar = () => { while (vindo < 3 && porVir.length) { const f = porVir.shift(); vindo++; f.src = f.de; } };
+function trazer(de, chegou) {
+  const f = new Image(), fim = () => { f.veio = true; vindo--; puxar(); };
+  porVir.push(Object.assign(f, { de, onload: () => { fim(); chegou(); }, onerror: fim }));
+  return f;
+}
+const naFrente = (fs) => { porVir = [...porVir.filter((f) => fs.includes(f)), ...porVir.filter((f) => !fs.includes(f))]; };
+const boa = (f) => f?.veio && f.naturalWidth; // a largura vem antes do resto da imagem, e sozinha ela não serve de sinal
 
 /* ------------------------------------------------ código que troca de língua */
 const REALCE = /("(?:[^"\\]|\\.)*"?|\}"|^\$\{)|\b(\d+(?:\.\d+)?)\b|\b(public|class|static|void|new|for|foreach|in|var|print|para cada|para|em|escreva|classe|herda|construtor|protegido|novo|isto)\b|\b(double|String|texto|real|inteiro)\b|(#nivel \w+)/g;
@@ -1958,14 +1970,15 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     if (novo === tipo) return;
     tipo = novo; pintado = null;
     [cv.width, cv.height] = tipo === 'd' ? [2160, 1215] : [750, 1290];
-    fotos = USO[tipo].quadros.map(([nome]) => Object.assign(new Image(), { onload: pintar, src: `uso/${tipo}-${nome}.webp` }));
+    porVir = porVir.filter((f) => !fotos.includes(f));
+    fotos = USO[tipo].quadros.map(([nome]) => trazer(`uso/${tipo}-${nome}.webp`, pintar)); setTimeout(puxar, 90);
   }
   const atual = () => Math.min(fotos.length - 1, Math.max(0, Math.floor(quadro())));
   function pintar() {
     let k = atual();
-    while (k > 0 && !fotos[k]?.naturalWidth) k--; // enquanto um quadro não chega, fica o anterior
+    while (k > 0 && !boa(fotos[k])) k--; // enquanto um quadro não chega, fica o anterior
     const f = fotos[k];
-    if (f?.naturalWidth && pintado !== f) { ct.drawImage(f, 0, 0, cv.width, cv.height); pintado = f; }
+    if (boa(f) && pintado !== f) { ct.drawImage(f, 0, 0, cv.width, cv.height); pintado = f; }
   }
   // os quadros só são baixados quando a cena está chegando
   new IntersectionObserver((es, eu) => { if (es.some((e) => e.isIntersecting)) { preparar(); eu.disconnect(); ScrollTrigger.addEventListener('refresh', preparar); } }, { rootMargin: '350% 0px' }).observe(sec);
@@ -1977,7 +1990,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     [[1.05, 1.1], [1.89, 5.5], [1.9, 1.2]],
     [[2.3, 1.1], [3.1, 5], [tl.duration(), 2.4]],
   ]);
-  tl.espera = () => !fotos[atual()]?.complete;
+  tl.espera = () => { const k = atual(); if (fotos[k]?.veio) return false; naFrente(fotos.slice(k)); return true; };
   falar(tl, f('uso0'), null, 0.7);
   falar(tl, f('uso2'), 0.7, 2.05);
   falar(tl, f('uso3'), 2.05);
@@ -2013,7 +2026,8 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     medir();
     if (novo === tipo) return pintar();
     tipo = novo; D = TURMA[tipo]; sujo = true; pintada = antes = null;
-    fotos = Object.fromEntries(Object.keys(D.fotos).map((n) => [n, Object.assign(new Image(), { onload: () => { sujo = true; pintar(); }, src: `turma/${tipo}-${n}.webp` })]));
+    porVir = porVir.filter((f) => !Object.values(fotos).includes(f));
+    fotos = Object.fromEntries(Object.keys(D.fotos).map((n) => [n, trazer(`turma/${tipo}-${n}.webp`, () => { sujo = true; pintar(); })])); setTimeout(puxar, 90);
     marcar();
   }
   function marcar() {
@@ -2035,7 +2049,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const a = parte(i - 1), dura = Math.min(0.3, ((horas[i + 1] ?? tl.duration()) - horas[i]) * 0.8), p = calmo ? 1 : suave(0, dura, t - horas[i]);
     return a.map((v, n) => entre(v, b[n], p));
   }
-  const pronta = (n) => { const base = D.fotos[n][0]; return fotos[n]?.naturalWidth && (!base || fotos[base]?.naturalWidth); };
+  const pronta = (n) => { const base = D.fotos[n][0]; return boa(fotos[n]) && (!base || boa(fotos[base])); };
   // reduzir a foto a menos da metade de uma vez serrilha o texto: nesse caso ela passa antes por uma cópia com metade do tamanho
   const metades = new Map();
   function metade(img) {
@@ -2107,7 +2121,12 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     [[ATOS.c[0], 0.6], [ATOS.k[0] - 0.005, 11], [ATOS.k[0] - 0.001, 1]],
     [[ATOS.k[0] + 0.15, 0.7], [ATOS.e[0], 5.4], [ATOS.e[0] + 0.5, 1.6], [tl.duration(), 1.6]],
   ]);
-  tl.espera = () => { const n = D?.quadros[qual(tl.time())][0]; return !n || ![n, D.fotos[n][0]].every((q) => !q || fotos[q].complete); };
+  tl.espera = () => {
+    if (!D) return true;
+    const i = qual(tl.time()), dele = (k) => [D.fotos[D.quadros[k][0]][0], D.quadros[k][0]].filter(Boolean).map((n) => fotos[n]);
+    if (dele(i).every((f) => f.veio)) return false;
+    naFrente(D.quadros.slice(i).flatMap((_, k) => dele(i + k))); return true;
+  };
   gsap.ticker.add(() => { if (antes) pintar(); });
   /* A Pasta fica em pé na beira de cima da tela da plataforma. Quando uma prova é corrigida, a folha com a nota sai da tela e
      cai dentro dela; quando a turma troca de cor, ela troca junto. */
