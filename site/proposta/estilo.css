@@ -330,8 +330,6 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .sistemas svg { width: 1.5em; height: 1.5em; fill: currentColor; flex: none; } .sistemas [value='windows'] + span svg { width: 1.26em; height: 1.26em; }
 .sistemas input:checked + span { color: var(--f); } @media (hover: hover) { .sistemas label:hover span { color: var(--f); } } .sistemas input:checked + span { border-color: var(--ponto-claro); }
 .sistemas input:focus-visible + span { outline: 2px solid var(--ponto-claro); outline-offset: 6px; border-radius: 4px; }
-.baixar-quando { margin-top: 26px; font-size: clamp(17px, 1.4vw, 21px); color: var(--f2); max-width: 44em; } .baixar-quando a { color: var(--f); }
-@media (min-width: 861px), (min-width: 600px) and (orientation: landscape) { .baixar-quando { max-width: min(44em, 100% - 158px - 11vw); } } /* a Pasta fica em pé no terminal, à direita */ .saiu .baixar-quando { display: none; }
 .sistema { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: 40px 6vw; margin-top: clamp(26px, 4vh, 44px); align-items: start; } .sistema[hidden] { display: none; }
 .arquivos { list-style: none; } .arquivos li { border-bottom: 1px solid var(--linha); }
 .baixa { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 20px; padding: 16px 0 17px; text-decoration: none; line-height: 1.35; }
@@ -340,14 +338,14 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .arquivos li:first-child .baixa[href]::after { background: var(--f); color: var(--papel); } @media (hover: hover) { .baixa[href]:hover::after { background: var(--f); color: var(--papel); } }
 .passos { margin: 26px 0 0; padding: 0; list-style: none; counter-reset: p; font-size: clamp(16px, 1.25vw, 19px); line-height: 1.45; } .passos li { counter-increment: p; position: relative; padding: 0 0 14px 1.9em; } .passos li::before { content: counter(p); position: absolute; left: 0; font-weight: 640; font-variant-numeric: tabular-nums; }
 .passos b, .baixar-nota b { font-weight: 620; }
-.baixar-nota { margin-top: 16px; font-size: 16px; color: var(--f2); } .baixar-nota a { color: var(--f); } .baixa-solta:not([href]) { color: inherit; }
+.baixar-nota { margin-top: 16px; font-size: 16px; color: var(--f2); } .baixar-nota a { color: var(--f); }
 .telas-dele { position: relative; } .telas-dele img { display: block; max-width: 100%; height: auto; box-shadow: 0 22px 60px rgba(22, 22, 20, 0.22); }
 .telas-dele img + img { position: relative; margin-left: auto; margin-top: -30%; }
 [data-sistema='windows'] .telas-dele img { width: min(495px, 78%); border-radius: 8px; }
 .arquivos.opcoes li, .arquivos.menor li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 20px; } .opcoes label { position: relative; display: block; padding: 15px 0 16px 26px; cursor: pointer; } .opcoes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .opcao { display: grid; gap: 2px; line-height: 1.35; color: var(--f2); } .opcao b { font-size: clamp(18px, 1.5vw, 23px); font-weight: 600; letter-spacing: -0.014em; transition: color 0.2s; } .opcao span { font-size: 16px; } .opcao small { font: 400 13.5px/1.5 var(--mono); overflow-wrap: anywhere; } .menor .opcao b, .opcoes input:checked + .opcao b { color: var(--f); } @media (hover: hover) { .opcoes label:hover b { color: var(--f); } }
 .opcoes label::before { content: ''; position: absolute; left: 0; top: calc(15px + clamp(18px, 1.5vw, 23px) * 0.675 - 5px); width: 10px; height: 10px; border-radius: 50%; background: var(--ponto-claro); transform: scale(0); transition: transform 0.25s var(--chega); } .opcoes label:has(:checked)::before { transform: none; } .opcoes label:has(:focus-visible) { outline: 2px solid var(--ponto-claro); outline-offset: 2px; border-radius: 4px; }
-.baixa-ja { padding: 11px 20px; border: 1.5px solid var(--f); border-radius: 999px; font-weight: 560; text-decoration: none; transition: background-color 0.15s, color 0.15s; } .baixa-ja:not([href]) { display: none; } .opcoes li:has(:checked) .baixa-ja { background: var(--f); color: var(--papel); } @media (hover: hover) { .baixa-ja:hover { background: var(--f); color: var(--papel); } }
+.baixa-ja { padding: 11px 20px; border: 1.5px solid var(--f); border-radius: 999px; font-weight: 560; text-decoration: none; transition: background-color 0.15s, color 0.15s; } .opcoes li:has(:checked) .baixa-ja { background: var(--f); color: var(--papel); } @media (hover: hover) { .baixa-ja:hover { background: var(--f); color: var(--papel); } }
 .passos-primeiro { margin-top: 10px; font-size: clamp(18px, 1.5vw, 23px); } .por-arquivo { margin-top: 26px; font-size: 16px; line-height: 1.45; color: var(--f2); } .por-arquivo p + p { margin-top: 12px; } .por-arquivo b { font-weight: 620; } .arquivos.menor { margin: 6px 0 16px; } .menor li { min-height: 66px; } .menor .opcao b { font-size: 17px; }
 /* a janela do terminal, com o comando em cima e o que ele escreve embaixo */
 .cola { display: none; position: relative; padding-bottom: clamp(60px, 15vw, 250px); } .cola.mostra { display: block; } .cola.so-comando { padding-bottom: 0; }
@@ -358,7 +356,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .saida { padding: 20px 30px 30px; color: #a8a59c; font-size: clamp(13.5px, 1.02vw, 15.5px); line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; } .saida .ln { display: flex; justify-content: space-between; gap: 12px; max-width: 46ch; } .saida em { font-style: normal; } .saida i { font-style: normal; color: #34c27f; } .saida .ultima { color: #f4f2ee; }
 .cola img { position: absolute; right: 0; bottom: 0; width: min(520px, 66%); height: auto; border-radius: 10px; box-shadow: 0 22px 60px rgba(22, 22, 20, 0.28); }
 .falta, .escrevendo .ln:not(.saiu) { visibility: hidden; } .cola img { transition: opacity 0.5s, transform 0.7s var(--chega); } .escrevendo img:not(.saiu) { opacity: 0; transform: translateY(34px); }
-.baixar-celular { display: none; } .no-celular .baixar-celular { display: block; margin-top: 18px; font-size: 18px; } .no-celular .baixar-celular .botao { display: flex; width: max-content; margin-top: 18px; } .no-celular .baixar-quando { font-size: 16px; } .no-celular .baixar-quando span { display: none; }
+.baixar-celular { display: none; } .no-celular .baixar-celular { display: block; margin-top: 18px; font-size: 18px; } .no-celular .baixar-celular .botao { display: flex; width: max-content; margin-top: 18px; }
 /* ------------------------------------------------------------ mascotes */
 #mascotes .mundo { transform-origin: 0 0; z-index: 1; }
 .masc-codigo { position: absolute; width: max-content; font: 500 var(--mf)/var(--ml) var(--mono); font-variant-ligatures: none; white-space: pre; color: var(--f); }

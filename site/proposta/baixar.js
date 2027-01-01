@@ -1,13 +1,7 @@
-// A parte de baixar. Troque para true quando a etiqueta v1.0.0 estiver no ar com os instaladores:
-// até lá, os arquivos aparecem sem link, para ninguém cair numa página que não existe.
-const SAIU = false;
-
+// A parte de baixar: o sistema de quem visita vem primeiro e o terminal mostra a instalação.
 {
   const sec = document.getElementById('baixar');
   const lista = sec.querySelector('.sistemas');
-  const saiu = SAIU || new URLSearchParams(location.search).has('saiu');
-  sec.classList.toggle('saiu', saiu);
-  if (saiu) for (const a of sec.querySelectorAll('[data-arquivo]')) a.href = a.dataset.arquivo;
 
   // o sistema de quem visita vem primeiro
   const onde = `${navigator.userAgentData?.platform || ''} ${navigator.platform || ''} ${navigator.userAgent}`;
