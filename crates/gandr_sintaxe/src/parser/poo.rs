@@ -1193,7 +1193,11 @@ impl<'a> Parser<'a> {
         } else {
             self.corpo_funcao()?
         };
-        if tipo_metodo == TipoMetodo::Operador && nome == "operador -" && params.is_empty() {
+        // sem parâmetros (fora o `isto`) é o menos de um valor só: `-p`
+        if tipo_metodo == TipoMetodo::Operador
+            && nome == "operador -"
+            && params.len() == usize::from(!estatico)
+        {
             nome = "operador neg".to_string();
         }
         if sem_corpo && !abstrato && tipo != TipoClasse::Interface {

@@ -1,0 +1,15 @@
+// `operador -()`, sem parâmetro, é o sinal na frente do objeto
+classe Vetor2 {
+    x: real;
+    y: real;
+    construtor(x: real, y: real) { isto.x = x; isto.y = y; }
+    operador -(): Vetor2 { retorna novo Vetor2(-isto.x, -isto.y); }
+    operador -(o: Vetor2): Vetor2 { retorna novo Vetor2(isto.x - o.x, isto.y - o.y); }
+    paraTexto(): texto { retorna "(${isto.x}, ${isto.y})"; }
+}
+var a = novo Vetor2(1, -2);
+escreva(-a, a - -a, -(-a), -a - a);
+funcao oposto(v) { retorna -v; }
+escreva(oposto(a), oposto(3), oposto(2.5));
+classe Caixa { n: inteiro = 1; }
+tente { escreva(oposto(novo Caixa())); } pegue (erro) { escreva(erro); }
