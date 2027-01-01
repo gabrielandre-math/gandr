@@ -29,6 +29,6 @@
 
 ## Baixar
 
-A parte `#baixar` leva aos instaladores que o fluxo `binarios.yml` põe no lançamento da `v1.0.0`. Numa versão nova, espere o lançamento estar no ar, troque os endereços, os nomes e os tamanhos em `index.html` e publique de novo.
+A parte `#baixar` leva aos instaladores que o fluxo `binarios.yml` põe no lançamento da `v1.0.1`. Numa versão nova, espere o lançamento estar no ar, troque os endereços, os nomes e os tamanhos em `index.html` e publique de novo.
 
 Os tamanhos são os dos arquivos do lançamento, em MB de um milhão de bytes, arredondados. As telas do Windows vêm do teste do instalador. A saída nas janelas de terminal foi gravada em instalações de verdade no Ubuntu 24.04, no Fedora 45 e no macOS, com as linhas principais. O comando do Mac roda o `instalar.sh` da raiz. As logos (`marcas/windows.svg`, `mac.svg` e `linux.svg`) são as do Simple Icons, sem mudança: a do Windows é da versão 11.15.0, a última que tinha a marca.
