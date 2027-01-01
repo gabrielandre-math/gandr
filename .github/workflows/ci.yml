@@ -18,12 +18,23 @@ jobs:
           rustup update stable
           rustup default stable
           rustup component add rustfmt clippy
+      # a tradução para Java vale a partir do 17
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
       - name: Formatação
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Testes e conformidade
         run: cargo test --workspace
+      # as traduções também valem no Python mais antigo prometido
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.8'
+      - name: Traduções no Python 3.8
+        run: cargo test -p gandr_cli --test tradutores traducoes_dos_programas
       - name: Testes no Gerenciador de Testes do VS Code
         run: cargo build -q -p gandr_cli --bin gandr && node editores/vscode/lib/testes.teste.js
       - name: Todo código do repositório com `;` no fim das instruções

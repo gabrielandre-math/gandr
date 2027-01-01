@@ -15,7 +15,32 @@ import time as _time
 import unicodedata as _unicodedata
 from decimal import Decimal as _Decimal
 
-sys.setrecursionlimit(20000)
+
+def _niveis_de_chamada():
+    """Quantas chamadas cabem, uma dentro da outra.
+
+    Até o Python 3.10 cada chamada gasta a pilha do sistema, e passar do fim dela
+    derruba o interpretador em vez de dar o erro que o programa pode pegar. No
+    Linux a pilha pode crescer; no macOS e no Windows o limite é que diminui.
+    """
+    if sys.version_info >= (3, 11):
+        return 20000
+    if sys.platform == "win32":
+        return 1000
+    if sys.platform.startswith("linux"):
+        import resource
+
+        pilha = 64 * 1024 * 1024
+        atual, maximo = resource.getrlimit(resource.RLIMIT_STACK)
+        if atual != resource.RLIM_INFINITY and atual < pilha:
+            if maximo != resource.RLIM_INFINITY and maximo < pilha:
+                return 3000
+            resource.setrlimit(resource.RLIMIT_STACK, (pilha, maximo))
+        return 20000
+    return 3000
+
+
+sys.setrecursionlimit(_niveis_de_chamada())
 
 
 class _Ausente:

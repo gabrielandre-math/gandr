@@ -1,4 +1,4 @@
-// Apoio da tradução do Gandr para Java (Java 21 ou mais novo).
+// Apoio da tradução do Gandr para Java (Java 17 ou mais novo).
 //
 // O programa traduzido usa os tipos e as coleções do próprio Java (long,
 // double, String, List, Map, Set). Este arquivo guarda só o que o Java não
@@ -17311,6 +17311,22 @@ final class Gerador<T> implements Iterador<T>, Iteravel<T> {
         this.corpo = corpo;
     }
 
+    /**
+     * A linha de execução do corpo: virtual a partir do Java 21, para caberem
+     * muitos geradores abertos, e comum antes dele. `Thread.ofVirtual` é
+     * procurado ao rodar porque o Java 17 não compila a chamada direta.
+     */
+    private static Thread linha(Runnable corpo) {
+        try {
+            Object fabrica = Thread.class.getMethod("ofVirtual").invoke(null);
+            return (Thread) Class.forName("java.lang.Thread$Builder").getMethod("unstarted", Runnable.class).invoke(fabrica, corpo);
+        } catch (ReflectiveOperationException semVirtual) {
+            Thread comum = new Thread(corpo);
+            comum.setDaemon(true);
+            return comum;
+        }
+    }
+
     private void pedir() {
         if (fim || espiado != null) {
             return;
@@ -17319,7 +17335,7 @@ final class Gerador<T> implements Iterador<T>, Iteravel<T> {
             iniciado = true;
             Saida<T> s = saida;
             Corpo<T> c = corpo;
-            Thread fio = Thread.ofVirtual().unstarted(() -> {
+            Thread fio = linha(() -> {
                 try {
                     s.esperar();
                     c.rodar(s);

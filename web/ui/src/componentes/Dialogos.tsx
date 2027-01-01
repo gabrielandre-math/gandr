@@ -272,7 +272,7 @@ function DialogoCompartilhar() {
 
 // ----- tradução ---------------------------------------------------------------------------
 
-const LINGUAGENS = [{ valor: 'python', rotulo: 'Python 3' }, { valor: 'javascript', rotulo: 'JavaScript' }, { valor: 'java', rotulo: 'Java 21' }];
+const LINGUAGENS = [{ valor: 'python', rotulo: 'Python 3' }, { valor: 'javascript', rotulo: 'JavaScript' }, { valor: 'java', rotulo: 'Java 17' }];
 
 function DialogoTraducao() {
   const aberta = useEstado((s) => s.dialogo?.tipo === 'traducao');

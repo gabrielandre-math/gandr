@@ -1,6 +1,6 @@
 # Tradução para Python, JavaScript e Java
 
-`gandr traduzir` converte um programa Gandr em Python 3, em JavaScript (ES2020, para Node e navegador) ou em Java (17 ou mais novo). A ideia é o aluno ver o mesmo algoritmo escrito na linguagem que vai encontrar depois da disciplina, com a mesma saída.
+`gandr traduzir` converte um programa Gandr em Python (3.8 ou mais novo), em JavaScript (ES2020, para Node e navegador) ou em Java (17 ou mais novo). A ideia é o aluno ver o mesmo algoritmo escrito na linguagem que vai encontrar depois da disciplina, com a mesma saída.
 
 ```
 gandr traduzir programa.gandr --para python                 # grava em programa.py, ao lado
@@ -85,7 +85,7 @@ Os nomes com acento continuam iguais nos arquivos traduzidos (`media`, `Termôme
 | `escolha` com valores, faixas, registros e variantes | cadeia de `if` com `instanceof` e os campos tirados do registro |
 | funções, parâmetros padrão, nomeados e variádicos | métodos `static`; a chamada recebe os argumentos na ordem dos parâmetros, com o valor padrão no lugar do que faltou; o variádico vira `List` |
 | argumentos espalhados `f(...v)` | uma cópia da lista vai no lugar do variádico (`new ArrayList<>(v)`); para as funções da biblioteca, um vetor (`v.toArray(...)`) |
-| gerador com `produzir` | `return new Gerador<>(_saida -> { ... _saida.produzir(x); ... })`: o corpo roda numa linha de execução virtual (Java 21) que entrega um item por pedido; erros voltam para quem pediu; o parâmetro que o corpo muda ganha uma cópia (`nAqui`) |
+| gerador com `produzir` | `return new Gerador<>(_saida -> { ... _saida.produzir(x); ... })`: o corpo roda numa linha de execução própria (virtual a partir do Java 21) que entrega um item por pedido; erros voltam para quem pediu; o parâmetro que o corpo muda ganha uma cópia (`nAqui`) |
 | funções anônimas e closures | lambdas (`Function`, `BiFunction`, `Supplier`... e `Funcao3`, `Funcao4` do apoio) |
 | `memorizar` | a função guarda os resultados num `HashMap` |
 | vetores, dicionários, conjuntos, tuplas | `ArrayList`, `LinkedHashMap`, `LinkedHashSet` (a ordem de inserção continua), `Tupla2`... `Tupla6` |
@@ -161,7 +161,7 @@ A tradução procura dar a mesma saída do Gandr, mas algumas diferenças são d
 - **Números aleatórios.** O gerador do apoio é próprio e reproduzível com a mesma semente, mas não dá a mesma sequência do Gandr.
 - **Grafemas.** Os textos contam grafemas, como no Gandr. As regras do apoio cobrem acentos combinados, emoji com tom de pele, sequências com junção e bandeiras, mas não a tabela Unicode inteira. No Java, `caractere` vira `char`, que guarda uma unidade UTF-16: um emoji não cabe num `char`, então percorrer um texto com emoji caractere a caractere dá pedaços do emoji. `texto.tamanho()` continua contando grafemas, pelo apoio.
 - **Regex.** As expressões passam para o motor da linguagem de destino, com `\w` e `\b` valendo para letras acentuadas e posições contadas em grafemas. Recursos que só um dos motores tem podem se comportar diferente.
-- **Pilha.** A recursão muito profunda estoura antes no Python (limite de chamadas), no Node e no Java (pilha da JVM, que cresce com `java -Xss64m`) do que no Gandr; o erro vira `ErroDeEstouroDePilha` no `pegue`.
+- **Pilha.** A recursão muito profunda estoura antes no Python (limite de chamadas), no Node e no Java (pilha da JVM, que cresce com `java -Xss64m`) do que no Gandr; o erro vira `ErroDeEstouroDePilha` no `pegue`. No Python 3.10 e nos anteriores o limite é de mil chamadas no Windows e de três mil no macOS.
 - **Entrada.** No JavaScript, `leia` lê a entrada padrão de forma síncrona no Node; no navegador, usa `prompt`.
 
 ## Lado a lado
@@ -303,15 +303,15 @@ Os quatro imprimem:
 
 O teste `crates/gandr_cli/tests/tradutores.rs` traduz os programas de `conformidade/` que não têm erro esperado, roda cada um com `python3` e com `node` (com a `.entrada` do programa, quando houver) e compara com a `.saida`. O teste `traducoes_para_java` faz o mesmo com `javac` e `java`: compila o `Gandr.java` uma vez, compila cada programa contra ele e roda com `LANG=C.UTF-8`, até oito programas ao mesmo tempo. Sem `python3`, `node` ou `javac` no sistema, aquela parte é pulada com um aviso. O teste falha se menos de 98% dos programas traduzidos (99% no Java) derem a mesma saída. `GANDR_TRADUCAO_FILTRO=parte_do_nome` roda só os programas cujo caminho contém o texto.
 
-Resultado atual, dos 443 programas sem erro esperado (o Python e o JavaScript ainda contam 442, antes de `27_biblioteca/formatos_casos_limite`, que dá E4002 nos dois):
+Resultado atual, dos 465 programas sem erro esperado:
 
 | Destino | Traduzidos | Mesma saída | Percentual |
 |---|---|---|---|
-| Python 3 | 317 | 316 | 99,7% |
-| JavaScript (Node) | 317 | 316 | 99,7% |
-| Java 21 | 412 | 411 | 99,8% |
+| Python (3.8 e 3.14) | 342 | 341 | 99,7% |
+| JavaScript (Node) | 342 | 341 | 99,7% |
+| Java (17) | 434 | 431 | 99,3% |
 
-O programa que falha no Python e no JavaScript é `25_maquina/visibilidade.gandr`: ele acessa um campo privado por um valor `qualquer` e espera o erro de execução do Gandr, que o código traduzido não confere (veja "Visibilidade" acima). No Java ele dá a mesma saída do Gandr, porque o acesso por `qualquer` passa pelo apoio, que confere a visibilidade. O que falha no Java é `27_biblioteca/grafemas.gandr`, que percorre um texto com emoji caractere a caractere (veja "Grafemas" acima).
+O programa que falha no Python e no JavaScript é `25_maquina/visibilidade.gandr`: ele acessa um campo privado por um valor `qualquer` e espera o erro de execução do Gandr, que o código traduzido não confere (veja "Visibilidade" acima). No Java ele dá a mesma saída do Gandr, porque o acesso por `qualquer` passa pelo apoio, que confere a visibilidade. Os três que falham no Java contam ou percorrem textos com emoji e letras compostas (`27_biblioteca/grafemas.gandr`, `27_biblioteca/regex_textos.gandr` e `45_ordem_das_contas/letras_como_se_leem.gandr`; veja "Grafemas" acima).
 
 O Java traduz mais programas que os outros dois porque leva junto os módulos `estruturas` e `algoritmos`: os programas de `31_estruturas` e `32_algoritmos` que só usam as classes passam todos.
 
