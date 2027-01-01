@@ -64,6 +64,7 @@ w.Range.prototype.getBoundingClientRect = () => ({ top: 0, left: 0, right: 0, bo
 w.Element.prototype.scrollIntoView = nada;
 w.Element.prototype.scrollTo = nada;
 w.scrollTo = nada;
+w.TextDecoder = TextDecoder;
 w.fetch = async () => new w.Response('', { status: 404 });
 w.Worker = class {
   constructor() {
@@ -80,6 +81,35 @@ const visao = () => { const c = d.querySelector('.cm-content'); return (c.cmTile
 const texto = () => visao().state.doc.toString();
 const tecla = (el, o) => el.dispatchEvent(new w.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...o }));
 const codigo = 'var a = 1;\nescreva(a);\n';
+
+// ----- o arquivo aberto do computador --------------------------------------------------------
+{
+  const abas = () => [...d.querySelectorAll('.abas-trilho [role=tab]')].map((a) => a.textContent.trim() + (a.querySelector('.marca-principal') ? ' (principal)' : ''));
+  let escolhido = null;
+  w.HTMLInputElement.prototype.click = function () {
+    if (this.type !== 'file') return;
+    Object.defineProperty(this, 'files', { value: [escolhido] });
+    this.onchange();
+  };
+  const abrir = async (nome, conteudo) => {
+    escolhido = { name: nome, arrayBuffer: async () => new TextEncoder().encode(conteudo) };
+    tecla(d.body, { key: 'k', code: 'KeyK', ctrlKey: true });
+    await espera(300);
+    [...d.querySelectorAll('[cmdk-item]')].find((i) => /Abrir arquivo do computador/.test(i.textContent))?.click();
+    await espera(500);
+    return d.querySelector('[data-sonner-toast]')?.textContent || '';
+  };
+  // na primeira visita o projeto só tem o exemplo de boas-vindas
+  await abrir('media.gandr', 'escreva(7);\n');
+  confere(abas().join() === 'programa.gandr,media.gandr (principal)', 'na primeira visita, Executar passa a rodar o arquivo que a pessoa abriu', abas());
+  confere(texto() === 'escreva(7);\n', 'o arquivo aberto aparece no editor', texto());
+  // com um programa da pessoa no projeto, o principal fica e o aviso diz qual é
+  const dito = await abrir('ajuda.gandr', 'escreva(8);\n');
+  confere(abas().join() === 'programa.gandr,media.gandr (principal),ajuda.gandr', 'num projeto em uso o arquivo principal não muda', abas());
+  confere(/Executar continua rodando media\.gandr/.test(dito), 'e o aviso diz qual arquivo o Executar roda', dito);
+  await abrir('dados.csv', 'a,b\n1,2\n');
+  confere(abas()[1] === 'media.gandr (principal)', 'um arquivo de dados não vira o principal', abas());
+}
 
 // ----- a janela que estreita monta o editor de novo, com o mesmo texto -----------------------
 {

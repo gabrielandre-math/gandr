@@ -212,10 +212,13 @@ arquivo só em `gandr.codigo`, vira o primeiro projeto na primeira visita.
   no nome também renomeia. Renomear não muda os `importar` que usam o nome
   antigo.
 - **Arquivo principal.** Executar e Passo a passo rodam o arquivo principal
-  (marcado com ★ quando há mais de um arquivo). A verificação enquanto se digita
-  olha o arquivo aberto e os que ele importa; erros de outros arquivos aparecem
-  na lista de problemas com o nome do arquivo, e clicar neles abre a aba certa.
-  O passo a passo troca de aba quando a execução entra em outro arquivo.
+  (marcado com ★ quando há mais de um arquivo). Um programa aberto do computador
+  vira o principal quando o projeto só tem o exemplo de boas-vindas ou um arquivo
+  em branco; nos outros casos o principal fica, e o aviso diz qual é. A
+  verificação enquanto se digita olha o arquivo aberto e os que ele importa;
+  erros de outros arquivos aparecem na lista de problemas com o nome do arquivo,
+  e clicar neles abre a aba certa. O passo a passo troca de aba quando a execução
+  entra em outro arquivo.
 - **Importar.** `importar { dobro } de "util/contas"` procura `util/contas.gandr`
   a partir da pasta do arquivo que importa, como na linha de comando. O
   WebAssembly recebe o projeto inteiro em JSON

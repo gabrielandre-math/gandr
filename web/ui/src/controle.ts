@@ -2424,7 +2424,10 @@ export async function abrirArquivoDoComputador() {
   try {
     if (exercicioAtual) fecharExercicio(true);
     const g = await paraGandr(f.name, await lerArquivo(f));
-    if (g && (await adicionarAoProjeto(g.nome, g.texto))) aviso(g.aviso, 5000);
+    if (!g || !(await adicionarAoProjeto(g.nome, g.texto))) return;
+    const roda = GP().ehDados(projeto.ativo) || projeto.ativo === projeto.principal;
+    if (roda) aviso(g.aviso, 5000);
+    else aviso(`${g.aviso.replace(/\.$/, '')}. Executar continua rodando ${projeto.principal}; para rodar este, abra o menu da aba e escolha Definir como principal.`, 8000);
   } catch (e) {
     aviso(`Não foi possível abrir: ${(e as Error).message}`);
   }
@@ -2481,16 +2484,22 @@ async function abrirDoSistema() {
   }
 }
 
+/** O programa de boas-vindas, ou um arquivo novo em que ninguém escreveu. */
+const intocado = (a: Arquivo | null | undefined) => !a || !a.texto.trim() || a.texto === BOAS_VINDAS || a.texto === nivelInicial();
+
 async function adicionarAoProjeto(nome: string, texto: string) {
   const v = GP().validarNomeArquivo(nome, []);
   const n = v.nome || 'aberto.gandr';
   guardarEstadoAba();
+  // na primeira visita o projeto só tem o exemplo: Executar tem que rodar o programa que a pessoa abriu
+  const assume = !GP().ehDados(n) && !ehArquivoDeTeste(n) && intocado(GP().acharArquivo(projeto, projeto.principal));
   const existente = GP().acharArquivo(projeto, n);
   if (existente) {
     if (!(await confirmar('Substituir arquivo', `O projeto já tem um arquivo ${n}. Substituir o conteúdo dele?`, 'Substituir'))) return false;
     existente.texto = texto;
     projeto.ativo = n;
   } else GP().criarArquivo(projeto, n, texto);
+  if (assume) projeto.principal = n;
   delete projeto.temporario;
   estados.delete(n);
   definir({ visao: 'codigo' });
