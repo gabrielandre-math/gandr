@@ -6,6 +6,13 @@
 <script>if (/(^#|&)p=/.test(location.hash) || /[?&](exercicio|atividade)=/.test(location.search)) location.replace('editor/' + location.search + location.hash);</script>
 <title>Gandr: linguagem de programação em português</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- com o celular deitado, a página é desenhada como no computador e o navegador reduz tudo junto: a versão em pé não cabe em 300 px de altura -->
+<script>(() => {
+  const tela = document.querySelector('meta[name="viewport"]'), emPe = tela.content, virada = matchMedia('(orientation: landscape)');
+  const deitado = () => (screen.orientation ? screen.orientation.type.startsWith('landscape') : virada.matches) && Math.min(screen.width, screen.height) < 500 && matchMedia('(pointer: coarse)').matches;
+  const ajustar = () => { tela.content = deitado() ? 'width=1200' : emPe; };
+  ajustar(); virada.addEventListener?.('change', ajustar); screen.orientation?.addEventListener?.('change', ajustar);
+})();</script>
 <meta name="description" content="Uma linguagem de programação em português, feita pras aulas de algoritmos e POO. É de graça e roda no navegador." />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="pt_BR" />
@@ -15,6 +22,8 @@
 <meta property="og:image" content="https://gabrielandre-math.github.io/gandr/cartao.jpg" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="theme-color" content="#0c0c0b" />
+<!-- as cores de cada parte já são as certas: sem este aviso, o navegador do celular no modo escuro pinta por cima delas -->
+<meta name="color-scheme" content="dark light" />
 <link rel="canonical" href="https://gabrielandre-math.github.io/gandr/" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
