@@ -194,7 +194,7 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .no-quarto .assiste-linha { margin-bottom: 0.4em; }
 
 /* recursão: o código de um lado e os andares do outro, da ponta de cima até a de baixo */
-.em-pe { display: grid; grid-template-columns: minmax(0, 40fr) minmax(0, 56fr); gap: 4vw; padding: 0 var(--lado) 40px; align-items: center; }
+.em-pe { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 40fr) minmax(0, 56fr); gap: 4vw; padding: 0 var(--lado) 40px; align-items: center; }
 .em-pe .assiste-cena { position: relative; height: 100%; width: calc(100% + 0.35 * var(--lado)); } .em-pe .assiste-fala { display: grid; gap: clamp(24px, 4.4vh, 46px); }
 .em-pe .assiste-frase { font-size: clamp(18px, min(1.7vw, 3vh), 28px); min-height: 3.6em; }
 @media (min-width: 861px), (min-width: 600px) and (orientation: landscape) { .em-pe h2 { font-size: clamp(27px, min(3.5vw, 5.8vh), 54px); } .em-pe .assiste-codigo { font-size: clamp(13px, min(1.42vw, 2.5vh), 23px); } } /* em janela baixa o título encostava na logo */
@@ -477,15 +477,28 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
   .barra { gap: 12px; } .barra button { min-width: 38px; padding: 0 5px; } .barra-frase { font-size: 15px; }
   .janela-linha { grid-template-columns: minmax(0, 1fr); gap: 14px; } .copiar { width: 100%; }
 }
+@media (min-width: 600px) and (max-width: 720px) and (orientation: landscape) { .barra-vel button:not([aria-pressed='true']) { display: none; } .barra-vel [aria-pressed='true'] { text-decoration: none; } }
 @media (min-width: 600px) and (orientation: landscape) and (max-height: 470px) {
-  .em-pe { padding: 58px var(--lado) 70px; } .cena .em-pe h2 { font-size: 21px; } .em-pe .assiste-fala { gap: 10px; } .em-pe .assiste-codigo { font-size: 12px; line-height: 1.5; } .cena .em-pe .assiste-frase { font-size: 16px; }
+  /* a árvore e o grafo também ficam ao lado do texto: embaixo ou em cima dele, o desenho saía cortado */
+  .no-alto .assiste-cena, .panorama .assiste-cena { position: absolute; inset: 58px auto auto 43vw; width: 55vw; height: calc(100% - 58px - 70px); margin: 0; }
+  .no-alto .assiste-fala, .panorama .assiste-fala { position: absolute; left: var(--lado); right: auto; top: 62px; bottom: 74px; width: calc(41vw - var(--lado)); display: grid; grid-template: none; grid-auto-rows: auto; align-content: center; align-items: start; gap: 12px; }
+  .no-alto .assiste-fala > * { grid-area: auto; } .cena :is(.em-pe, .no-alto, .panorama) h2 { max-width: none; font-size: clamp(21px, min(2.4vw, 5.6vh), 30px); } .cena :is(.em-pe, .no-alto, .panorama) .assiste-frase { font-size: clamp(16px, min(1.8vw, 4.6vh), 24px); }
+  .em-pe { padding: 58px var(--lado) 70px; } .em-pe .assiste-fala { gap: 10px; } .em-pe .assiste-codigo { font-size: max(12px, min(1.42vw, 3.4vh)); line-height: 1.5; }
   .sua { padding: 62px var(--lado) 14px; row-gap: 10px; } .sua-nomes label { min-height: 36px; font-size: 16px; } .sua-lado, .sua-palco { gap: 10px; }
   .tempo-texto h2 + p { font-size: 15px; line-height: 1.35; margin-top: 0.5em; }
 }
+/* zoom de 200% num notebook pequeno: sobram uns 320 px de altura, e o alto da página encolhe junto com os títulos */
 @media (min-width: 600px) and (orientation: landscape) and (max-height: 400px) {
-  .em-pe { padding-top: 46px; } .cena .em-pe h2 { font-size: 18px; } .em-pe .assiste-fala { gap: 6px; } .em-pe .assiste-codigo { font-size: 11px; line-height: 1.4; }
-  .sua { padding-top: 54px; row-gap: 6px; } .cena .sua h2 { font-size: 20px; } .sua-nomes label { min-height: 31px; }
-  #uso, #mesa { height: 62%; }
+  .topo { padding-block: 2px; } .topo .botao { min-height: 36px; padding: 0 16px; font-size: 14px; } .topo-logo { width: 72px; } .barra { height: 62px; padding-bottom: 2px; }
+  .cena h2, .cena :is(.em-pe, .no-alto, .panorama, .sua) h2, .cena .falas-uso .fala, .cena .tempo-texto h2 { font-size: 18px; }
+  .falas, .masc-falas, .cabeca, #erro .cabeca, .masc-fim { top: 50px; } .cabeca { align-items: flex-start; } .cabeca p, .masc-fim p, .tempo-texto h2 + p { font-size: 13px; line-height: 1.3; }
+  .no-alto .assiste-cena, .panorama .assiste-cena { top: 50px; height: calc(100% - 50px - 60px); } .no-alto .assiste-fala, .panorama .assiste-fala { top: 50px; bottom: 60px; gap: 6px; }
+  .em-pe { grid-template-columns: minmax(0, 52fr) minmax(0, 46fr); padding: 50px var(--lado) 60px; } .em-pe h2 { max-width: none; text-wrap: wrap; } .em-pe .assiste-fala { gap: 5px; } .em-pe .assiste-codigo { font-size: 11px; line-height: 1.4; }
+  .sua { padding-top: 50px; row-gap: 6px; } .sua h2 span { display: inline; } .sua-nomes label { min-height: 29px; }
+  .masc-fim { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 24px; } .masc-fim h2 { max-width: none; } .masc-fim p { grid-column: 1; } .masc-fim .botao { grid-area: 1 / 2 / span 2 / auto; align-self: start; min-height: 40px; }
+  .masc-nome { gap: 0; } .masc-nome input { font-size: 32px; border-bottom-width: 2px; } .masc-ideias button { min-height: 36px; font-size: 16px; }
+  .erro-codigo { top: 31%; } .erro-pe { bottom: 14px; } .erro-pe p { font-size: 16px; } .cena .tempo-texto h2 { font-size: min(18px, 2.65vw); }
+  #uso, #mesa { height: 57%; } #turma .fala { max-width: calc(50vw + 58vh - var(--lado) - 126px); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } }
 

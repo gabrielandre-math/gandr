@@ -11,6 +11,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const emPe = matchMedia('(max-width: 599px), (max-width: 860px) and (orientation: portrait)'), estreita = () => emPe.matches; // a mesma conta do estilo.css: uma janela baixa usa o arranjo de computador, mesmo estreita
+const aoLado = matchMedia('(min-width: 600px) and (orientation: landscape) and (max-height: 470px)'), JUSTO = { topo: 8, base: 8 }; // em janela baixa o desenho tem um lado só para ele, também como no estilo.css
 const SAFARI = /AppleWebKit/.test(navigator.userAgent) && !/Chrom|Edg/.test(navigator.userAgent);
 const VERDE = '#34c27f', VERDE_ESCURO = '#1f9e66', CORAL = '#f2806f';
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -715,9 +716,9 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
 {
   const pegar = (id, s) => { const sec = $(id), tl = linhaDoTempo(sec), de = 0.1, ate = tl.duration() - 0.15; ritmo(tl, [[[de, 0.2], [ate, s, true], [tl.duration(), 0.4]]]); return { sec, el: $('.assiste', sec), faixa: { tl, de: () => de, ate: () => ate } }; };
   const r = pegar('#recursao', 13);
-  assistir(r.sec, r.el, 'fatorial', { ...r.faixa, aumento: reduzir(), margens: (w, h) => (estreita() ? { topo: -4, base: -6 } : { topo: h * 0.11, base: h * 0.06 + 60 }), fala: (evs) => [evs.findIndex((e) => /fatorial\(4\) chama fatorial\(3\)/.test(e.frase[0])), Infinity] });
+  assistir(r.sec, r.el, 'fatorial', { ...r.faixa, aumento: reduzir(), margens: (w, h) => (estreita() ? { topo: -4, base: -6 } : aoLado.matches ? JUSTO : { topo: h * 0.11, base: h * 0.06 + 60 }), fala: (evs) => [evs.findIndex((e) => /fatorial\(4\) chama fatorial\(3\)/.test(e.frase[0])), Infinity] });
   const a = pegar('#arvore', 14);
-  assistir(a.sec, a.el, 'arvore', { ...a.faixa, comeca: (e) => e.tipo !== 'nasce', aumento: reduzir(), margens: (w, h) => (estreita() ? entreOsTextos(a.el, 14) : { topo: h * 0.08, base: h * 0.3 + 40 }), fala: (evs) => [evs.findIndex((e) => /^60 é menor que 50/.test(e.frase[0])), Infinity] });
+  assistir(a.sec, a.el, 'arvore', { ...a.faixa, comeca: (e) => e.tipo !== 'nasce', aumento: reduzir(), margens: (w, h) => (estreita() ? entreOsTextos(a.el, 14) : aoLado.matches ? JUSTO : { topo: h * 0.08, base: h * 0.3 + 40 }), fala: (evs) => [evs.findIndex((e) => /^60 é menor que 50/.test(e.frase[0])), Infinity] });
   const g = pegar('#grafo', 28);
   assistir(g.sec, g.el, 'grafo', { ...g.faixa, comeca: (e) => e.linha >= 12, esconder: ['visitados', 'lugar', 'vizinho'], emPe: true, aumento: reduzir(0.85), margens: () => (estreita() ? { topo: 6, base: 4 } : { topo: 6, base: 6 }) });
 }
@@ -740,8 +741,8 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   const vels = $$('[data-vel]', barra);
   const mudar = (v) => { vel = v; for (const o of vels) o.setAttribute('aria-pressed', +o.dataset.vel === v); };
   mudar(vel);
-  // no celular aparece só a velocidade de agora, e o toque passa para a próxima
-  vels.forEach((b, i) => b.addEventListener('click', () => mudar(+(estreita() ? vels[(i + 1) % vels.length] : b).dataset.vel)));
+  // onde só cabe a velocidade de agora, o toque passa para a próxima
+  vels.forEach((b, i) => b.addEventListener('click', () => { const outra = vels[(i + 1) % vels.length]; mudar(+(outra.offsetWidth ? b : outra).dataset.vel); }));
   if (calmo) {
     for (const e of ['wheel', 'touchmove']) addEventListener(e, parar, { passive: true });
     addEventListener('keydown', (e) => { if (!barra.contains(e.target)) parar(); });
@@ -1940,7 +1941,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const sai = mole(vai(f, 0.86, 1)), chega = s < 1 ? 0 : 1 - mole(vai(f, 0, 0.14)), rumo = ida ? -90 * (sai + chega) : 90 * (sai + chega) - 180;
     const altura = linha < cedo ? Math.floor(linha) + 0.5 + 0.5 * (sai - chega) : linha;
     const perto = Math.min(g.w - hs * 0.8, Math.max(hs * 0.8, v.x + (g.lado + px * g.c) * v.z)), sy = v.y + altura * g.c * v.z, cvl = lugarEm(cv, lente1), termina = vai(t, FIM, FIM + 0.16);
-    const ultimo = lugar(N - 1), sx = chegou || calmo ? ultimo.x + hs * 0.9 * (Math.floor((N - 1) / g.cols) % 2 ? -1 : 1) : perto, cy = chegou || calmo ? ultimo.y : sy;
+    const ultimo = lugar(N - 1), sx = chegou || calmo ? Math.max(hs * 0.62 - cvl.x, Math.min(g.w + cvl.x - hs * 0.62, ultimo.x + hs * 0.9 * (Math.floor((N - 1) / g.cols) % 2 ? -1 : 1))) : perto, cy = chegou || calmo ? ultimo.y : sy;
     seta.por({ x: cvl.x + sx, chao: cvl.y + Math.min(g.h * 1.06, cy + hs * 0.5), h: hs, cabe: hs, acao: calmo || chegou ? ['sentar', calmo ? 1 : termina, { cara: 'feliz' }] : t < INI ? ['virar', vai(t, 0, INI), { lado: 1 }] : ['disparar', 0.34 + 0.22 * (0.5 + 0.5 * Math.sin(s * 9)), { angulo: rumo }] });
     // o nome começa em cima da bolinha dela; quando a segunda fileira acende, passa para baixo, onde os pontos ainda estão apagados
     const raio = g.c * 0.3 * v.z, desceu = calmo || chegou ? 1 : vai(linha, 0.5, 1.1);
