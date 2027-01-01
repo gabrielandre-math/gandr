@@ -1,0 +1,7 @@
+["a", "b"] ["a=1", "b=2"] ["aa", "bb"]
+[3, 4] [`o`, `i`] [1, "dois"] [7] [1, 2, 3]
+["1=2", "3=4"] [10, 12]
+ErroDeTipo: não dá para percorrer inteiro com `para cada`
+ErroDeTipo: não dá para percorrer real com `para cada`
+ErroDeTipo: não dá para percorrer nulo com `para cada`
+ErroDeTipo: não dá para percorrer lógico com `para cada`

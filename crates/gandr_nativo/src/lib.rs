@@ -2185,6 +2185,21 @@ impl Nativo {
             })
             .collect();
         let args = &args[..];
+        // um inteiro num parâmetro `real` só chega por um valor sem tipo, e
+        // quem o converte é o interpretador
+        let real = |i: usize| {
+            proto
+                .reais
+                .checked_shr(i as u32)
+                .is_some_and(|r| r & 1 == 1)
+        };
+        if args
+            .iter()
+            .enumerate()
+            .any(|(i, t)| *t == T::Int && real(i))
+        {
+            return None;
+        }
         let chave = (
             capturas.map_or(Rc::as_ptr(proto) as usize, identidade),
             args.to_vec(),

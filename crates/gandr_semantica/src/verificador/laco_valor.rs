@@ -6,8 +6,8 @@ use super::*;
 pub(super) struct LacoValor {
     /// Posição do laço na pilha de rótulos (`Verificador::rotulos`).
     indice: usize,
-    /// Tipos dos `sustar valor` que saem dele.
-    tipos: Vec<(Tipo, Span)>,
+    /// Os `sustar valor` que saem dele.
+    tipos: Vec<(Tipo, Span, Id)>,
     /// Algum `sustar` sem valor sai dele (o valor é nulo).
     nulo: bool,
     esperado: Option<Tipo>,
@@ -36,12 +36,12 @@ impl<'c> Verificador<'c> {
         match senao {
             Some(s) => {
                 let t = self.valor(s, esperado.as_ref());
-                tipos.push((t, s.span));
+                tipos.push((t, s.span, s.id));
             }
             None => nulo = true,
         }
         let mut r: Option<Tipo> = None;
-        for (t, span) in &tipos {
+        for (t, span, _) in &tipos {
             r = match r {
                 None => Some(t.clone()),
                 Some(a) => match self.unir(&a, t) {
@@ -61,6 +61,9 @@ impl<'c> Verificador<'c> {
             };
         }
         let r = r.unwrap_or(Tipo::Nulo);
+        for (t, _, id) in &tipos {
+            self.coagir_id(*id, t, &r);
+        }
         if nulo {
             Tipo::opcional(r)
         } else {
@@ -85,7 +88,7 @@ impl<'c> Verificador<'c> {
             Some(k) => {
                 let esperado = self.lacos_valor[k].esperado.clone();
                 let t = self.valor(valor, esperado.as_ref());
-                self.lacos_valor[k].tipos.push((t, valor.span));
+                self.lacos_valor[k].tipos.push((t, valor.span, valor.id));
             }
             None => {
                 self.valor(valor, None);

@@ -1,0 +1,23 @@
+// as funções da biblioteca também são valores: passam como argumento e ficam
+// guardadas em variáveis, tuplas e dicionários
+var linhas = [[1, 2], [3]];
+escreva(linhas.mapear(somar), linhas.mapear(maximo), linhas.mapear(tamanho));
+escreva([1.5, 2.5].mapear(texto), ["3", "4"].mapear(inteiro), [4.0, 9.0].mapear(raiz));
+funcao usa(f: funcao(inteiro[]): inteiro, v: inteiro[]): inteiro { retorna f(v); }
+escreva(usa(somar, [4, 7]), usa(maximo, [4, 7]), usa(minimo, [4, 7]), usa(tamanho, [4, 7]));
+var par = (somar, "soma");
+escreva(par.1, par.0([1.5, 2]));
+var contas = {"soma": somar, "maior": maximo};
+para cada (nome, f) em contas { escreva(nome, f([4, 6])); }
+var maior = maximo;
+escreva(maior([3, 9, 4]) + 1);
+// num nome sem tipo, a chamada leva quantos valores quiser
+funcao aplica(f, x) { retorna f(x); }
+escreva(aplica(somar, [1, 2]), aplica(absoluto, -4), aplica(texto, 2.5));
+var mostra: qualquer = escreva;
+mostra("um", 2, [3]);
+mostra("só um");
+mostra();
+var extremo: qualquer = minimo;
+escreva(extremo(3, 9, 4), extremo([5, 2]));
+tente { aplica(somar, 5); } pegue (erro) { escreva(erro); }

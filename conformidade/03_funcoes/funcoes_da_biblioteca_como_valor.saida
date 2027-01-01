@@ -1,0 +1,13 @@
+[3, 3] [2, 3] [2, 1]
+["1.5", "2.5"] [3, 4] [2.0, 3.0]
+11 7 4 2
+soma 3.5
+soma 10
+maior 6
+10
+3 4 2.5
+um 2 [3]
+só um
+
+3 2
+ErroDeTipo: esperava vetor, mas recebeu inteiro

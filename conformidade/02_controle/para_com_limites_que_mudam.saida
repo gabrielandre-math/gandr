@@ -1,0 +1,21 @@
+1 13
+2 23
+3 33
+0
+2
+4
+1
+1
+2
+3
+4
+5
+{"a": 1, "b": 2, "aa": 1, "bb": 2}
+#{10, 20}
+[1, 2, 3]
+[3, 2, 1]
+ErroDeTipo: o fim do `para` precisa ser inteiro, mas é real
+ErroDeTipo: o início do `para` precisa ser inteiro, mas é texto
+ErroDeTipo: o fim do `para` precisa ser inteiro, mas é nulo
+ErroDeTipo: o passo do `para` precisa ser inteiro, mas é real
+ErroAritmetico: o passo do `para` é zero

@@ -44,6 +44,10 @@ pub struct ClasseRt {
     /// Membros que não são públicos, inclusive os herdados: nome ->
     /// (global da classe dona, 1 protegido ou 2 privado).
     pub restritos: HashMap<Txt, (u32, u8)>,
+    /// Campos declarados `real`, inclusive os herdados e os estáticos, e os
+    /// de instância também pela posição em `campos`, um bit cada.
+    pub reais: Vec<Txt>,
+    pub campos_reais: u64,
     /// Número de série desta classe, único na execução e nunca repetido:
     /// é a chave dos caches inline da máquina (o endereço da classe poderia
     /// voltar a ser usado por outra depois de liberado).
@@ -73,6 +77,8 @@ pub enum FonteCampo {
 pub struct ConstrutorSimples {
     /// Quantos valores ele recebe, contando o objeto.
     pub aridade: usize,
+    /// Quais deles são `real` (como em `Proto::reais`).
+    pub reais: u64,
     /// O tamanho do código (as instruções que ele conta).
     pub instrucoes: u64,
     /// Cada guarda, na ordem: a fonte e a posição do campo.

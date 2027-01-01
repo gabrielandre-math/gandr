@@ -1,0 +1,15 @@
+// sem tipo escrito, a função devolve o que a conta ou a outra função devolver,
+// mesmo quando a outra é da biblioteca ou está declarada mais abaixo
+funcao soma(v) { retorna somar(v); }
+funcao maior(v) { retorna maximo(v); }
+funcao primeira(x) { retorna segunda(x) + 1; }
+funcao repete(x) { retorna segunda(x); }
+funcao segunda(x) { retorna terceira(x) * 2; }
+funcao terceira(x) { retorna x; }
+funcao par(n) { se n == 0 { retorna verdadeiro; } retorna impar(n - 1); }
+funcao impar(n) { se n == 0 { retorna falso; } retorna par(n - 1); }
+funcao avisa(x) { escreva("aviso", x); }
+funcao talvez(x) { se x > 0 { retorna x; } retorna nulo; }
+escreva(soma([1, 2, 3]), soma([1.5, 2]), maior(["b", "a"]), primeira(3), repete(2.5), par(6), impar(6));
+avisa(1);
+escreva(talvez(3), talvez(-3));

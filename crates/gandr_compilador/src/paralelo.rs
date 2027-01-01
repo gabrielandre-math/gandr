@@ -96,13 +96,7 @@ impl Compilador<'_> {
     ) {
         self.marcar(span);
         self.emitir(Op::Nativa(externo::indice_paralelo()), span);
-        self.expr(iteravel);
-        if self.a.para_chaves.contains(&iteravel.id) {
-            let m =
-                gandr_semantica::metodo_por_nome(gandr_semantica::Receptor::Dicionario, "chaves")
-                    .expect("dicionario.chaves") as u32;
-            self.emitir(Op::ChamaMetodo(m, 0), iteravel.span);
-        }
+        self.iteravel(alvo, iteravel);
         let rot = rotulo.map(|r| r.nome.clone());
         self.funcao_implicita("paralelo para cada", Some(rot), 1, span, |c| {
             let item = c.novo_slot("(item)");

@@ -142,12 +142,13 @@ pub fn assinatura_c(f: &Funcao) -> String {
 /// - `(aguardar)(t)`: espera a tarefa e devolve o valor.
 /// - `(paralelo)(itens, corpo)`: `paralelo para cada`; `corpo` recebe um
 ///   item e devolve nulo, ou `[valor]` num `sustar`.
-pub const NATIVAS_OCULTAS: [&str; 5] = [
+pub const NATIVAS_OCULTAS: [&str; 6] = [
     "(externo carregar)",
     "(externo chamar)",
     "(tarefa)",
     "(aguardar)",
     "(paralelo)",
+    "escreva",
 ];
 
 /// Posição de `(externo carregar)` na tabela de funções da máquina.
@@ -173,4 +174,11 @@ pub fn indice_aguardar() -> u32 {
 /// Posição de `(paralelo)` na tabela de funções da máquina.
 pub fn indice_paralelo() -> u32 {
     crate::NATIVAS.len() as u32 + 4
+}
+
+/// Posição da `escreva` guardada num valor sem tipo. A de uma chamada escrita no
+/// programa recebe sempre `separador` e `fim` nos dois últimos argumentos; esta
+/// recebe só os valores.
+pub fn indice_escreva_solta() -> u32 {
+    crate::NATIVAS.len() as u32 + 5
 }

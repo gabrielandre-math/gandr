@@ -6,7 +6,7 @@
 //! de nomes de tipos nem decide conversões.
 
 use crate::nativas::{metodo_por_nome, metodos_de, Receptor, ESPACOS, METODOS, NATIVAS};
-use crate::tipos::Tipo;
+use crate::tipos::{Conversao, Tipo};
 use gandr_diagnosticos::numeros::{Faixa, Largura};
 use gandr_diagnosticos::{mais_parecido, sem_acentos, Diagnostico, Span};
 use gandr_sintaxe::ast::*;
@@ -150,12 +150,30 @@ pub struct Analise {
     pub args: HashMap<Id, Vec<FonteArg>>,
     /// Método chamado (índice em `METODOS`), pelo id da chamada.
     pub metodos: HashMap<Id, u32>,
-    /// Expressões inteiras que devem virar real (atribuídas a algo real).
+    /// Expressões inteiras (ou `qualquer`) que devem virar real: as que vão
+    /// para um lugar de tipo real.
     pub para_real: HashSet<Id>,
     /// Expressões inteiras que devem virar `inteiroGrande`.
     pub para_grande: HashSet<Id>,
     /// Expressões inteiras que devem virar `decimal`.
     pub para_decimal: HashSet<Id>,
+    /// As conversões que não são de um número só (tuplas e funções), com o
+    /// tipo do lugar para onde o valor vai.
+    pub conversoes: HashMap<Id, (Conversao, Tipo)>,
+    /// Valores sem tipo, no todo ou em parte (`qualquer[]`), que vão para um
+    /// lugar com tipo: as traduções com tipos escrevem a passagem de um a outro.
+    pub encaixes: HashMap<Id, Tipo>,
+    /// Alguma classe do programa vai para um lugar sem tipo (`cria(Ponto)`),
+    /// onde uma chamada pode criar objetos dela.
+    pub classes_soltas: bool,
+    /// Alguma conta tem à esquerda um valor sem tipo que pode ser objeto de uma
+    /// classe com aquele operador (`v * 2`).
+    pub operadores_soltos: bool,
+    /// As funções que vão para um lugar sem tipo, pelo id da expressão.
+    pub funcoes_soltas: HashSet<Id>,
+    /// Métodos (classe e nome) que devolvem inteiro onde a mãe ou a interface
+    /// diz real, com o retorno que ela diz.
+    pub retornos_alargados: HashMap<(String, String), Tipo>,
     /// Declarações do topo que viraram globais, pelo id da declaração.
     pub globais_decl: HashMap<Id, u32>,
     /// `para cada x em dicionário` com um só nome percorre as chaves (pelo id do iterável).
@@ -513,6 +531,8 @@ struct CtxFuncao {
     faixa_retorno: Option<Faixa>,
     declarado: bool,
     teve_retorno: bool,
+    /// Algum `retorna` tem um valor de verdade (não o de uma função sem retorno).
+    teve_valor: bool,
     decl: Option<Id>,
     nome: String,
     /// Corpo de `paralelo para cada` ou chamada de `tarefa`: vira uma função
@@ -539,6 +559,8 @@ struct Verificador<'c> {
     /// `tipo Nome = ...` do topo do arquivo.
     apelidos_tipo: HashMap<String, (Tipo, Span)>,
     assinaturas: HashMap<Id, Rc<Assinatura>>,
+    /// Funções sem tipo de retorno escrito cujo corpo ainda não foi lido.
+    sem_corpo_visto: Vec<(Id, Tipo)>,
     globais_usadas: HashSet<u32>,
     globais_novas: Vec<u32>,
     /// Variáveis criadas com `leia()`, que são texto (para a sugestão de ler número).
@@ -585,6 +607,10 @@ struct Verificador<'c> {
     docs: Vec<gandr_sintaxe::ast::Documentacao>,
     /// Argumentos `...lista` já conferidos por uma assinatura (pelo id do valor).
     espalhos_tratados: HashSet<Id>,
+    /// Valores que vão para um lugar de outro tipo (ver `coagir`).
+    coercoes: Vec<(Id, Tipo, Tipo)>,
+    /// Tipo do parâmetro do último operador de classe conferido.
+    param_operador: Option<Tipo>,
 }
 
 /// Nome curto de um argumento espalhado, para as mensagens.
@@ -616,6 +642,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         lacos_valor: Vec::new(),
         apelidos_tipo: HashMap::new(),
         assinaturas: HashMap::new(),
+        sem_corpo_visto: Vec::new(),
         globais_usadas: HashSet::new(),
         globais_novas: Vec::new(),
         lidos_como_texto: Default::default(),
@@ -641,6 +668,8 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         alvo_extensao: None,
         docs,
         espalhos_tratados: HashSet::new(),
+        coercoes: Vec::new(),
+        param_operador: None,
     };
     v.a.nivel = v.nivel;
     v.importacoes(&programa.instrucoes);
@@ -682,6 +711,34 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
     }
     for t in v.a.tipos_decl.values_mut() {
         *t = resolver_com(subst, t);
+    }
+    for (id, de, para) in std::mem::take(&mut v.coercoes) {
+        let (de, para) = (resolver_com(subst, &de), resolver_com(subst, &para));
+        v.a.classes_soltas |= matches!(de, Tipo::Classe(_)) && para.eh_aberto();
+        if matches!(de, Tipo::Funcao(..)) && para.eh_aberto() {
+            v.a.funcoes_soltas.insert(id);
+        }
+        match Conversao::entre(&de, &para) {
+            Some(Conversao::Real) => {
+                v.a.para_real.insert(id);
+                if de.eh_aberto() && para == Tipo::Real {
+                    v.a.encaixes.insert(id, para);
+                }
+            }
+            Some(Conversao::Grande) => {
+                v.a.para_grande.insert(id);
+            }
+            Some(Conversao::Decimal) => {
+                v.a.para_decimal.insert(id);
+            }
+            Some(c) => {
+                v.a.conversoes.insert(id, (c, para));
+            }
+            None if !para.eh_aberto() && (de.tem_aberto() || para.tem_aberto()) && de != para => {
+                v.a.encaixes.insert(id, para);
+            }
+            None => {}
+        }
     }
     let modo_repl = v.ctx.modo_repl;
     let sem_dicas = v.ctx.sem_dicas;
@@ -852,6 +909,21 @@ impl<'c> Verificador<'c> {
         }
     }
 
+    /// O tipo de uma função (ou constante) da biblioteca usada como valor, e se
+    /// ela é função. Cada uso tem as variáveis dele: `var f = maximo` não prende
+    /// o tipo de outro uso de `maximo`.
+    fn tipo_de_nativa(&mut self, idx: usize) -> (Tipo, bool) {
+        let (mut t, funcao) = match self.ctx.nativa(idx) {
+            SigNativa::Constante(t) => (t.clone(), false),
+            SigNativa::Funcao(s) => (s.tipo(), true),
+        };
+        if let (Tipo::Funcao(p, _), "maximo" | "minimo") = (&mut t, NATIVAS[idx].nome) {
+            // com um argumento só, ele é o vetor: `linhas.mapear(maximo)`
+            p[0] = Tipo::vetor(p[0].clone());
+        }
+        (self.instanciar(&t, &mut HashMap::new()), funcao)
+    }
+
     fn instanciar(&mut self, t: &Tipo, ligados: &mut HashMap<u32, Tipo>) -> Tipo {
         match t {
             Tipo::Var(v) if *v >= BASE_GENERICO => {
@@ -896,21 +968,38 @@ impl<'c> Verificador<'c> {
         }
     }
 
+    /// O valor de `e`, do tipo `de`, vai para um lugar do tipo `para`. Se ele
+    /// muda no caminho (inteiro que vira real) só se sabe no fim, com todos os
+    /// tipos resolvidos: o segundo `retorna` de uma função pode alargar o tipo
+    /// do primeiro.
     fn coagir(&mut self, e: &Expr, de: &Tipo, para: &Tipo) {
-        if self.res(de) == Tipo::Inteiro {
-            match self.res(para) {
-                Tipo::Real => {
-                    self.a.para_real.insert(e.id);
-                }
-                Tipo::Grande => {
-                    self.a.para_grande.insert(e.id);
-                }
-                Tipo::Decimal => {
-                    self.a.para_decimal.insert(e.id);
-                }
-                _ => {}
+        self.coagir_id(e.id, de, para);
+    }
+
+    fn coagir_id(&mut self, id: Id, de: &Tipo, para: &Tipo) {
+        let pode = match para {
+            Tipo::Real
+            | Tipo::Grande
+            | Tipo::Decimal
+            | Tipo::Opcional(_)
+            | Tipo::Tupla(_)
+            | Tipo::Funcao(..)
+            | Tipo::Var(_) => true,
+            Tipo::Qualquer => {
+                matches!(de, Tipo::Funcao(..) | Tipo::Var(_) | Tipo::Classe(_))
             }
+            _ => de.tem_aberto() || para.tem_aberto(),
+        };
+        if pode {
+            self.coercoes.push((id, de.clone(), para.clone()));
         }
+    }
+
+    /// O resultado de uma chamada de tipo real que pode vir inteiro: o método
+    /// que implementa uma interface pode devolver inteiro onde ela pede real, e
+    /// `somar` de um vetor vazio dá 0.
+    fn resultado_real(&mut self, e: &Expr, t: &Tipo) {
+        self.coagir_id(e.id, &Tipo::Qualquer, t);
     }
 
     fn erro(&mut self, d: Diagnostico) {
@@ -1327,6 +1416,9 @@ impl<'c> Verificador<'c> {
             let sig = Rc::new(self.assinatura_de(f, None));
             self.fechar_genericos(n);
             self.assinaturas.insert(f.id, sig.clone());
+            if matches!(sig.retorno, Tipo::Var(_)) {
+                self.sem_corpo_visto.push((f.id, sig.retorno.clone()));
+            }
             let decl = f.nome.as_ref().unwrap();
             self.declarar(decl, sig.tipo(), true, false, false, Some(sig));
             self.decoradores_funcao(f);
@@ -2081,7 +2173,11 @@ impl<'c> Verificador<'c> {
                 if let ExprK::Nome(n) = &alvo.tipo {
                     self.marcar_uso(n);
                 }
-                self.tipo_binario(op, &ta, &tv, alvo.span, valor.span, span_op)
+                let t = self.tipo_binario(op, &ta, &tv, alvo.span, valor.span, span_op);
+                if let Some(p) = self.param_operador.take() {
+                    self.coagir(valor, &tv, &p);
+                }
+                t
             }
         };
         if !self.atribuivel(&resultado, &ta) {
@@ -2296,6 +2392,12 @@ impl<'c> Verificador<'c> {
         match valor {
             Some(v) => {
                 let tv = self.valor(v, if declarado { Some(&retorno) } else { None });
+                if self.res(&tv) != Tipo::Vazio {
+                    self.funcoes.last_mut().unwrap().teve_valor = true;
+                }
+                if !declarado {
+                    self.coagir(v, &tv, &retorno);
+                }
                 let r = self.res(&retorno);
                 if r == Tipo::Vazio {
                     let d = Diagnostico::erro(
@@ -2550,6 +2652,7 @@ impl<'c> Verificador<'c> {
             faixa_retorno,
             declarado,
             teve_retorno: false,
+            teve_valor: false,
             decl: f.nome.as_ref().map(|d| d.id),
             nome: nome.clone(),
             implicita: false,
@@ -2572,6 +2675,7 @@ impl<'c> Verificador<'c> {
             self.declarar(&p.decl, t, false, false, true, None);
             self.registrar_faixa(&p.decl, p.tipo.as_ref().and_then(faixas::faixa_de_ast));
         }
+        self.sem_corpo_visto.retain(|(id, _)| *id != f.id);
         match &f.corpo {
             CorpoFuncao::Bloco(b) => {
                 self.declarar_funcoes(&b.instrucoes);
@@ -2580,7 +2684,18 @@ impl<'c> Verificador<'c> {
                 if gerador.is_some() {
                     // o gerador termina quando o corpo chega ao fim
                 } else if let Tipo::Var(v) = r {
-                    self.ligar(v, Tipo::Vazio);
+                    let com_valor = self.funcoes.last().is_some_and(|c| c.teve_valor);
+                    // `retorna outra(x)`: quem diz o tipo é o corpo da outra, que vem depois
+                    let espera_outra = self
+                        .sem_corpo_visto
+                        .iter()
+                        .any(|(_, t)| self.res(t) == Tipo::Var(v));
+                    if !com_valor {
+                        self.ligar(v, Tipo::Vazio);
+                    } else if !espera_outra {
+                        // `retorna somar(x)` com `x` sem tipo: há um valor, só não se sabe qual
+                        self.ligar(v, Tipo::Qualquer);
+                    }
                 } else if r == Tipo::Nunca {
                     self.conferir_corpo_nunca(&nome, b);
                 } else if r != Tipo::Vazio && !r.eh_aberto() && !termina(&b.instrucoes) {
@@ -2794,9 +2909,10 @@ impl<'c> Verificador<'c> {
                             let esp = esperados.as_ref().map(|v| v[i].clone());
                             let t = self.valor(it, esp.as_ref());
                             if let Some(es) = &esp {
-                                if self.res(es) == Tipo::Real {
+                                let (de, para) = (self.res(&t), self.res(es));
+                                if Conversao::entre(&de, &para).is_some() {
                                     self.coagir(it, &t, es);
-                                    return Tipo::Real;
+                                    return para;
                                 }
                             }
                             t
@@ -2846,6 +2962,9 @@ impl<'c> Verificador<'c> {
                 };
                 let antes = self.a.diagnosticos.len();
                 let t = self.tipo_binario(*op, &ta, &tb, a.span, b.span, s);
+                if let Some(p) = self.param_operador.take() {
+                    self.coagir(b, &tb, &p);
+                }
                 self.sugerir_leitura_de_numero(antes, (a, &ta), (b, &tb));
                 self.soma_de_lidos(*op, a, b, s);
                 t
@@ -2948,7 +3067,11 @@ impl<'c> Verificador<'c> {
                 };
                 let tb = self.valor(b, Some(&interno));
                 match self.unir(&interno, &tb) {
-                    Some(t) => t,
+                    Some(t) => {
+                        self.coagir(a, &ta, &Tipo::opcional(t.clone()));
+                        self.coagir(b, &tb, &t);
+                        t
+                    }
                     None => {
                         let (x, y) = (self.res(&interno), self.res(&tb));
                         let d = Diagnostico::erro(
@@ -2973,10 +3096,7 @@ impl<'c> Verificador<'c> {
             } => {
                 if let Some(idx) = self.nativa_de_espaco(objeto, nome) {
                     self.a.refs.insert(e.id, Ref::Nativa(idx as u32));
-                    let (t, funcao) = match self.ctx.nativa(idx) {
-                        SigNativa::Constante(t) => (t.clone(), false),
-                        SigNativa::Funcao(s) => (s.tipo(), true),
-                    };
+                    let (t, funcao) = self.tipo_de_nativa(idx);
                     if funcao {
                         self.exigir_nivel(Nivel::Algoritmos2, e.span, "função como valor");
                     }
@@ -3271,10 +3391,7 @@ impl<'c> Verificador<'c> {
                 if let Some(idx) = crate::nativas::nativa_por_nome(nome) {
                     if !NATIVAS[idx].nome.contains('.') {
                         self.a.refs.insert(e.id, Ref::Nativa(idx as u32));
-                        return match self.ctx.nativa(idx) {
-                            SigNativa::Funcao(s) => s.tipo(),
-                            SigNativa::Constante(t) => t.clone(),
-                        };
+                        return self.tipo_de_nativa(idx).0;
                     }
                 }
                 if self.eh_espaco(nome) {
@@ -3631,6 +3748,11 @@ impl<'c> Verificador<'c> {
                 return t;
             }
         }
+        // um lado esquerdo sem tipo pode ser objeto de uma classe com esse operador
+        if a.eh_aberto() && self.operador_declarado(op.simbolo()) {
+            self.a.operadores_soltos = true;
+            return Tipo::Qualquer;
+        }
         let aberto = a.eh_aberto() || b.eh_aberto();
         let numeros = |x: &Tipo| x.eh_numerico() || x.eh_aberto();
         let resultado = match op {
@@ -3952,7 +4074,8 @@ impl<'c> Verificador<'c> {
                 let ordem = (0..args.len()).map(FonteArg::Arg).collect();
                 self.a.args.insert(e.id, ordem);
                 for a in args {
-                    self.valor(&a.valor, None);
+                    let t = self.valor(&a.valor, None);
+                    self.coagir(&a.valor, &t, &Tipo::Qualquer);
                 }
                 Tipo::Qualquer
             }
@@ -3993,9 +4116,30 @@ impl<'c> Verificador<'c> {
             return Tipo::Erro;
         };
         let sig = sig.clone();
+        let desde = self.coercoes.len();
+        let t = self.chamada_nativa_com(e, idx, &sig, args, span);
+        // a função que vai para `escreva(f)` só é mostrada, nunca chamada
+        for c in &mut self.coercoes[desde..] {
+            if matches!(c.1, Tipo::Funcao(..)) && args.iter().any(|a| a.valor.id == c.0) {
+                if let Tipo::Qualquer = c.2 {
+                    c.1 = Tipo::Erro;
+                }
+            }
+        }
+        t
+    }
+
+    fn chamada_nativa_com(
+        &mut self,
+        e: &Expr,
+        idx: usize,
+        sig: &Assinatura,
+        args: &[Arg],
+        span: Span,
+    ) -> Tipo {
         let nome = NATIVAS[idx].nome;
         let mut ligados = HashMap::new();
-        let inst = self.instanciar_sig(&sig, &mut ligados);
+        let inst = self.instanciar_sig(sig, &mut ligados);
         match nome {
             "ajuda" => {
                 let r = self.verificar_args(e, &inst, args, nome);
@@ -4084,8 +4228,10 @@ impl<'c> Verificador<'c> {
                     return Tipo::Erro;
                 }
                 let mut tipo: Option<Tipo> = None;
+                let mut tipos = Vec::new();
                 for a in args {
                     let t = self.valor(&a.valor, None);
+                    tipos.push(t.clone());
                     tipo = match tipo {
                         None => Some(t),
                         Some(x) => match self.unir(&x, &t) {
@@ -4103,6 +4249,9 @@ impl<'c> Verificador<'c> {
                     .args
                     .insert(e.id, (0..args.len()).map(FonteArg::Arg).collect());
                 let t = tipo.unwrap();
+                for (a, de) in args.iter().zip(&tipos) {
+                    self.coagir(&a.valor, de, &t);
+                }
                 self.exigir_comparavel(&t, e.span);
                 return self.res(&t);
             }
@@ -4143,6 +4292,7 @@ impl<'c> Verificador<'c> {
                     }
                     return Tipo::Erro;
                 }
+                self.resultado_real(e, &r);
                 return r;
             }
             "inteiro" | "real" | "texto" | "inteiroGrande" | "longo" | "decimal" | "int"
@@ -4261,7 +4411,8 @@ impl<'c> Verificador<'c> {
             for a in args {
                 // o tipo do parâmetro só se sabe ao rodar: vetores e
                 // dicionários literais podem misturar tipos aqui
-                self.valor(&a.valor, Some(&Tipo::Qualquer));
+                let t = self.valor(&a.valor, Some(&Tipo::Qualquer));
+                self.coagir(&a.valor, &t, &Tipo::Qualquer);
             }
             return Tipo::Qualquer;
         }
@@ -4342,6 +4493,7 @@ impl<'c> Verificador<'c> {
             }
         }
         if matches!(METODOS[idx].nome, "somar" | "media" | "maximo" | "minimo") {
+            self.resultado_real(e, &r);
             if let Tipo::Vetor(t) = &to {
                 let t = self.res(t);
                 let ok = if METODOS[idx].nome == "maximo" || METODOS[idx].nome == "minimo" {

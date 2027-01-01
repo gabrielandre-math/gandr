@@ -116,6 +116,21 @@ impl Tipo {
         }
     }
 
+    /// Tem alguma parte sem tipo, como `qualquer[]` e `(inteiro, qualquer)`.
+    pub fn tem_aberto(&self) -> bool {
+        match self {
+            t if t.eh_aberto() => true,
+            Tipo::Vetor(t) | Tipo::Opcional(t) | Tipo::Conjunto(t) | Tipo::Tarefa(t) => {
+                t.tem_aberto()
+            }
+            Tipo::Dicionario(k, v) => k.tem_aberto() || v.tem_aberto(),
+            Tipo::Tupla(v) => v.iter().any(Tipo::tem_aberto),
+            Tipo::Funcao(p, r) => p.iter().any(Tipo::tem_aberto) || r.tem_aberto(),
+            Tipo::Objeto(c) | Tipo::Classe(c) => c.args.iter().any(Tipo::tem_aberto),
+            _ => false,
+        }
+    }
+
     pub fn contem_var(&self) -> bool {
         match self {
             Tipo::Var(_) => true,
@@ -127,6 +142,73 @@ impl Tipo {
             Tipo::Funcao(p, r) => p.iter().any(Tipo::contem_var) || r.contem_var(),
             Tipo::Objeto(c) | Tipo::Classe(c) => c.args.iter().any(Tipo::contem_var),
             _ => false,
+        }
+    }
+}
+
+/// O que a máquina faz com um valor guardado onde se espera outro tipo, para
+/// um valor de tipo `real` nunca ser um inteiro.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Conversao {
+    /// O inteiro vira real; nulo e os outros valores ficam como estão.
+    Real,
+    Grande,
+    Decimal,
+    /// Só se o valor não for nulo.
+    Opcional(Box<Conversao>),
+    /// Uma tupla nova com os itens convertidos.
+    Tupla(Vec<Option<Conversao>>),
+    /// Outra função, que converte os argumentos e o resultado da original. Na
+    /// máquina, o parâmetro `real` a própria função converte, ao ser chamada.
+    Funcao(Vec<Option<Conversao>>, Option<Box<Conversao>>),
+}
+
+impl Conversao {
+    /// A conversão de `de` para `para` (tipos já resolvidos), se precisar de uma.
+    pub fn entre(de: &Tipo, para: &Tipo) -> Option<Conversao> {
+        match (de, para) {
+            (Tipo::Inteiro | Tipo::Qualquer, Tipo::Real) => Some(Conversao::Real),
+            (Tipo::Inteiro, Tipo::Grande) => Some(Conversao::Grande),
+            (Tipo::Inteiro, Tipo::Decimal) => Some(Conversao::Decimal),
+            (Tipo::Opcional(a), Tipo::Opcional(b)) => match Conversao::entre(a, b)? {
+                Conversao::Real => Some(Conversao::Real),
+                c => Some(Conversao::Opcional(Box::new(c))),
+            },
+            (_, Tipo::Opcional(b)) => Conversao::entre(de, b),
+            (Tipo::Tupla(a), Tipo::Tupla(b)) if a.len() == b.len() => {
+                let itens: Vec<_> = a
+                    .iter()
+                    .zip(b)
+                    .map(|(x, y)| Conversao::entre(x, y))
+                    .collect();
+                itens
+                    .iter()
+                    .any(Option::is_some)
+                    .then_some(Conversao::Tupla(itens))
+            }
+            (Tipo::Funcao(p1, r1), Tipo::Funcao(p2, r2)) if p1.len() == p2.len() => {
+                // quem chama passa `p2`, e a função espera `p1`
+                let params: Vec<_> = p2
+                    .iter()
+                    .zip(p1)
+                    .map(|(x, y)| Conversao::entre(x, y))
+                    .collect();
+                let retorno = Conversao::entre(r1, r2).map(Box::new);
+                (retorno.is_some() || params.iter().any(Option::is_some))
+                    .then_some(Conversao::Funcao(params, retorno))
+            }
+            // quem chama por um nome sem tipo pode passar um inteiro
+            (Tipo::Funcao(p, _), para) if para.eh_aberto() => {
+                let params: Vec<_> = p
+                    .iter()
+                    .map(|t| Conversao::entre(&Tipo::Qualquer, t))
+                    .collect();
+                params
+                    .iter()
+                    .any(Option::is_some)
+                    .then_some(Conversao::Funcao(params, None))
+            }
+            _ => None,
         }
     }
 }

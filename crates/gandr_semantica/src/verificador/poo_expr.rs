@@ -472,10 +472,7 @@ impl<'c> Verificador<'c> {
         }
         if let Some(&idx) = self.nativas_importadas.get(nome) {
             self.a.refs.insert(e.id, Ref::Nativa(idx as u32));
-            return Some(match self.ctx.nativa(idx) {
-                SigNativa::Funcao(s) => s.tipo(),
-                SigNativa::Constante(t) => t.clone(),
-            });
+            return Some(self.tipo_de_nativa(idx).0);
         }
         // variante usada sem o nome da enumeração
         let mut achadas: Vec<(u32, usize)> = Vec::new();
@@ -1057,7 +1054,9 @@ impl<'c> Verificador<'c> {
                 let msg = msg.clone();
                 self.obsoleto(nome, &msg, span);
             }
-            return self.chamada_generica(e, &mt.sig, &mt.genericos, args, nome);
+            let t = self.chamada_generica(e, &mt.sig, &mt.genericos, args, nome);
+            self.resultado_real(e, &t);
+            return t;
         }
         if info.tipo == TipoClasse::Registro && nome == "com" {
             let m = mapa(&info.genericos, &r.args);
@@ -1519,6 +1518,17 @@ impl<'c> Verificador<'c> {
         self.achar_metodo(r, nome)
     }
 
+    /// Alguma classe conhecida define o operador de dois lados `simbolo`?
+    pub(super) fn operador_declarado(&self, simbolo: &str) -> bool {
+        self.ctx.classes.iter().any(|c| {
+            c.metodos.iter().any(|m| {
+                m.nome
+                    .strip_prefix("operador ")
+                    .is_some_and(|o| o == simbolo)
+            })
+        })
+    }
+
     pub(super) fn elemento_iteravel(&mut self, r: &RefClasse, span: Span) -> Tipo {
         if let Some(it) = self.achar_metodo(r, "iterador") {
             if let Tipo::Objeto(ri) = self.res(&it.sig.retorno) {
@@ -1635,6 +1645,7 @@ impl<'c> Verificador<'c> {
             .em(sb, format!("isto é {x}"));
             self.erro(d);
         }
+        self.param_operador = Some(p);
         Some(mt.sig.retorno.clone())
     }
 

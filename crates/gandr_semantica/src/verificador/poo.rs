@@ -2266,6 +2266,13 @@ impl<'c> Verificador<'c> {
         if ok && !(ra == Tipo::Vazio && rn == Tipo::Vazio) && !self.atribuivel(&rn, &ra) {
             ok = false;
         }
+        let sem_tipo = rn.tem_aberto() && !ra.eh_aberto() && ra != Tipo::Vazio && rn != ra;
+        if ok && (sem_tipo || Conversao::entre(&rn, &ra).is_some()) {
+            let classe = self.ctx.classes[novo.dona as usize].nome.to_string();
+            self.a
+                .retornos_alargados
+                .insert((classe, novo.nome.clone()), ra.clone());
+        }
         if !ok {
             let forma = |m: &InfoMetodo| {
                 let ps: Vec<String> = m

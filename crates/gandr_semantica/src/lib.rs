@@ -10,7 +10,7 @@ pub mod tipos;
 pub mod verificador;
 
 pub use nativas::{metodo_por_nome, nativa_por_nome, Receptor, METODOS, NATIVAS};
-pub use tipos::Tipo;
+pub use tipos::{Conversao, Tipo};
 pub use verificador::{chave_padrao, metodo_de_texto_basico, padrao_de_caso, InfoPadrao};
 pub use verificador::{
     verificar, Analise, Assinatura, ClasseCompilada, Contexto, FonteArg, InfoCampo, InfoClasse,

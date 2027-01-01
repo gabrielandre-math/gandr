@@ -232,6 +232,8 @@ pub struct ClasseDesc {
     /// (nome, 1 protegido ou 2 privado). A máquina confere quando o valor
     /// tem tipo `qualquer` e o verificador não pôde conferir.
     pub restritos: Vec<(Txt, u8)>,
+    /// Campos (de instância e estáticos) declarados `real` na própria classe.
+    pub reais: Vec<Txt>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -273,6 +275,11 @@ pub struct Proto {
     /// Instruções de acesso a membro (em ordem) cujo objeto tem tipo
     /// `qualquer`: só nelas a máquina confere a visibilidade.
     pub dinamicos: Vec<u32>,
+    /// Parâmetros de tipo `real` (ou `real?`, ou `...real[]`), um bit por
+    /// posição: o inteiro que chega ali vira real na entrada da chamada. Nas
+    /// chamadas que o verificador vê ele já chega real; isto vale para as
+    /// feitas por um valor sem tipo.
+    pub reais: u64,
     /// Código rápido derivado de `codigo` na primeira execução (veja
     /// [`rapido`]); não faz parte do bytecode serializado.
     pub rapido: std::cell::OnceCell<rapido::Rapido>,

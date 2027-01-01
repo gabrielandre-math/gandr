@@ -1,0 +1,52 @@
+// sem tipo escrito, a conta usa o tipo que o valor tem na hora
+funcao conta(a, op, b) {
+    escolha op {
+        caso "+": retorna a + b;
+        caso "-": retorna a - b;
+        caso "*": retorna a * b;
+        caso "/": retorna a / b;
+        caso "%": retorna a % b;
+        caso "**": retorna a ** b;
+        caso "<<": retorna a << b;
+        caso "<": retorna a < b;
+        padrao: retorna a == b;
+    }
+}
+funcao mostra(a, op, b) {
+    tente {
+        escreva(a, op, b, "=", conta(a, op, b));
+    } pegue (erro) { escreva(a, op, b, "->", erro); }
+}
+mostra(-7, "/", 2);
+mostra(-7, "%", 3);
+mostra(7.0, "/", 2);
+mostra(2, "**", 10);
+mostra(2, "**", -1);
+mostra(1, "/", 0);
+mostra(1.0, "/", 0);
+mostra(1, "<<", 40);
+mostra(1, "<<", 64);
+mostra("ab", "+", "cd");
+mostra("ab", "+", 3);
+mostra(7, "+", "ab");
+mostra([1], "+", [2]);
+mostra([1], "+", 2);
+mostra("ab", "<", "b");
+mostra(1, "<", "b");
+mostra(3, "==", 3.0);
+mostra("3", "==", 3);
+mostra(nulo, "-", 1);
+funcao pega(c, i) { retorna c[i]; }
+funcao poe(c, i, v) { c[i] = v; retorna c; }
+funcao tenta(f, c, i) { tente { escreva(f(c, i)); } pegue (erro) { escreva(erro); } }
+var v = [10, 20, 30];
+tenta(pega, v, 1);
+tenta(pega, v, -1);
+tenta(pega, v, 1.0);
+tenta(pega, "oi", 1);
+tenta(pega, {"a": 1}, "b");
+tenta((c, i) => poe(c, i, 9), v, 2);
+tenta((c, i) => poe(c, i, 9), v, 3);
+tenta((c, i) => poe(c, i, 9), v, -1);
+tenta((c, i) => poe(c, i, 9), "oi", 0);
+escreva(v);

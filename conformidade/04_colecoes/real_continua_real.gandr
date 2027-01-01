@@ -1,0 +1,32 @@
+// um inteiro num lugar que pede real vira real, também dentro de funções da
+// biblioteca, tuplas, opcionais e objetos: a divisão que vem depois é a de reais
+funcao metade(x: real): real { retorna x / 2; }
+funcao terco(x: real?): real { retorna x == nulo ? 0.0 : x! / 3; }
+funcao tres(): real { retorna 3; }
+funcao aplica(f: funcao(real): real, x: real): real { retorna f(x); }
+classe Medida {
+    valor: real = 7;
+    construtor(valor: real = 5) { isto.valor = valor; }
+    meia(): real { retorna isto.valor / 2; }
+}
+registro Ponto { x: real; y: real; }
+
+escreva([3, 5].mapear(metade), terco(4), tres() / 2, aplica(metade, 7));
+var k: real? = 3;
+escreva(k! / 2, maximo(3, 2.5) / 2, minimo(1, 2.5) / 2, somar([2.5, 1, 4]) / 2);
+var (a, b): (real, real) = (1, 3);
+escreva(a / 2, b / 2);
+var t: (texto, real) = ("nota", 9);
+escreva(t.1 / 2, novo Medida().meia(), novo Medida(9).meia(), Ponto(1, 3).y / 2);
+var notas: real[] = [7, 8];
+notas.adicionar(9);
+notas[0] = 5;
+escreva(notas, notas[0] / 2, notas.reduzir((s, n) => s + n, 0.0) / 3);
+var precos: dicionario<texto, real> = {"pão": 1, "café": 5};
+precos["leite"] = 3;
+escreva(precos["leite"] / 2, precos.valores().mapear(metade));
+var m = 2.5;
+m = 3;
+escreva(m / 2, (verdadeiro ? 1 : 2.5) / 2, [2.5, 1][1] / 2);
+funcao solta(x) { var r: real = x; retorna r / 2; }
+escreva(solta(3), solta(2.5));

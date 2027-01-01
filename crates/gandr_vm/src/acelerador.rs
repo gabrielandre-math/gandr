@@ -249,6 +249,7 @@ impl Vm {
         let Some(mut a) = self.acelerador.take() else {
             return false;
         };
+        self.reais_na_entrada(&funcao.proto, nargs + metodo as usize);
         let resposta = if metodo {
             a.chamada_metodo(self, funcao, nargs)
         } else {
@@ -290,6 +291,14 @@ impl Vm {
             return None;
         }
         let mut a = self.acelerador.take()?;
+        let mut convertidos = Vec::new();
+        let args = if funcao.proto.reais == 0 {
+            args
+        } else {
+            convertidos.extend_from_slice(args);
+            crate::poo::reais_na_entrada(funcao.proto.reais, usize::MAX, &mut convertidos);
+            &convertidos[..]
+        };
         let resposta = a.chamada_direta(self, funcao, args);
         self.acelerador = Some(a);
         match resposta {

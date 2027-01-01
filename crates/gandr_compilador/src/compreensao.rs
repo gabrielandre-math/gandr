@@ -22,6 +22,29 @@ impl Compilador<'_> {
         self.emitir(Op::CarregaLocal(r), span);
     }
 
+    /// O que o `para cada` percorre. Um nome sozinho percorre as chaves do
+    /// dicionário, também quando o tipo do valor só aparece na execução.
+    pub(crate) fn iteravel(&mut self, alvo: &Alvo, iteravel: &Expr) {
+        self.expr(iteravel);
+        let s = iteravel.span;
+        let aberto = self
+            .a
+            .tipos
+            .get(&iteravel.id)
+            .is_some_and(|t| t.eh_aberto());
+        let chaves = gandr_semantica::metodo_por_nome(Receptor::Dicionario, "chaves")
+            .expect("dicionario.chaves") as u32;
+        if self.a.para_chaves.contains(&iteravel.id) {
+            self.emitir(Op::ChamaMetodo(chaves, 0), s);
+        } else if aberto && matches!(alvo, Alvo::Nome(_)) {
+            self.emitir(Op::Dup, s);
+            self.emitir(Op::EhTipo(6), s);
+            let p = self.emitir(Op::PuloSeFalso(0), s);
+            self.emitir(Op::ChamaMetodo(chaves, 0), s);
+            self.remendar(p);
+        }
+    }
+
     fn clausulas(&mut self, c: &Compreensao, i: usize, r: u16, span: Span) {
         match c.clausulas.get(i) {
             None => self.acrescentar(c, r),
@@ -33,12 +56,7 @@ impl Compilador<'_> {
             }
             Some(Clausula::Para { alvo, iteravel }) => {
                 let it = self.novo_slot("(iterador)");
-                self.expr(iteravel);
-                if self.a.para_chaves.contains(&iteravel.id) {
-                    let m = gandr_semantica::metodo_por_nome(Receptor::Dicionario, "chaves")
-                        .expect("dicionario.chaves") as u32;
-                    self.emitir(Op::ChamaMetodo(m, 0), iteravel.span);
-                }
+                self.iteravel(alvo, iteravel);
                 self.emitir(Op::IterInicio(it), iteravel.span);
                 let laco = self.aqui();
                 let pfim = self.emitir(Op::IterProximo(it, 0), iteravel.span);

@@ -27,7 +27,7 @@ pub const MAGICA: &[u8; 4] = b"GDRB";
 
 /// Versão do formato. Suba sempre que a tabela de instruções ou os campos
 /// gravados mudarem.
-pub const VERSAO_FORMATO: u32 = 4;
+pub const VERSAO_FORMATO: u32 = 5;
 
 /// Problema ao ler bytes que deveriam ser bytecode.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -530,6 +530,7 @@ fn gravar_classe(e: &mut Escritor, c: &ClasseDesc) {
         e.texto(n);
         e.u8(*r);
     }
+    e.textos(&c.reais);
 }
 
 fn ler_classe(l: &mut Leitor) -> R<ClasseDesc> {
@@ -560,6 +561,7 @@ fn ler_classe(l: &mut Leitor) -> R<ClasseDesc> {
                 .map(|_| Ok((l.texto()?, l.u8()?)))
                 .collect::<R<_>>()?
         },
+        reais: l.textos()?,
     })
 }
 
@@ -608,6 +610,7 @@ pub fn gravar_proto(e: &mut Escritor, p: &Proto) {
     }
     e.opcao_u32(p.classe);
     e.u32s(&p.dinamicos);
+    e.u64(p.reais);
 }
 
 /// Limite de funções aninhadas na leitura (bytes estragados não estouram a pilha).
@@ -660,6 +663,7 @@ fn ler_proto_em(l: &mut Leitor, profundidade: u32) -> R<Proto> {
         .collect::<R<Vec<_>>>()?;
     let classe = l.opcao_u32()?;
     let dinamicos = l.u32s()?;
+    let reais = l.u64()?;
     let p = Proto {
         nome,
         aridade,
@@ -678,6 +682,7 @@ fn ler_proto_em(l: &mut Leitor, profundidade: u32) -> R<Proto> {
         vida,
         classe,
         dinamicos,
+        reais,
         rapido: Default::default(),
     };
     conferir(&p, l)?;
@@ -791,6 +796,7 @@ mod testes {
             vida: vec![(0, 3), (u32::MAX, u32::MAX)],
             classe: Some(7),
             dinamicos: vec![1],
+            reais: 1 | 1 << 63,
             ..Default::default()
         };
         let c = p.constante(Constante::Real(-0.0));
@@ -830,6 +836,7 @@ mod testes {
             metodos: vec![("m".into(), true)],
             tem_iniciar: true,
             restritos: vec![("y".into(), 2)],
+            reais: vec!["x".into()],
             ..Default::default()
         }));
         p.emitir(Op::Closure(0), Span::new(9, 12));
@@ -849,6 +856,8 @@ mod testes {
         assert_eq!(q.vida, p.vida);
         assert_eq!(q.marcas, p.marcas);
         assert_eq!(q.classes[0].restritos, p.classes[0].restritos);
+        assert_eq!(q.classes[0].reais, p.classes[0].reais);
+        assert_eq!(q.reais, p.reais);
         assert!(
             matches!(q.constantes[0], Constante::Real(r) if r.to_bits() == (-0.0f64).to_bits())
         );

@@ -1,0 +1,13 @@
+// um nome sozinho percorre as chaves do dicionário, com ou sem tipo escrito;
+// dois nomes percorrem os pares
+funcao chaves(c) { var t: qualquer[] = []; para cada x em c { t.adicionar(x); } retorna t; }
+funcao pares(c) {
+    var t: texto[] = []; para cada (k, v) em c { t.adicionar("${k}=${v}"); } retorna t;
+}
+funcao dobros(c) { retorna [x + x para cada x em c]; }
+var d = {"a": 1, "b": 2};
+escreva(chaves(d), pares(d), dobros(d));
+escreva(chaves([3, 4]), chaves("oi"), chaves((1, "dois")), chaves(#{7}), chaves(1..=3));
+escreva(pares([(1, 2), (3, 4)]), dobros([5, 6]));
+var outros: qualquer[] = [1, 2.5, nulo, verdadeiro];
+para cada c em outros { tente { chaves(c); } pegue (erro) { escreva(erro); } }

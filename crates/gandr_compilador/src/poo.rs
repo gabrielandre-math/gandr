@@ -212,6 +212,16 @@ impl<'a> Compilador<'a> {
                     Some((Txt::from(m.nome()), n))
                 })
                 .collect(),
+            reais: c
+                .membros
+                .iter()
+                .filter_map(|m| match &m.k {
+                    MembroK::Campo { decl, .. } => Some(decl),
+                    _ => None,
+                })
+                .filter(|d| self.a.tipos_decl.get(&d.id).is_some_and(crate::eh_real))
+                .map(|d| Txt::from(d.nome.as_str()))
+                .collect(),
         };
         let classe_fora = self.classe_atual.replace(cc.global);
         // valores iniciais dos campos de instância

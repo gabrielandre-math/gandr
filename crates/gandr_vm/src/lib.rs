@@ -1223,6 +1223,7 @@ impl Vm {
 
     fn entrar(&mut self, c: Rc<Closure>, nargs: usize) -> Resultado<()> {
         let p = &c.proto;
+        self.reais_na_entrada(p, nargs);
         let nargs = if p.variadico {
             self.juntar_variadicos(p, nargs)?
         } else {
@@ -1280,6 +1281,16 @@ impl Vm {
             self.observador = Some(obs);
         }
         Ok(())
+    }
+
+    /// Os `nargs` argumentos no topo da pilha vão para os parâmetros de `p`:
+    /// os inteiros viram reais onde o parâmetro é `real`.
+    #[inline(always)]
+    pub(crate) fn reais_na_entrada(&mut self, p: &Proto, nargs: usize) {
+        if p.reais != 0 {
+            let base = self.pilha.len() - nargs;
+            poo::reais_na_entrada(p.reais, ultimo_parametro(p), &mut self.pilha[base..]);
+        }
     }
 
     /// Junta num vetor os argumentos a partir do parâmetro variádico (o último)
@@ -2775,6 +2786,16 @@ impl Vm {
                 }
                 Op::ParaInicio(slot, d) => {
                     let s = base + slot as usize;
+                    // sem tipo no programa, o limite pode chegar real ou texto
+                    for (k, parte) in [(s, "início"), (s + 1, "fim")] {
+                        let v = &self.pilha[k];
+                        if !matches!(v, Valor::Inteiro(_)) {
+                            erro!(ErroExec::new_tipo(format!(
+                                "o {parte} do `para` precisa ser inteiro, mas é {}",
+                                v.nome_tipo()
+                            )));
+                        }
+                    }
                     match &self.pilha[s + 2] {
                         Valor::Inteiro(0) => erro!(ErroExec::novo(
                             "E3006",
@@ -2920,6 +2941,7 @@ impl Vm {
                     if dinamico(&proto, ip) {
                         let alvo = &self.pilha[self.pilha.len() - 2];
                         tentar!(self.conferir_visibilidade(alvo, &nome, proto.classe));
+                        self.real_no_campo(&nome);
                     }
                     tentar!(self.guardar_membro(&nome));
                 }
@@ -3193,6 +3215,16 @@ pub fn erro_tempo(limite: std::time::Duration) -> ErroExec {
     )
     .explicando("pode ser um laço que nunca termina, um algoritmo lento demais para a entrada ou uma espera longa com `tempo.dormir`")
     .sugerindo("confira a condição de parada dos laços e tire as esperas que o exercício não pede")
+}
+
+/// A posição do parâmetro que fica com os argumentos que sobram (o último, se
+/// for `...nome`).
+fn ultimo_parametro(p: &Proto) -> usize {
+    if p.variadico {
+        p.aridade as usize - 1
+    } else {
+        usize::MAX
+    }
 }
 
 /// Os limites da execução (passos, memória, tempo) param o programa: um

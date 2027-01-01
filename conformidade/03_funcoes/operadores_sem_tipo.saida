@@ -1,0 +1,29 @@
+-7 / 2 = -3
+-7 % 3 = -1
+7.0 / 2 = 3.5
+2 ** 10 = 1024
+2 ** -1 -> ErroAritmetico: expoente negativo em potência de inteiros
+1 / 0 -> ErroAritmetico: divisão por zero
+1.0 / 0 -> ErroAritmetico: divisão por zero
+1 << 40 = 1099511627776
+1 << 64 -> ErroAritmetico: não dá para deslocar 64 casas: o inteiro tem 64 bits
+ab + cd = abcd
+ab + 3 -> ErroDeTipo: o operador `+` não funciona entre texto e inteiro
+7 + ab -> ErroDeTipo: o operador `+` não funciona entre inteiro e texto
+[1] + [2] = [1, 2]
+[1] + 2 -> ErroDeTipo: o operador `+` não funciona entre vetor e inteiro
+ab < b = verdadeiro
+1 < b -> ErroDeTipo: não dá para comparar inteiro com texto
+3 == 3.0 = verdadeiro
+3 == 3 = falso
+nulo - 1 -> ErroDeTipo: o operador `-` não funciona entre nulo e inteiro
+20
+ErroDeIndice: posição -1 fora dos limites: o vetor tem 3 elementos (posições 0 a 2)
+ErroDeTipo: não dá para acessar vetor com um índice real
+i
+ErroDeChave: a chave "b" não existe no dicionário
+[10, 20, 9]
+ErroDeIndice: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0 a 2)
+ErroDeIndice: posição -1 fora dos limites: o vetor tem 3 elementos (posições 0 a 2)
+ErroDeTipo: textos não podem ser alterados por posição
+[10, 20, 9]

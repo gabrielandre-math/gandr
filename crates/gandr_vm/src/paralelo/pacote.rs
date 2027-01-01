@@ -64,6 +64,8 @@ pub(crate) struct ClasseEnviada {
     nomes_metodos: Vec<Arc<str>>,
     nomes_estaticos: Vec<Arc<str>>,
     restritos: Vec<(Arc<str>, u32, u8)>,
+    reais: Vec<Arc<str>>,
+    campos_reais: u64,
     /// Número de série da classe na máquina principal: quem recebe a classe
     /// de volta usa a original em vez de criar outra.
     serial: u64,
@@ -433,6 +435,8 @@ impl<'a> Codificador<'a> {
                 .iter()
                 .map(|(n, (g, k))| (texto(n), *g, *k))
                 .collect(),
+            reais: nomes(&c.reais),
+            campos_reais: c.campos_reais,
             serial,
         })))
     }
@@ -730,6 +734,8 @@ impl Decodificador<'_> {
                         .iter()
                         .map(|(n, g, k)| (rc_texto(n), (*g, *k)))
                         .collect(),
+                    reais: nomes(&c.reais),
+                    campos_reais: c.campos_reais,
                     serial: ClasseRt::novo_serial(),
                     vtabela,
                     posicao_metodo,

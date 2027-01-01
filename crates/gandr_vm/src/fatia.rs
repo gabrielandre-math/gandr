@@ -71,7 +71,7 @@ pub fn lidas(colecao: &Valor, inicio: &Valor, fim: &Valor, passo: &Valor) -> Vec
         _ => 0,
     };
     let (Ok(i), Ok(j), Ok(k)) = (
-        limite(inicio, "inicio"),
+        limite(inicio, "início"),
         limite(fim, "fim"),
         limite(passo, "passo"),
     ) else {
@@ -83,7 +83,7 @@ pub fn lidas(colecao: &Valor, inicio: &Valor, fim: &Valor, passo: &Valor) -> Vec
 /// `colecao[inicio:fim:passo]`; limites ausentes chegam como nulo.
 pub fn fatiar(colecao: &Valor, inicio: &Valor, fim: &Valor, passo: &Valor) -> Resultado<Valor> {
     let (i, j, k) = (
-        limite(inicio, "inicio")?,
+        limite(inicio, "início")?,
         limite(fim, "fim")?,
         limite(passo, "passo")?,
     );

@@ -276,6 +276,7 @@ impl Vm {
         let mut obter = HashMap::new();
         let mut definir = HashMap::new();
         let mut restritos: HashMap<Txt, (u32, u8)> = HashMap::new();
+        let mut reais = d.reais.clone();
         for i in &interfaces {
             ancestrais.extend(i.ancestrais.iter().copied());
             for (k, v) in &i.metodos {
@@ -292,9 +293,11 @@ impl Vm {
             obter.extend(p.obter.iter().map(|(k, v)| (k.clone(), v.clone())));
             definir.extend(p.definir.iter().map(|(k, v)| (k.clone(), v.clone())));
             restritos.extend(p.restritos.iter().map(|(k, v)| (k.clone(), *v)));
+            reais.extend(p.reais.iter().cloned());
         }
         for m in &mesclas {
             restritos.extend(m.restritos.iter().map(|(k, v)| (k.clone(), *v)));
+            reais.extend(m.reais.iter().cloned());
             ancestrais.extend(m.ancestrais.iter().copied());
             for c in &m.campos {
                 if !campos.contains(c) {
@@ -340,6 +343,12 @@ impl Vm {
             .enumerate()
             .map(|(i, c)| (c.clone(), i))
             .collect();
+        let campos_reais = campos
+            .iter()
+            .take(64)
+            .enumerate()
+            .filter(|(_, c)| reais.contains(c))
+            .fold(0, |m, (i, _)| m | 1 << i);
         let estaticos = d
             .estaticos
             .iter()
@@ -370,6 +379,8 @@ impl Vm {
             nomes_metodos,
             nomes_estaticos,
             restritos,
+            reais,
+            campos_reais,
             serial: ClasseRt::novo_serial(),
             vtabela,
             posicao_metodo,
@@ -478,6 +489,7 @@ impl Vm {
         obj: Valor,
     ) {
         use crate::valor::FonteCampo;
+        reais_na_entrada(s.reais, usize::MAX, &mut self.pilha[inicio..]);
         self.contadores.chamadas += 1;
         self.contar_passos(s.instrucoes);
         self.contadores.atribuicoes += s.guardas.len() as u64;
@@ -509,9 +521,10 @@ impl Vm {
         inicio: usize,
         obj: Valor,
     ) -> Resultado<()> {
-        let args = self.pilha.split_off(inicio + 1);
+        let mut args = self.pilha.split_off(inicio + 1);
         self.pilha.pop();
         if c.tipo == 2 {
+            reais_na_entrada(c.campos_reais, usize::MAX, &mut args);
             if let Valor::Objeto(o) = &obj {
                 let mut campos = o.campos.borrow_mut();
                 for (i, a) in args.into_iter().enumerate() {
@@ -801,6 +814,23 @@ impl Vm {
                 None => Err(erro_membro(n.nome_tipo(), nome)),
             },
             v => Err(erro_membro(v.nome_tipo(), nome)),
+        }
+    }
+
+    /// O valor no topo vai para `alvo.nome`, de um alvo sem tipo: o inteiro
+    /// vira real se o campo foi declarado `real`. A pilha tem [alvo, valor].
+    pub(crate) fn real_no_campo(&mut self, nome: &str) {
+        let n = self.pilha.len();
+        let Valor::Inteiro(x) = self.pilha[n - 1] else {
+            return;
+        };
+        let classe = match &self.pilha[n - 2] {
+            Valor::Objeto(o) => &o.classe,
+            Valor::Classe(c) => c,
+            _ => return,
+        };
+        if classe.reais.iter().any(|r| **r == *nome) {
+            self.pilha[n - 1] = Valor::Real(x as f64);
         }
     }
 
@@ -1350,6 +1380,8 @@ pub(crate) fn classe_vazia(
         nomes_metodos: Vec::new(),
         nomes_estaticos: Vec::new(),
         restritos: HashMap::new(),
+        reais: Vec::new(),
+        campos_reais: 0,
         serial: ClasseRt::novo_serial(),
         vtabela: Vec::new(),
         posicao_metodo: HashMap::new(),
@@ -1448,6 +1480,23 @@ pub fn objeto_novo_com(
 
 /// O construtor da classe, se ele só guarda argumentos e constantes nos
 /// campos do próprio objeto (guardas fixas, sem `definir`, sem padrões).
+/// Troca por real cada inteiro de `args` que chega num parâmetro marcado em
+/// `reais` (veja `Proto::reais`); os que passam de `ultimo` são dele.
+#[inline(always)]
+pub(crate) fn reais_na_entrada(reais: u64, ultimo: usize, args: &mut [Valor]) {
+    if reais == 0 {
+        return;
+    }
+    for (i, v) in args.iter_mut().enumerate() {
+        if let Valor::Inteiro(n) = v {
+            let i = i.min(ultimo) as u32;
+            if reais.checked_shr(i).is_some_and(|r| r & 1 == 1) {
+                *v = Valor::Real(*n as f64);
+            }
+        }
+    }
+}
+
 fn construtor_simples(c: &Rc<ClasseRt>) -> Option<Rc<crate::valor::ConstrutorSimples>> {
     if let Some(r) = &*c.simples.borrow() {
         return r.clone();
@@ -1516,6 +1565,7 @@ fn analisar_construtor(c: &Rc<ClasseRt>) -> Option<crate::valor::ConstrutorSimpl
     }
     Some(crate::valor::ConstrutorSimples {
         aridade,
+        reais: p.reais,
         instrucoes: cod.len() as u64,
         guardas,
     })

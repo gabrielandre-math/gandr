@@ -1,0 +1,21 @@
+// com o lado esquerdo sem tipo, a conta pode ser o operador de uma classe: o
+// resultado é o que o operador devolve, e um inteiro vira real se ele pede real
+classe Medida {
+    valor: real;
+    construtor(valor: real) { isto.valor = valor; }
+    operador *(k: real): Medida { retorna novo Medida(isto.valor * k); }
+    operador +(k: real): texto { retorna "${isto.valor} + ${k}"; }
+    operador /(k: real): real { retorna isto.valor / k; }
+    paraTexto(): texto { retorna "${isto.valor} m"; }
+}
+funcao escala(v) {
+    var r = v * 2.5;
+    retorna r.valor;
+}
+funcao dobro(v) { retorna v * 2; }
+funcao mais(v) { retorna v + 1; }
+funcao parte(v, k) { retorna v / k; }
+var m = novo Medida(3);
+escreva(escala(m), dobro(m), mais(m), parte(m, 2));
+escreva(m * 2, m + 1, m / 2);
+escreva(dobro(4), dobro(1.5), mais(4), parte(7, 2), parte(7, 2.0));

@@ -1,0 +1,31 @@
+// os limites do `para` são calculados uma vez, antes da primeira volta
+var fim = 3;
+para i de 1 ate fim { fim += 10; escreva(i, fim); }
+var contas = 0;
+funcao limite(): inteiro { contas += 1; retorna 4; }
+para i de 0 ate limite() passo 2 { escreva(i); }
+escreva(contas);
+// um vetor que cresce durante o laço é percorrido até o fim; o dicionário e o
+// conjunto são percorridos como estavam no começo
+var fila = [1, 2];
+para cada x em fila { se x < 4 { fila.adicionar(x + 2); } escreva(x); }
+var d = {"a": 1, "b": 2};
+para cada (c, v) em d { d["${c}${c}"] = v; }
+escreva(d);
+var s = #{1, 2};
+para cada x em s { s.adicionar(x * 10); s.remover(x); }
+escreva(s);
+// limites sem tipo precisam ser inteiros
+funcao conta(a, b, p) {
+    var t: inteiro[] = [];
+    para i de a ate b passo p { t.adicionar(i); }
+    retorna t;
+}
+funcao tenta(a, b, p) { tente { escreva(conta(a, b, p)); } pegue (erro) { escreva(erro); } }
+tenta(1, 3, 1);
+tenta(3, 1, -1);
+tenta(1, 3.0, 1);
+tenta("1", 3, 1);
+tenta(1, nulo, 1);
+tenta(1, 3, 0.5);
+tenta(1, 3, 0);

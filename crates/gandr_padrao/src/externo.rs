@@ -23,14 +23,30 @@ use std::ffi::{c_void, CStr, CString};
 
 /// As implementações das funções ocultas, na ordem de `NATIVAS_OCULTAS`.
 pub fn ocultas() -> Vec<(&'static str, FnNativa)> {
-    let fs: [FnNativa; 5] = [
+    let fs: [FnNativa; 6] = [
         carregar,
         chamar,
         gandr_vm::paralelo::nativa_tarefa,
         gandr_vm::paralelo::nativa_aguardar,
         gandr_vm::paralelo::nativa_paralelo,
+        escreva_solta,
     ];
     NATIVAS_OCULTAS.iter().copied().zip(fs).collect()
+}
+
+/// `escreva` chamada por um valor sem tipo (`f(1, 2)` com `f = escreva`): todos
+/// os argumentos são valores para mostrar.
+fn escreva_solta(vm: &mut Vm, args: &[Valor]) -> Resultado<Valor> {
+    let mut s = String::new();
+    for (i, v) in args.iter().enumerate() {
+        if i > 0 {
+            s.push(' ');
+        }
+        s.push_str(&vm.exibir_r(v)?);
+    }
+    s.push('\n');
+    vm.escrever(&s);
+    Ok(Valor::Ausente)
 }
 
 // ----- permissão --------------------------------------------------------------------

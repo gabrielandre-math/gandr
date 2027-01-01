@@ -7,7 +7,7 @@
 
 use gandr_bytecode::{Captura, Constante, Op, Proto, Txt, ESPALHADA};
 use gandr_diagnosticos::Span;
-use gandr_semantica::{externo, Analise, FonteArg, Ref, Tipo, NATIVAS};
+use gandr_semantica::{externo, Analise, Conversao, FonteArg, Ref, Tipo, NATIVAS};
 use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -559,15 +559,7 @@ impl<'a> Compilador<'a> {
                 ..
             } => {
                 let it = self.novo_slot("(iterador)");
-                self.expr(iteravel);
-                if self.a.para_chaves.contains(&iteravel.id) {
-                    let m = gandr_semantica::metodo_por_nome(
-                        gandr_semantica::Receptor::Dicionario,
-                        "chaves",
-                    )
-                    .expect("dicionario.chaves") as u32;
-                    self.emitir(Op::ChamaMetodo(m, 0), iteravel.span);
-                }
+                self.iteravel(alvo, iteravel);
                 self.emitir(Op::IterInicio(it), iteravel.span);
                 let laco = self.aqui();
                 self.marcar(span);
@@ -947,6 +939,13 @@ impl<'a> Compilador<'a> {
             .take_while(|p| p.padrao.is_none() && !p.variadico)
             .count() as u16;
         est.proto.variadico = f.params.last().is_some_and(|p| p.variadico);
+        for (i, p) in f.params.iter().take(64).enumerate() {
+            let real = match self.a.tipos_decl.get(&p.decl.id) {
+                Some(Tipo::Vetor(t)) if p.variadico => **t == Tipo::Real,
+                t => t.is_some_and(eh_real),
+            };
+            est.proto.reais |= u64::from(real) << i;
+        }
         self.funcs.push(est);
         if gandr_semantica::dicas::tem_produzir(f) {
             self.emitir(Op::Gerador, f.span);
@@ -1094,9 +1093,95 @@ impl<'a> Compilador<'a> {
         }
         if self.a.para_real.contains(&e.id) {
             self.emitir(Op::ParaReal, e.span);
+        } else if let Some((c, _)) = self
+            .a
+            .conversoes
+            .get(&e.id)
+            .filter(|(c, _)| falta_converter(c))
+        {
+            let nome = match &e.tipo {
+                ExprK::Nome(n) | ExprK::Membro { nome: n, .. } => n,
+                _ => "anônima",
+            };
+            self.converter(&c.clone(), nome, e.span);
         }
         if let Some(f) = self.a.faixas_valor.get(&e.id).copied() {
             self.emitir(Op::ConfereFaixa(f.largura.codigo(), f.profundidade), e.span);
+        }
+    }
+
+    /// Troca o valor do topo pelo mesmo valor no tipo do lugar para onde ele vai.
+    fn converter(&mut self, c: &Conversao, nome: &str, span: Span) {
+        match c {
+            Conversao::Real => {
+                self.emitir(Op::ParaReal, span);
+            }
+            Conversao::Grande | Conversao::Decimal => {
+                let tmp = self.novo_slot("(valor)");
+                self.emitir(Op::GuardaLocal(tmp), span);
+                let nativa = match c {
+                    Conversao::Grande => "inteiroGrande",
+                    _ => "decimal",
+                };
+                self.emitir(Op::Nativa(indice_nativa(nativa)), span);
+                self.emitir(Op::CarregaLocal(tmp), span);
+                self.emitir(Op::Chama(1), span);
+            }
+            Conversao::Opcional(c) => {
+                let cheio = self.emitir(Op::PuloSeNaoNulo(0), span);
+                self.emitir(Op::Nulo, span);
+                let fim = self.emitir(Op::Pulo(0), span);
+                self.remendar(cheio);
+                self.converter(c, nome, span);
+                self.remendar(fim);
+            }
+            Conversao::Tupla(itens) => {
+                let tmp = self.novo_slot("(tupla)");
+                self.emitir(Op::GuardaLocal(tmp), span);
+                for (i, c) in itens.iter().enumerate() {
+                    self.emitir(Op::CarregaLocal(tmp), span);
+                    self.emitir(Op::CampoTupla(i as u32), span);
+                    if let Some(c) = c {
+                        self.converter(c, nome, span);
+                    }
+                }
+                self.emitir(Op::NovaTupla(itens.len() as u32), span);
+            }
+            Conversao::Funcao(params, retorno) => {
+                let tmp = self.novo_slot("(função)");
+                self.emitir(Op::GuardaLocal(tmp), span);
+                let mut est = EstadoFuncao::novo(nome);
+                est.proto.aridade = params.len() as u16;
+                est.proto.obrigatorios = params.len() as u16;
+                est.proto.capturas = vec![Captura {
+                    local: true,
+                    indice: tmp,
+                }];
+                self.funcs.push(est);
+                self.emitir(Op::CarregaCaptura(0), span);
+                for (i, _) in params.iter().enumerate() {
+                    self.novo_slot(&format!("#{i}"));
+                }
+                for (i, c) in params.iter().enumerate() {
+                    self.emitir(Op::CarregaLocal(i as u16), span);
+                    if let Some(c) = c.as_ref().filter(|c| **c != Conversao::Real) {
+                        self.converter(c, nome, span);
+                    }
+                }
+                self.emitir(Op::Chama(params.len() as u8), span);
+                if let Some(c) = retorno {
+                    self.converter(c, nome, span);
+                }
+                self.emitir(Op::Retorna, span);
+                let mut est = self.funcs.pop().unwrap();
+                let capturas = std::mem::take(&mut est.proto.capturas);
+                let mut proto = self.fechar(est);
+                proto.capturas = capturas;
+                let pai = self.f();
+                pai.proto.protos.push(Rc::new(proto));
+                let idx = pai.proto.protos.len() as u32 - 1;
+                self.emitir(Op::Closure(idx), span);
+            }
         }
     }
 
@@ -1185,7 +1270,14 @@ impl<'a> Compilador<'a> {
                 Some(Ref::Global(g)) => {
                     self.emitir(Op::CarregaGlobal(g), span);
                 }
-                Some(Ref::Nativa(i)) => self.nativa(i, span),
+                Some(Ref::Nativa(i)) => {
+                    let solta = self.a.funcoes_soltas.contains(&e.id);
+                    if solta && NATIVAS[i as usize].nome == "escreva" {
+                        self.emitir(Op::Nativa(externo::indice_escreva_solta()), span);
+                    } else {
+                        self.nativa(i, span)
+                    }
+                }
                 None => match self.a.variantes_nome.get(&e.id).cloned() {
                     Some((g, var)) => {
                         self.emitir(Op::CarregaGlobal(g), span);
@@ -1500,6 +1592,27 @@ fn coletar_decls<'b>(instrs: &'b [Instr], saida: &mut Vec<&'b Decl>) {
             InstrK::Bloco(b) if b.span == Span::new(0, 0) => coletar_decls(&b.instrucoes, saida),
             _ => {}
         }
+    }
+}
+
+/// Falta converter algo? O parâmetro `real` a máquina converte, na entrada da
+/// chamada.
+fn falta_converter(c: &Conversao) -> bool {
+    match c {
+        Conversao::Funcao(params, retorno) => {
+            retorno.is_some() || params.iter().flatten().any(|c| *c != Conversao::Real)
+        }
+        Conversao::Tupla(itens) => itens.iter().flatten().any(falta_converter),
+        Conversao::Opcional(c) => falta_converter(c),
+        _ => true,
+    }
+}
+
+/// `real` ou `real?`.
+pub(crate) fn eh_real(t: &Tipo) -> bool {
+    match t {
+        Tipo::Opcional(t) => **t == Tipo::Real,
+        t => *t == Tipo::Real,
     }
 }
 
