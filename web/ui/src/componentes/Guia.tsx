@@ -8,6 +8,7 @@ import * as c from '../controle';
 import { Botao } from './ui';
 import { teclaCtrl } from '../util';
 import { useTelefone } from '../telefone';
+import { useAprender } from '../aprender/estado';
 
 interface Passo {
   alvo: string;
@@ -121,6 +122,8 @@ export function Guia() {
   const guia = useEstado((s) => s.guia);
   const carga = useEstado((s) => s.carga);
   const ocupada = useEstado((s) => !!s.dialogo || !!s.confirmacao || s.paleta || !!s.simbolos || s.assistindo);
+  // o Aprender cobre o editor inteiro: o guia some e volta quando ele fecha
+  const lendo = useAprender((s) => s.aberto);
   const reduzido = useReducedMotion();
   const telefone = useTelefone();
   const passos = telefone ? PASSOS_TELEFONE : PASSOS;
@@ -150,23 +153,23 @@ export function Guia() {
     };
   }, [guia, passo]);
 
-  // Esc sai do guia (sem atrapalhar o Esc de uma janela aberta)
+  // Esc sai do guia (sem atrapalhar o Esc de uma janela, de um menu ou do Aprender)
   useEffect(() => {
-    if (guia === null) return;
+    if (guia === null || lendo) return;
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || ler().dialogo || ler().paleta || ler().rodando) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || ler().dialogo || ler().paleta || ler().rodando) return;
       c.fecharGuia(false);
     };
     window.addEventListener('keydown', aoTeclar);
     return () => window.removeEventListener('keydown', aoTeclar);
-  }, [guia]);
+  }, [guia, lendo]);
 
   useLayoutEffect(() => {
     if (balao.current) setAltura(balao.current.offsetHeight);
   }, [guia, caixa?.width]);
 
-  // o convite espera a janela fechar: por cima dela ele taparia o título
-  if (guia === null || (convite && (carga !== 'pronto' || ocupada))) return null;
+  // o guia espera a janela fechar: por cima dela o balão taparia o título
+  if (guia === null || lendo || ocupada || (convite && carga !== 'pronto')) return null;
   const pos = posicaoDoBalao(caixa, altura);
   const tempo = reduzido ? { duration: 0 } : { duration: 0.3, ease: [0.23, 1, 0.32, 1] as const };
 

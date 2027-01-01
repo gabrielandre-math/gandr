@@ -86,6 +86,17 @@ try {
     await esperar(300);
   }
 
+  // Aprender: o convite some enquanto ele está aberto, e o Esc fecha só o Aprender
+  await abrir({ guiaVisto: false });
+  await nav.ate(`() => document.querySelector('#guiaComecar')`, 'o convite', 8000);
+  await nav.rodar(`() => { document.querySelector('#btAprender').click(); }`);
+  await nav.ate(`() => document.querySelector('.aprender h1')`, 'o Aprender', 8000);
+  await esperar(300);
+  confere(!(await nav.rodar(`() => document.querySelector('#guiaComecar')`)), 'o convite do guia não fica por cima do Aprender');
+  await nav.rodar(`() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); }`);
+  await esperar(900);
+  confere(await nav.rodar(`() => !document.querySelector('.aprender') && !!document.querySelector('#guiaComecar')`), 'o Esc fecha o Aprender e o convite volta');
+
   // Preferências: sem anel na janela, sem o convite por cima, e a seção pedida fica marcada
   await abrir({ guiaVisto: false });
   await nav.ate(`() => document.querySelector('#guiaComecar')`, 'o convite', 8000);

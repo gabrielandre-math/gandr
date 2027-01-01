@@ -74,6 +74,13 @@ try {
     await conferirTela('primeira visita');
     confere((await visivel('.area-editor')) && !(await visivel('.paineis')), 'a tela abre só no código');
     confere(!/Ctrl/.test(await codigo()), 'o programa de boas-vindas não fala de Ctrl no telefone');
+    await tocar('[aria-label="Mais opções"]');
+    await ate(`(j, d) => !!d.querySelector('.menu[data-state="open"]')`, 'o menu Mais opções');
+    await new Promise((ok) => setTimeout(ok, 400));
+    const tapados = await no(`(j, d) => [...d.querySelectorAll('.menu .menu-item')].filter((e) => { const b = e.getBoundingClientRect(); return !e.contains(d.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); }).map((e) => e.innerText.trim())`);
+    confere(!tapados.length, 'o convite do guia não tapa os itens do menu', tapados);
+    await no(`(j, d) => { d.activeElement.dispatchEvent(new j.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); }`);
+    await ate(`(j, d) => !d.querySelector('.menu') && !!d.querySelector('#guiaComecar')`, 'o Esc fechar só o menu');
     await tocar('#guiaComecar');
     await tocar('#btExecutar');
     await ate(`(j, d) => /5! = 120/.test(d.querySelector('#saida')?.innerText || '')`, 'a saída aparecer');

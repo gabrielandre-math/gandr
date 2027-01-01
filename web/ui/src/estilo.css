@@ -5495,6 +5495,10 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   z-index: 60;
   pointer-events: none;
 }
+/* sai da frente de um menu aberto: no telefone o convite tapava os primeiros itens */
+body:has(.menu[data-state='open']) .guia {
+  visibility: hidden;
+}
 .guia-foco {
   position: fixed;
   border-radius: 10px;
