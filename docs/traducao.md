@@ -308,13 +308,13 @@ Os quatro imprimem:
 
 O teste `crates/gandr_cli/tests/tradutores.rs` traduz os programas de `conformidade/` que não têm erro esperado, roda cada um com `python3` e com `node` (com a `.entrada` do programa, quando houver) e compara com a `.saida`. O teste `traducoes_para_java` faz o mesmo com `javac` e `java`: compila o `Gandr.java` uma vez, compila cada programa contra ele e roda com `LANG=C.UTF-8`, até oito programas ao mesmo tempo. Sem `python3`, `node` ou `javac` no sistema, aquela parte é pulada com um aviso. O teste falha se menos de 98% dos programas traduzidos (99% no Java) derem a mesma saída. `GANDR_TRADUCAO_FILTRO=parte_do_nome` roda só os programas cujo caminho contém o texto.
 
-Resultado atual, dos 475 programas sem erro esperado:
+Resultado atual, dos 478 programas sem erro esperado:
 
 | Destino | Traduzidos | Mesma saída | Percentual |
 |---|---|---|---|
-| Python (3.8 e 3.14) | 352 | 351 | 99,7% |
-| JavaScript (Node) | 352 | 351 | 99,7% |
-| Java (17) | 444 | 441 | 99,3% |
+| Python (3.8 e 3.14) | 354 | 353 | 99,7% |
+| JavaScript (Node) | 354 | 353 | 99,7% |
+| Java (17) | 447 | 444 | 99,3% |
 
 O programa que falha no Python e no JavaScript é `25_maquina/visibilidade.gandr`: ele acessa um campo privado por um valor `qualquer` e espera o erro de execução do Gandr, que o código traduzido não confere (veja "Visibilidade" acima). No Java ele dá a mesma saída do Gandr, porque o acesso por `qualquer` passa pelo apoio, que confere a visibilidade. Os três que falham no Java contam ou percorrem textos com emoji e letras compostas (`27_biblioteca/grafemas.gandr`, `27_biblioteca/regex_textos.gandr` e `45_ordem_das_contas/letras_como_se_leem.gandr`; veja "Grafemas" acima).
 

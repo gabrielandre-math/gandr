@@ -28,8 +28,10 @@ Há duas exceções, e as duas aparecem com destaque nas [notas das versões](..
 - **Dicionário sem tipo escrito no `para cada`, na 1.0.1.** Com um nome só, o laço percorre as chaves. Na 1.0.0 era assim quando o tipo do dicionário estava escrito; sem ele, o nome recebia o par. Para receber o par, use dois nomes: `para cada (chave, valor) em d`.
 - **Igualdade de coleções com objetos, na 1.0.1.** O `operador ==` da classe vale também dentro de vetores, tuplas, dicionários e registros. Na 1.0.0, `[a] == [b]` dava `falso` mesmo com `a == b`.
 - **`escreva` guardado num nome sem tipo, na 1.0.1.** A 1.0.0 escrevia uma linha vazia, ou só o primeiro valor. Agora escreve todos.
+- **Frequências de valores que não podem ser chave, na 1.0.1.** `estatistica.frequencias` de um vetor de reais, ou de vetores, devolvia um dicionário vazio. Agora é o erro E3011, e a contagem de reais sai em `estatistica.tabelaDeFrequencias`.
+- **Tipo do `paraDicionario` só com a chave, na 1.0.1.** O dicionário tem o tipo dos itens do vetor. Na 1.0.0 esse tipo ficava em aberto: os métodos dos objetos eram recusados, e dava para guardar no dicionário um valor de outro tipo, o que agora é erro.
 
-Essas cinco últimas são defeitos em que a 1.0.0 fazia diferente da especificação. Nenhum dos 436 programas guardados mudou por causa delas.
+Tirando o arredondamento, são defeitos em que a 1.0.0 fazia diferente do que a documentação diz. Nenhum dos 436 programas guardados mudou por causa deles.
 
 ## Como algo sai da linguagem
 
@@ -39,7 +41,7 @@ Essas cinco últimas são defeitos em que a 1.0.0 fazia diferente da especifica�
 
 ## O que confere isso
 
-A pasta [`compatibilidade/1.0`](../compatibilidade/1.0) guarda uma cópia parada de 456 programas da 1.0, com a saída de cada um. O CI roda todos a cada envio, no Linux, no macOS e no Windows, e uma versão nova só sai com todos passando:
+A pasta [`compatibilidade/1.0`](../compatibilidade/1.0) guarda uma cópia parada de 436 programas da 1.0, com a saída de cada um, e dos 20 módulos que eles importam. O CI roda todos a cada envio, no Linux, no macOS e no Windows, e uma versão nova só sai com todos passando:
 
 ```sh
 cargo test -p gandr_cli --test compatibilidade
