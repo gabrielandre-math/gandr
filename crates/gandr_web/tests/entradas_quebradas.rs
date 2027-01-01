@@ -421,6 +421,8 @@ fn programas_estragados_nao_derrubam() {
             .iter()
             .filter_map(|p| std::fs::read_to_string(p).ok())
             .filter(|t| t.len() < 6000)
+            // aqui a rede é a de verdade, e uma conexão que demora parece um travamento
+            .filter(|t| !t.contains("importar rede"))
             .collect(),
     );
     let numero = |n: &str| std::env::var(n).ok().and_then(|v| v.parse::<u64>().ok());
