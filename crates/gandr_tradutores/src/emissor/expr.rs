@@ -1522,6 +1522,15 @@ impl Emissor<'_> {
                 }
             }
         }
+        // `x.comparar(y)` com `x` de um tipo genérico: pode ser um número ou um
+        // texto, que não têm esse método no alvo
+        if let ExprK::Membro { objeto, nome, .. } = &funcao.tipo {
+            if nome == "comparar" && crate::comum::so_comparavel(&self.tipo(objeto)) {
+                let mut todos = vec![self.e(objeto), "\"comparar\"".into()];
+                todos.extend(self.argumentos(e.id, args, true));
+                return (format!("gandr.metodo({})", todos.join(", ")), P_PRIM);
+            }
+        }
         // versão de um método sobrecarregado: cada versão tem um nome próprio
         if let Some(interno) = self.a.sobrecargas.get(&e.id).cloned() {
             let nome = self.atributo(&nome_de_versao(&interno));

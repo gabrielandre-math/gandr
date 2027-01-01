@@ -1589,7 +1589,39 @@ impl<'a> Emissor<'a> {
         Cod::novo(v.join(" && "), P_E)
     }
 
+    /// `x.comparar(y) > 0` com `x` de um tipo genérico: só a ordem importa, e
+    /// ela é o `compareTo` do Java.
+    fn ordem_do_generico(&mut self, op: OpCmp, a: &Expr, b: &Expr) -> Option<Cod> {
+        let (s, p) = match op {
+            OpCmp::Igual => ("==", P_IGUAL),
+            OpCmp::Diferente => ("!=", P_IGUAL),
+            OpCmp::Menor => ("<", P_REL),
+            OpCmp::MenorIgual => ("<=", P_REL),
+            OpCmp::Maior => (">", P_REL),
+            OpCmp::MaiorIgual => (">=", P_REL),
+            _ => return None,
+        };
+        let ExprK::Chamada { funcao, args, .. } = &a.tipo else {
+            return None;
+        };
+        let ExprK::Membro { objeto, nome, .. } = &funcao.tipo else {
+            return None;
+        };
+        let (true, ExprK::Inteiro(0), [outro]) = (self.java(), &b.tipo, args.as_slice()) else {
+            return None;
+        };
+        if nome != "comparar" || !matches!(self.tipo(objeto), Tipo::Generico(..)) {
+            return None;
+        }
+        let o = self.exp(objeto, P_PRIM);
+        let x = self.ecx(&outro.valor);
+        Some(Cod::novo(format!("{o}.compareTo({x}) {s} 0"), p))
+    }
+
     fn cmp(&mut self, op: OpCmp, a: &Expr, b: &Expr) -> Cod {
+        if let Some(c) = self.ordem_do_generico(op, a, b) {
+            return c;
+        }
         let java = self.java();
         match op {
             OpCmp::Em | OpCmp::NaoEm | OpCmp::Contem | OpCmp::NaoContem => {
@@ -3002,6 +3034,15 @@ impl<'a> Emissor<'a> {
             }
             ExprK::Membro { objeto, nome, .. } => {
                 let to = self.tipo(objeto);
+                if java && nome == "comparar" && crate::comum::so_comparavel(&to) {
+                    // um número e um texto não têm `comparar` no Java
+                    let mut todos = vec![self.ecx(objeto), "\"comparar\"".into()];
+                    todos.extend(args.iter().map(|x| self.ecx(&x.valor)));
+                    return Cod::prim(format!(
+                        "Gandr.comoInteiro(Gandr.metodoAberto({}))",
+                        todos.join(", ")
+                    ));
+                }
                 // método de classe (estático): `Classe.m(...)`
                 let o = self.exp(objeto, P_PRIM);
                 let f = self.funcao_de_metodo_em(&to, nome, Some(e.id));
@@ -3122,13 +3163,6 @@ impl<'a> Emissor<'a> {
                     "toString".into()
                 } else {
                     "ToString".into()
-                }
-            }
-            "comparar" => {
-                if self.java() {
-                    "compareTo".into()
-                } else {
-                    "CompareTo".into()
                 }
             }
             _ => {

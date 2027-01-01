@@ -1,0 +1,103 @@
+// O número que `comparar` devolve é o da conta, e não só o sinal dela.
+classe Aluno implementa Comparavel<Aluno> {
+    nome: texto;
+    idade: inteiro;
+
+    construtor(nome: texto, idade: inteiro) {
+        isto.nome = nome;
+        isto.idade = idade;
+    }
+
+    comparar(outro: Aluno): inteiro {
+        retorna isto.idade - outro.idade;
+    }
+
+    paraTexto(): texto {
+        retorna isto.nome;
+    }
+}
+
+var turma = [novo Aluno("Ana", 17), novo Aluno("Bia", 10), novo Aluno("Caio", 14)];
+escreva(turma[0].comparar(turma[1]), turma[1].comparar(turma[0]) * 2);
+turma.ordenar();
+escreva(turma);
+turma.ordenar((a, b) => b.comparar(a));
+escreva(turma, turma.mapear(a => a.comparar(turma[1])));
+
+// sem dizer `implementa Comparavel`, e com uma classe abstrata
+abstrata classe Forma {
+    abstrata area(): inteiro;
+
+    comparar(outra: Forma): inteiro {
+        retorna isto.area() - outra.area();
+    }
+}
+
+classe Quadrado herda Forma {
+    lado: inteiro;
+
+    construtor(lado: inteiro) {
+        isto.lado = lado;
+    }
+
+    @sobrescreve
+    area(): inteiro {
+        retorna isto.lado * isto.lado;
+    }
+}
+
+var formas: Forma[] = [novo Quadrado(5), novo Quadrado(3), novo Quadrado(4)];
+formas.ordenar();
+escreva(formas.mapear(f => f.area()), formas[2].comparar(formas[0]));
+
+// pedido por uma interface do programa
+interface Ordenavel {
+    valor(): inteiro;
+    comparar(outro: Ordenavel): inteiro;
+}
+
+classe Carta implementa Ordenavel {
+    numero: inteiro;
+
+    construtor(numero: inteiro) {
+        isto.numero = numero;
+    }
+
+    valor(): inteiro {
+        retorna isto.numero;
+    }
+
+    comparar(outro: Ordenavel): inteiro {
+        retorna isto.numero - outro.valor();
+    }
+}
+
+var carta: Ordenavel = novo Carta(8);
+escreva(carta.comparar(novo Carta(3)));
+
+// outros métodos com o mesmo nome: um devolve texto, o outro recebe dois valores
+classe Produto {
+    nome: texto;
+    preco: real;
+
+    construtor(nome: texto, preco: real) {
+        isto.nome = nome;
+        isto.preco = preco;
+    }
+
+    comparar(outro: Produto): texto {
+        se isto.preco > outro.preco {
+            retorna "${isto.nome} é mais caro";
+        }
+        retorna "${outro.nome} é mais caro";
+    }
+}
+
+classe Conta {
+    estatico comparar(a: real, b: real): real {
+        retorna a - b;
+    }
+}
+
+escreva(novo Produto("lápis", 2).comparar(novo Produto("caderno", 18)));
+escreva(Conta.comparar(9, 2.5));

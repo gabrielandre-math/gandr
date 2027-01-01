@@ -809,7 +809,10 @@ impl<'a> Emissor<'a> {
             // uma classe guardada num valor
             Tipo::Classe(c) if java => format!("Class<? extends {}>", self.nome_classe(&c.nome)),
             Tipo::Objeto(c) | Tipo::Classe(c) => {
-                let n = self.nome_classe(&c.nome);
+                let mut n = self.nome_classe(&c.nome);
+                if n == "Comparavel" && !self.classes.contains_key("Comparavel") {
+                    n = if java { "Comparable" } else { "IComparable" }.into();
+                }
                 if c.args.is_empty() {
                     n
                 } else {

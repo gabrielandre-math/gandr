@@ -1,0 +1,52 @@
+// `T: Comparavel<T>` aceita números, textos e objetos: `comparar` vale em todos.
+classe Aluno implementa Comparavel<Aluno> {
+    nome: texto;
+    idade: inteiro;
+
+    construtor(nome: texto, idade: inteiro) {
+        isto.nome = nome;
+        isto.idade = idade;
+    }
+
+    comparar(outro: Aluno): inteiro {
+        retorna isto.idade - outro.idade;
+    }
+
+    paraTexto(): texto {
+        retorna isto.nome;
+    }
+}
+
+funcao maior<T: Comparavel<T>>(x: T, y: T): T {
+    se x.comparar(y) > 0 {
+        retorna x;
+    }
+    retorna y;
+}
+
+funcao diferenca<T: Comparavel<T>>(x: T, y: T): inteiro {
+    retorna x.comparar(y);
+}
+
+funcao emOrdem<T: Comparavel<T>>(v: T[]): T[] {
+    var r = v.copiar();
+    para i de 0 ate r.tamanho() - 2 {
+        para j de 0 ate r.tamanho() - 2 - i {
+            se r[j].comparar(r[j + 1]) > 0 {
+                var t = r[j];
+                r[j] = r[j + 1];
+                r[j + 1] = t;
+            }
+        }
+    }
+    retorna r;
+}
+
+var ana = novo Aluno("Ana", 17);
+var bia = novo Aluno("Bia", 10);
+escreva(maior(ana, bia), maior("bola", "gato"), maior(3, 9), maior(2.5, 1.5));
+escreva(diferenca(ana, bia), diferenca("bola", "bo"), diferenca("a", "d"), diferenca(3, 9));
+escreva(emOrdem([5, 2, 9, 1]), emOrdem(["uva", "maçã", "abacaxi"]), emOrdem([ana, bia]));
+
+var comparavel: Comparavel<Aluno> = ana;
+escreva(comparavel.comparar(bia));

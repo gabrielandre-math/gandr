@@ -7,6 +7,7 @@
 //! bloco de fora da mesma função, ou quando a função usa esse nome para
 //! falar de uma variável de fora.
 
+use gandr_semantica::tipos::Tipo;
 use gandr_semantica::{Analise, Ref};
 use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
@@ -1096,6 +1097,16 @@ pub fn tem_chamada(e: &Expr) -> bool {
         ExprK::Interpolacao(ps) => ps
             .iter()
             .any(|p| matches!(p, ParteInterp::Expr { expr, .. } if tem_chamada(expr))),
+        _ => false,
+    }
+}
+
+/// Um valor que o programa só conhece como `Comparável`: `T: Comparável<T>` ou
+/// a própria interface. Ele pode ser um objeto, um número ou um texto.
+pub fn so_comparavel(t: &Tipo) -> bool {
+    match t {
+        Tipo::Generico(..) => true,
+        Tipo::Objeto(c) => c.nome.split('<').next() == Some("Comparavel"),
         _ => false,
     }
 }

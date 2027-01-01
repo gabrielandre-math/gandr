@@ -227,18 +227,10 @@ impl<'a> Emissor<'a> {
         } else {
             "public class"
         };
-        // `operador <` sem `Comparável`: a classe ganha a ordem natural do
-        // alvo, para `ordenar()`, `mínimo()` e companhia
+        // `comparar` ou `operador <` sem `Comparável`: a classe ganha a ordem
+        // natural do alvo, para `ordenar()`, `mínimo()` e companhia
         let ordem = self.ordem_por_operador(c, nome);
-        let extra: Vec<String> = if ordem {
-            vec![if java {
-                format!("Comparable<{nome}>")
-            } else {
-                format!("IComparable<{nome}>")
-            }]
-        } else {
-            Vec::new()
-        };
+        let extra = self.ordem_do_alvo(c, nome);
         let h = self.heranca(c, nome, &extra);
         let w = self.restricoes_cs(&c.genericos);
         let mods = if vis.is_empty() {
@@ -334,11 +326,35 @@ impl<'a> Emissor<'a> {
     fn ordem_por_operador(&self, c: &Classe, nome: &str) -> bool {
         c.genericos.is_empty()
             && !self.eh_comparavel(c)
+            && self.ordem_propria(c).is_none()
             && c.membros.iter().any(|m| {
                 matches!(&m.k, MembroK::Metodo { tipo: TipoMetodo::Operador, funcao, .. }
                     if funcao.nome.as_ref().is_some_and(|n| n.nome == "operador <"))
             })
             && !nome.is_empty()
+    }
+
+    /// A interface de ordem do alvo, quando a classe tem ordem e nem ela nem
+    /// uma mãe dela diz `Comparável`.
+    fn ordem_do_alvo(&self, c: &Classe, nome: &str) -> Vec<String> {
+        let outro = if self.ordem_por_operador(c, nome) {
+            nome.to_string()
+        } else {
+            let herdada = self
+                .ancestrais(c)
+                .iter()
+                .any(|a| self.eh_comparavel(a) || !self.ordem_do_alvo(a, &a.nome.nome).is_empty());
+            match self.ordem_propria(c) {
+                Some(t) if !herdada && !self.eh_comparavel(c) => self.tjc(&t),
+                _ => return Vec::new(),
+            }
+        };
+        let i = if self.java() {
+            "Comparable"
+        } else {
+            "IComparable"
+        };
+        vec![format!("{i}<{outro}>")]
     }
 
     fn interface(&mut self, c: &'a Classe, nome: &str) {
@@ -403,7 +419,7 @@ impl<'a> Emissor<'a> {
                 comps.push(format!("{tj} {}", self.nome_membro(&decl.nome)));
             }
         }
-        let h = self.heranca(c, nome, &[]);
+        let h = self.heranca(c, nome, &self.ordem_do_alvo(c, nome));
         if java {
             self.abrir(format!("record {nome}{g}({}){h}", comps.join(", ")));
         } else {
@@ -588,8 +604,109 @@ impl<'a> Emissor<'a> {
             }
         }
         self.construtores_herdados(c, nome);
-        // Comparável: a ponte para `compareTo`
-        let _ = self.eh_comparavel(c);
+    }
+
+    /// `comparar(outro): inteiro`, o método que dá a ordem dos objetos: o tipo
+    /// de `outro`. Uma enumeração já tem a ordem dela no alvo.
+    fn outro_da_ordem(&self, c: &Classe, m: &Membro) -> Option<Tipo> {
+        let MembroK::Metodo { tipo, funcao, .. } = &m.k else {
+            return None;
+        };
+        if m.estatico
+            || matches!(c.tipo, TipoClasse::Interface | TipoClasse::Enumeracao)
+            || *tipo == TipoMetodo::Operador
+            || funcao.nome.as_ref().is_none_or(|n| n.nome != "comparar")
+        {
+            return None;
+        }
+        let (ret, _) = self.assinatura(funcao, true);
+        if !matches!(ret, Tipo::Inteiro) && !ret.eh_aberto() {
+            return None;
+        }
+        let mut ps = funcao.params.iter().filter(|p| p.decl.nome != "isto");
+        let p = ps.next()?;
+        ps.next()
+            .is_none()
+            .then(|| match (self.tipo_decl(p.decl.id), &p.tipo) {
+                // num método abstrato, só o tipo escrito diz
+                (t, Some(ast)) if t.eh_aberto() => self.tipo_do_ast(ast),
+                (t, _) => t,
+            })
+    }
+
+    /// A ordem que a própria classe declara com `comparar`.
+    fn ordem_propria(&self, c: &Classe) -> Option<Tipo> {
+        c.membros.iter().find_map(|m| self.outro_da_ordem(c, m))
+    }
+
+    /// As classes de que `c` herda, da mais próxima à mais distante.
+    fn ancestrais(&self, c: &Classe) -> Vec<&'a Classe> {
+        let mut saida: Vec<&'a Classe> = Vec::new();
+        let mut pai = c.pai.as_ref().and_then(nome_tipo_ast);
+        while let Some(i) = pai.and_then(|p| self.classes.get(&p)) {
+            if saida.len() > 32 {
+                break;
+            }
+            saida.push(i.classe);
+            pai = i.classe.pai.as_ref().and_then(nome_tipo_ast);
+        }
+        saida
+    }
+
+    /// O `compareTo` que o alvo usa para ordenar: o sinal do `comparar`.
+    fn ponte_da_ordem(&mut self, c: &Classe, m: &Membro, nome: &str, ps: &[String]) {
+        let Some(outro) = self.outro_da_ordem(c, m) else {
+            return;
+        };
+        let herdada = self
+            .ancestrais(c)
+            .iter()
+            .any(|a| self.ordem_propria(a).as_ref() == Some(&outro));
+        let MembroK::Metodo { funcao, .. } = &m.k else {
+            return;
+        };
+        if herdada {
+            return;
+        }
+        let Some(p) = funcao.params.iter().find(|p| p.decl.nome != "isto") else {
+            return;
+        };
+        let o = self.nome_decl(&p.decl);
+        // `comparar(outro)` sem tipo numa classe que diz com quem se compara
+        let dito = c.interfaces.iter().find_map(|t| match t {
+            TipoAst::Nome { argumentos, .. }
+                if outro.eh_aberto()
+                    && matches!(
+                        nome_tipo_ast(t).as_deref(),
+                        Some("Comparável" | "Comparavel")
+                    ) =>
+            {
+                Some(match argumentos.first() {
+                    Some(a) => self.tipo_ast(a, true),
+                    None => self.nome_classe(&c.nome.nome),
+                })
+            }
+            _ => None,
+        });
+        let param = dito.map_or_else(|| ps.join(", "), |t| format!("{t} {o}"));
+        let mut valor = format!("{nome}({o})");
+        if self.assinatura(funcao, true).0.eh_aberto() {
+            let f = if self.java() {
+                "Gandr.comoInteiro"
+            } else {
+                "Gandr.ComoInteiro"
+            };
+            valor = format!("{f}({valor})");
+        }
+        let (cab, sinal) = if self.java() {
+            ("public int compareTo", "Long.signum")
+        } else {
+            ("public int CompareTo", "Math.Sign")
+        };
+        self.linha("");
+        self.abrir(format!("{cab}({param})"));
+        self.linha(format!("return {sinal}({valor});"));
+        self.fechar();
     }
 
     /// Onde o método implementa uma interface (ou mãe) genérica com um
@@ -771,7 +888,6 @@ impl<'a> Emissor<'a> {
             TipoMetodo::Definir => self.acessor(&n, true),
             _ => match n.as_str() {
                 "paraTexto" => pascal_se("toString", java),
-                "comparar" => pascal_se("compareTo", java),
                 _ => {
                     if java {
                         self.nome_membro(&n)
@@ -915,14 +1031,10 @@ impl<'a> Emissor<'a> {
                     }
                     _ => {
                         let n = self.nome_metodo_decl(*tipo, funcao, &ret);
-                        let especial = matches!(
-                            n.as_str(),
-                            "toString" | "ToString" | "compareTo" | "CompareTo"
-                        );
+                        let especial = matches!(n.as_str(), "toString" | "ToString");
                         let (vis, r) = match n.as_str() {
                             "toString" => ("public", "String".to_string()),
                             "ToString" => ("public override", "string".to_string()),
-                            "compareTo" | "CompareTo" => ("public", "int".to_string()),
                             _ => (vis, r),
                         };
                         let abs = if *sem_corpo || m.abstrato {
@@ -943,44 +1055,16 @@ impl<'a> Emissor<'a> {
                         };
                         if *sem_corpo {
                             self.linha(format!("{cab};"));
+                            self.ponte_da_ordem(c, m, &n, &ps);
                             return;
                         }
-                        let especial_ret = match n.as_str() {
-                            "compareTo" | "CompareTo" => {
-                                // o `comparar` do Gandr devolve inteiro: o sinal dele
-                                Some(())
-                            }
-                            _ => None,
-                        };
                         if java && n == "toString" {
                             self.linha("@Override");
-                        }
-                        if especial_ret.is_some() {
-                            // `compareTo` devolve o sinal do `comparar` do Gandr
-                            let args: Vec<String> = funcao
-                                .params
-                                .iter()
-                                .filter(|p| p.decl.nome != "isto")
-                                .map(|p| self.nome_decl(&p.decl))
-                                .collect();
-                            let sinal = if java { "Long.signum" } else { "Math.Sign" };
-                            let aux = if java {
-                                "compararGandr"
-                            } else {
-                                "CompararGandr"
-                            };
-                            self.abrir(cab);
-                            self.linha(format!("return {sinal}({aux}({}));", args.join(", ")));
-                            self.fechar();
-                            self.linha("");
-                            self.abrir(format!("long {aux}({})", ps.join(", ")));
-                            self.corpo_funcao(funcao, Tipo::Inteiro, false);
-                            self.fechar();
-                            return;
                         }
                         self.abrir(cab);
                         self.corpo_funcao(funcao, ret, false);
                         self.fechar();
+                        self.ponte_da_ordem(c, m, &n, &ps);
                     }
                 }
             }
