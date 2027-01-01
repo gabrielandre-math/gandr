@@ -4,14 +4,16 @@
 <meta charset="utf-8" />
 <title>Marca do Gandr</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- as cores de cada parte já são as certas: sem este aviso, o navegador do celular no modo escuro pinta por cima delas -->
+<meta name="color-scheme" content="dark light" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="stylesheet" href="estilo.css" />
 <style>
 .folha { padding: clamp(100px, 15vh, 160px) var(--lado); background: var(--noite); color: var(--f); }
 .folha[data-tom='papel'] { background: var(--papel); }
 .folha > h2 { max-width: 17em; } .folha > p { max-width: 42em; margin-top: 16px; color: var(--f2); }
-.abre { min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 6vh; }
-.abre .logo-fim { margin: 0 0 7vh; width: min(100%, 138vh); }
+.abertura { min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 6vh; }
+.abertura .logo-fim { margin: 0 0 7vh; width: min(100%, 138vh); }
 .pe-abre { display: flex; flex-wrap: wrap; gap: 20px 48px; align-items: flex-end; justify-content: space-between; }
 .pe-abre p { max-width: 30em; font-size: clamp(18px, 1.6vw, 24px); line-height: 1.35; }
 button.botao { border: 0; font: 560 16px 'Onest', sans-serif; cursor: pointer; }
@@ -19,11 +21,12 @@ button.botao { border: 0; font: 560 16px 'Onest', sans-serif; cursor: pointer; }
 .tira svg { display: block; width: 100%; overflow: visible; margin-top: 40px; } .tira p { margin-top: 14px; font-size: 15px; color: var(--f2); }
 .estados { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px 3vw; margin-top: 60px; }
 .estado { border: 0; border-top: 1px solid var(--linha); background: none; color: inherit; font: inherit; text-align: left; padding: 90px 0 0; cursor: pointer; }
-.estado i { display: block; width: 34px; height: 34px; border-radius: 50%; background: var(--verde); }
+.estados .estado { display: flex; flex-direction: column; } .estado i { display: block; width: 34px; height: 34px; border-radius: 50%; background: var(--verde); }
 .estado b { display: block; margin-top: 26px; font-weight: 620; font-size: 21px; letter-spacing: -0.02em; } .estado span { display: block; margin-top: 6px; font-size: 15px; color: var(--f2); }
 .cores { display: grid; grid-template-columns: 2.4fr 2.4fr 1.3fr 1fr; min-height: 62vh; } .cores div { display: flex; flex-direction: column; justify-content: flex-end; padding: 24px clamp(14px, 1.8vw, 30px); font-size: 15px; } .cores b { font-weight: 620; font-size: clamp(20px, 2vw, 32px); letter-spacing: -0.025em; }
 .formas { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 6vw; margin-top: 56px; } .formas p { margin-top: 18px; max-width: 30em; color: var(--f2); }
 .amostra { height: 220px; display: flex; align-items: center; gap: 18px; border-top: 1px solid var(--linha); }
+.celulas { display: inline-flex; } .celulas b { padding: 0.35em 0.75em; border: 1px solid var(--linha); margin-left: -1px; font-weight: 560; } .celulas b:first-child { border-radius: 4px 0 0 4px; } .celulas b:last-child { border-radius: 0 4px 4px 0; } .celulas .lida { background: var(--verde); color: var(--tinta); }
 .curva { display: grid; grid-template-columns: 7em 1fr 11em; gap: 24px; align-items: center; border-top: 1px solid var(--linha); padding: 20px 0; } .curva:first-of-type { margin-top: 50px; }
 .trilho { position: relative; height: 26px; } .trilho i { position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--verde); }
 .curva small { font-size: 14px; color: var(--f2); }
@@ -33,9 +36,9 @@ button.botao { border: 0; font: 560 16px 'Onest', sans-serif; cursor: pointer; }
 <body>
 <header class="topo rolou" data-tom="noite" style="position: absolute"><a class="topo-logo" href="index.html" aria-label="gandr, voltar para a página"></a><nav><a class="botao" href="index.html">Voltar</a></nav></header>
 <main>
-<section class="folha abre" data-tom="noite">
+<section class="folha abertura" data-tom="noite">
   <div class="logo-fim" id="principal"></div>
-  <div class="pe-abre"><p>O desenho da logo é o aprovado em 14 de dezembro. Agora ela tem versão em vetor e animação.</p><button class="botao" id="tocar" type="button">Tocar de novo</button></div>
+  <div class="pe-abre"><p>Esta página tem a logo do Gandr em vetor, a animação dela e as cores e medidas do editor.</p><button class="botao" id="tocar" type="button">Tocar de novo</button></div>
 </section>
 
 <section class="folha" data-tom="papel">
