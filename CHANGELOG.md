@@ -23,6 +23,7 @@ Cada versão também tem as suas notas em `docs/lancamentos/`, que viram o texto
 
 - **O painel acompanha a aula.** A Visão geral e as contagens do menu só mudavam ao recarregar a página: o professor publicava uma atividade, um aluno entrava na turma, e a tela continuava dizendo "0 alunos, 0 atividades". Agora os números são pedidos de novo ao trocar de parte, ao voltar para a aba e a cada 20 segundos. Se o servidor parar de responder, os últimos ficam na tela, com um aviso que diz de que horas são. Uma entrega que chega não troca a atividade que o professor está corrigindo.
 - **Contagens no singular.** "1 alunos", "1 passos" e outras viraram "1 aluno" e "1 passo".
+- **Botão Novo exercício.** A lista do banco de exercícios espremia o botão no alto da coluna.
 
 ## 1.0.0 (1º de janeiro de 2027)
 

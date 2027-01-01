@@ -100,6 +100,12 @@ try {
   await apertar('Visão geral');
   await ver('0 alunos, 1 atividade').then(() => confere(true, 'a visão geral conta a atividade publicada'), (e) => confere(false, 'a visão geral conta a atividade publicada', e.message));
 
+  // a lista do banco é comprida e não pode apertar o botão de cima
+  await apertar('Exercícios');
+  const altura = await nav.ate(`() => document.querySelector('.pt-novo')?.offsetHeight`, 'o botão Novo exercício');
+  confere(altura >= 30, 'o botão Novo exercício tem a altura dos outros', altura);
+  await apertar('Visão geral');
+
   // o sino da mesa abre por cima de tudo e leva às notificações
   await nav.ate(`() => document.querySelector('.ms-lado .nt-sino-botao')`, 'o sino da mesa');
   const mesa = await nav.rodar(`() => location.pathname + location.search`);

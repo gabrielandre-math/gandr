@@ -980,6 +980,10 @@
   padding: 2px 2px 12px;
   scrollbar-width: thin;
 }
+/* com a lista comprida, quem cede é a rolagem, e não a altura do botão */
+.pt-lado > * {
+  flex-shrink: 0;
+}
 .pt-novo {
   justify-content: flex-start;
   width: 100%;
