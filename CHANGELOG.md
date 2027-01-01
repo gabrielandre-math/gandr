@@ -2,6 +2,28 @@
 
 Cada versão também tem as suas notas em `docs/lancamentos/`, que viram o texto do lançamento no GitHub quando a etiqueta é enviada.
 
+## 1.0.1 (ainda não publicada)
+
+### Linguagem e linha de comando
+
+- **`gandr formatar` mostra o erro no lugar certo.** Quando faltavam `;` antes do erro, a mensagem apontava uma coluna adiante para cada um que faltava. Se essa posição caía no meio de um emoji ou de uma letra com acento, o comando parava com erro interno (E3099). O arquivo não era alterado em nenhum dos casos. Vale também para o Formatar do editor.
+- **A tradução para Java roda no Java 17.** O arquivo de apoio só compilava a partir do Java 21, e a documentação dizia 17. Os geradores continuam em threads virtuais no Java 21 e usam threads comuns antes dele.
+- **Recursão funda no Python antigo.** Até o Python 3.10, um programa traduzido com recursão sem fim derrubava o interpretador. Agora ele recebe o erro de estouro de pilha, que o programa pode pegar, como no Gandr. No Windows e no macOS essas versões vão menos fundo: mil e três mil chamadas, uma dentro da outra.
+- **Ajuda de cada comando.** `gandr formatar --ajuda` (ou `--help`, ou `-h`) mostra só a parte que fala do comando. Antes, vários respondiam com erro. `gandr --version` e `gandr -v` mostram a versão.
+- **Mensagens de erro mais certas.** Deslocar 64 casas ou mais com `<<` e `>>` dizia que o resultado não cabia em 64 bits, e agora diz quantas casas valem. O `iterador()` com `produzir` e sem tipo de retorno sugere `Iterador<T>`, que é o que a interface pede. Quando o teste de tipo é feito num campo (`se dono.bicho é Gato`), a dica manda guardar o objeto numa variável.
+- **Especificação corrigida.** Ela citava `inteiro.converter` e `divmod`, que não existem, e dizia que `/` entre dois `inteiroGrande` dá real. A divisão é inteira, como entre dois `inteiro`.
+
+### Editor
+
+- **Arquivo aberto do computador.** Na primeira visita, Executar rodava o exemplo de boas-vindas no lugar do programa que a pessoa tinha acabado de abrir. Agora o arquivo aberto vira o principal. Num projeto em uso, o principal continua o mesmo, e o aviso diz qual é.
+- **Diagramas de estados e de tempo.** Num programa sem campo de enumeração, o botão Gerar da execução não desenhava nada e não dizia por quê. Agora a tela explica. Os outros avisos do diagrama, como o limite de objetos, também aparecem.
+- **Fluxogramas.** A lista não oferece mais os métodos abstratos, que não têm corpo para desenhar.
+
+### Turmas
+
+- **O painel acompanha a aula.** A Visão geral e as contagens do menu só mudavam ao recarregar a página: o professor publicava uma atividade, um aluno entrava na turma, e a tela continuava dizendo "0 alunos, 0 atividades". Agora os números são pedidos de novo ao trocar de parte, ao voltar para a aba e a cada 20 segundos. Se o servidor parar de responder, os últimos ficam na tela, com um aviso que diz de que horas são. Uma entrega que chega não troca a atividade que o professor está corrigindo.
+- **Contagens no singular.** "1 alunos", "1 passos" e outras viraram "1 aluno" e "1 passo".
+
 ## 1.0.0 (1º de janeiro de 2027)
 
 A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do Windows, e nenhum pacote saiu. A versão publicada junta o que já estava pronto naquele dia e o que entrou até o fim de dezembro, que vem primeiro nesta lista.
