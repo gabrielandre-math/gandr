@@ -858,9 +858,16 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let v = itens_quaisquer(a, 0)?;
             let mut d = Dic::default();
             for (x, c) in contagens(&v) {
-                if let Some(k) = Chave::de(&x) {
-                    d.inserir(k, x, Valor::Inteiro(c as i64));
-                }
+                let Some(k) = Chave::de(&x) else {
+                    return Err(ErroExec::new_tipo(format!(
+                        "estatística.frequências: {} não pode ser chave de dicionário",
+                        x.nome_tipo()
+                    ))
+                    .sugerindo(
+                        "use `estatística.tabelaDeFrequências`, ou passe os valores como texto",
+                    ));
+                };
+                d.inserir(k, x, Valor::Inteiro(c as i64));
             }
             Ok(Valor::Dicionario(Rc::new(RefCell::new(d))))
         },

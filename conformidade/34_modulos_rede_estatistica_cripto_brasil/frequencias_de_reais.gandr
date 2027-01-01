@@ -1,0 +1,11 @@
+// um real não pode ser chave de dicionário: `frequencias` avisa, e a tabela conta os reais
+importar estatistica;
+
+var notas = [7.5, 8.0, 7.5];
+tente {
+    escreva(estatistica.frequencias(notas));
+} pegue (erro) {
+    escreva(erro.mensagem);
+}
+escreva(estatistica.frequencias(notas.mapear(n => texto(n))));
+escreva(estatistica.tabelaDeFrequencias(notas));
