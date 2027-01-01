@@ -17,8 +17,15 @@ const MOLA = [0.22, 1, 0.36, 1] as const;
 
 export function Corrigir({ mesa, destino, ir, mudou }: { mesa: Mesa; destino: Destino; ir: (d: Destino) => void; mudou: () => void }) {
   const contaAvaliar = (id: number) => mesa.pendencias.avaliar.filter((p) => p.atividade === id).length;
-  const inicial = destino.atividade ?? mesa.pendencias.avaliar[0]?.atividade ?? mesa.atividades.find((a) => a.tipo === 'exercicio')?.id ?? mesa.atividades[0]?.id;
-  const atividade = mesa.atividades.find((a) => a.id === inicial);
+  const temAtividade = mesa.atividades.length > 0;
+  // A atividade é escolhida ao chegar aqui. Uma entrega que apareça depois não
+  // troca a tela no meio de uma correção.
+  const inicial = useMemo(
+    () => destino.atividade ?? mesa.pendencias.avaliar[0]?.atividade ?? mesa.atividades.find((a) => a.tipo === 'exercicio')?.id ?? mesa.atividades[0]?.id,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [destino, temAtividade],
+  );
+  const atividade = mesa.atividades.find((a) => a.id === inicial) ?? mesa.atividades[0];
   if (!atividade) {
     return (
       <section className="ms-parte">

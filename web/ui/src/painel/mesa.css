@@ -1003,6 +1003,9 @@
   color: var(--texto);
   font-size: 13.5px;
 }
+.ms-sem-resposta {
+  margin-bottom: 18px;
+}
 .ms-codigo {
   margin: 0;
   padding: 12px 0;

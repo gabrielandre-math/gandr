@@ -96,8 +96,11 @@ try {
   await nav.ate(`() => !document.querySelector('.tm-atv-lista')`, 'a atividade ser publicada');
   confere(quantos > 0, `professor publicou ${titulo}`);
 
-  // o sino da mesa abre por cima de tudo e leva às notificações
+  // a mesa já conta a atividade nova, sem recarregar a página
   await apertar('Visão geral');
+  await ver('0 alunos, 1 atividade').then(() => confere(true, 'a visão geral conta a atividade publicada'), (e) => confere(false, 'a visão geral conta a atividade publicada', e.message));
+
+  // o sino da mesa abre por cima de tudo e leva às notificações
   await nav.ate(`() => document.querySelector('.ms-lado .nt-sino-botao')`, 'o sino da mesa');
   const mesa = await nav.rodar(`() => location.pathname + location.search`);
   await nav.rodar(`() => { document.querySelector('.ms-lado .nt-sino-botao').click(); return true; }`);

@@ -114,6 +114,10 @@ jobs:
         run: node web/testes/refatorar.mjs
       - name: Projeto inteiro no editor
         run: node web/testes/projeto.mjs
+      - name: Contas das turmas e painel do professor
+        run: |
+          node web/testes/turmas.mjs
+          node web/testes/painel.mjs
       - name: O modo de assistir em programas que ele nunca viu
         run: |
           node web/testes/cenas.mjs

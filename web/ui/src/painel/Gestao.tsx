@@ -10,12 +10,20 @@ import { EsqueletoDeTabela, Situacao, useDados } from './comum';
 
 const chamar: ChamarTurma = (metodo, rota, corpo) => api(metodo, rota, corpo);
 
-function useDetalhes() {
-  return useDados(() => api<DetalhesDaTurma>('GET', 'detalhes'), []);
+/** A lista da aba. `mudou` avisa a mesa, que tem as contagens da turma. */
+function useDetalhes(mudou: () => void) {
+  const r = useDados(() => api<DetalhesDaTurma>('GET', 'detalhes'), []);
+  return {
+    ...r,
+    recarregar: () => {
+      r.recarregar();
+      mudou();
+    },
+  };
 }
 
-export function AbaAtividades() {
-  const r = useDetalhes();
+export function AbaAtividades({ mudou }: { mudou: () => void }) {
+  const r = useDetalhes(mudou);
   const t = r.dados;
   return (
     <Situacao carregando={r.carregando && !t} erro={r.erro} tentar={r.recarregar} esqueleto={<EsqueletoDeTabela linhas={5} colunas={3} />}>
@@ -28,8 +36,8 @@ export function AbaAtividades() {
   );
 }
 
-export function AbaAlunos() {
-  const r = useDetalhes();
+export function AbaAlunos({ mudou }: { mudou: () => void }) {
+  const r = useDetalhes(mudou);
   const t = r.dados;
   const alunos = (t?.membros ?? []).filter((m) => m.papel === 'aluno');
   return (

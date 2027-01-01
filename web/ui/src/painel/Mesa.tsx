@@ -104,6 +104,9 @@ function trocarTema() {
   }
 }
 
+/** Com a aba à vista, de quanto em quanto tempo os números são pedidos de novo. */
+const VOLTA_DA_MESA = 20_000;
+
 export function MesaDoProfessor({ inicio, recarregarInicio, rodape }: { inicio: Inicio; recarregarInicio: () => void; rodape?: ReactNode }) {
   const mesa = useDados(() => api<DadosDaMesa>('GET', 'mesa'), []);
   const [destino, setDestino] = useState<Destino>(lerDestino);
@@ -125,6 +128,35 @@ export function MesaDoProfessor({ inicio, recarregarInicio, rodape }: { inicio: 
     addEventListener('popstate', voltar);
     return () => removeEventListener('popstate', voltar);
   }, []);
+
+  // A aula anda com o painel aberto: um aluno entra na turma, outro entrega. Os
+  // números são pedidos de novo ao trocar de parte, ao voltar para a aba e, com
+  // ela à vista, a cada 20 segundos.
+  const destinoAnterior = useRef(destino);
+  useEffect(() => {
+    if (destinoAnterior.current !== destino) mesa.recarregar();
+    destinoAnterior.current = destino;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [destino]);
+  useEffect(() => {
+    const pedir = () => {
+      if (document.visibilityState === 'visible') mesa.recarregar();
+    };
+    const t = setInterval(pedir, VOLTA_DA_MESA);
+    document.addEventListener('visibilitychange', pedir);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', pedir);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Se o servidor parar de responder, os últimos números ficam na tela e um
+  // aviso diz de quando eles são. O estado só muda com a resposta, para o aviso
+  // não piscar a cada pedido.
+  const [semResposta, setSemResposta] = useState('');
+  useEffect(() => {
+    if (!mesa.carregando) setSemResposta(mesa.erro);
+  }, [mesa.carregando, mesa.erro]);
 
   // Ctrl+K (ou /) abre a busca; G e uma letra vão direto para a parte
   useEffect(() => {
@@ -265,7 +297,12 @@ export function MesaDoProfessor({ inicio, recarregarInicio, rodape }: { inicio: 
         {TURMA && <Sino verTudo={() => location.assign('turmas.html#notificacoes')} compacto />}
       </div>
       <main className="ms-principal" ref={principal}>
-        <Situacao carregando={mesa.carregando && !m} erro={mesa.erro}>
+        <Situacao carregando={mesa.carregando && !m} erro={m ? '' : mesa.erro} tentar={mesa.recarregar}>
+          {m && semResposta && (
+            <p className="ms-aviso-linha ms-sem-resposta" role="status">
+              Números das {new Date(m.agora * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Não foi possível atualizar: {semResposta}.
+            </p>
+          )}
           {m && (
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={destino.parte} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }}>
@@ -293,8 +330,8 @@ export function MesaDoProfessor({ inicio, recarregarInicio, rodape }: { inicio: 
                     </header>
                     <div className="ms-antiga">
                       {destino.parte === 'notas' && <AbaNotas inicio={inicio} />}
-                      {destino.parte === 'atividades' && <AbaAtividades />}
-                      {destino.parte === 'alunos' && <AbaAlunos />}
+                      {destino.parte === 'atividades' && <AbaAtividades mudou={mesa.recarregar} />}
+                      {destino.parte === 'alunos' && <AbaAlunos mudou={mesa.recarregar} />}
                       {destino.parte === 'exercicios' && <AbaExercicios inicio={inicio} recarregar={recarregar} />}
                       {destino.parte === 'provas' && <AbaProvas inicio={inicio} recarregar={recarregar} />}
                       {destino.parte === 'registro' && <AbaRegistro />}
