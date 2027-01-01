@@ -36,7 +36,7 @@
 
 <div id="ponto" aria-hidden="true"></div>
 
-<!-- a barra do Assistir: a mesma do editor, mandando na rolagem das cenas -->
+<!-- a barra do Assistir: a mesma do editor, mandando na execução que está na tela -->
 <div class="barra" role="group" aria-label="Controles do Assistir" data-tom="noite" hidden>
   <div class="barra-botoes">
     <button type="button" data-barra="voltar" aria-label="Voltar um passo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14L7.5 12zM5 5h2v14H5z"/></svg></button>
@@ -132,7 +132,7 @@
   </div>
 </section>
 
-<!-- Algoritmos que andam com a rolagem. O desenho é o do botão Assistir do editor, com a execução gravada no Gandr -->
+<!-- Algoritmos que rodam sozinhos quando a cena chega. O desenho é o do botão Assistir do editor, com a execução gravada no Gandr -->
 <section class="cena" id="recursao" data-tom="papel" data-tempo="4.6" style="--telas: 4">
   <div class="quadra">
     <div class="assiste em-pe">
@@ -191,6 +191,7 @@
           <button type="button" class="sua-pausa" aria-label="Pausar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z"/></svg></button>
           <button type="button" data-vel="0.5">0,5x</button><button type="button" data-vel="1" aria-pressed="true">1x</button><button type="button" data-vel="2">2x</button><button type="button" data-vel="4">4x</button>
         </div>
+        <button type="button" class="sua-original">Voltar ao exemplo</button>
       </div>
       </div>
     </div>
@@ -262,7 +263,7 @@
   </div>
 </section>
 
-<!-- O editor em uso: a rolagem passa os quadros gravados no editor de verdade -->
+<!-- O editor em uso: os quadros gravados no editor de verdade, um por um -->
 <section class="cena" id="editor" data-tom="papel" data-tempo="4.4" style="--telas: 4.1">
   <div class="quadra">
     <div class="falas falas-uso">

@@ -12,7 +12,7 @@ window.COMPANHIA = (() => {
     cv.className = 'acompanha'; cv.setAttribute('aria-hidden', 'true');
     cv.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;visibility:hidden;z-index:${z}`;
     pai.append(cv);
-    let m = null, lado = 0, papel = '', antes = 0, dentro = false, posou = '';
+    let m = null, lado = 0, papel = '', antes = 0, dentro = false, posou = '', trocou = false, medidas = {};
     const eu = {
       s, cv, get m() { return m; },
       /** alvo: { x, chao, h, r } em pixels de `pai`; null para sair. de: por onde ele entra. */
@@ -45,7 +45,7 @@ window.COMPANHIA = (() => {
         cv.style.transform = `translate(${(s.x - lado / 2).toFixed(2)}px,${(s.y - s.h / 2 - lado / 2).toFixed(2)}px) rotate(${s.r.toFixed(4)}rad) scale(${(1 + s.am).toFixed(4)},${(1 - s.am).toFixed(4)})`;
         cv.style.visibility = 'visible';
       },
-      /** Põe o ator direto numa pose, sem mola: { x, chao, h, r, cabe, acao: [nome, k, op] }. É a rolagem que manda, e a
+      /** Põe o ator direto numa pose, sem mola: { x, chao, h, r, cabe, acao: [nome, k, op] }. É a hora da cena que manda, e a
        *  mesma hora dá sempre o mesmo desenho. `cabe` é a maior altura que ele terá na cena, para o canvas não mudar de tamanho. */
       por(p) {
         if (!p) { if (dentro) { dentro = false; cv.style.visibility = 'hidden'; if (m) { m.acao(null); eu.fazendo = null; } } return false; }
@@ -56,6 +56,7 @@ window.COMPANHIA = (() => {
         if (mudou) { lado = quer; cv.style.width = cv.style.height = `${lado}px`; }
         m.op.folga = lado / (2.1 * Math.max(0.5, alto / (f.alto - f.chao))); m.op.salto = 1;
         eu.pe = [lado / 2, lado / 2 + alto / 2]; eu.em = p;
+        trocou = !!p.acao && p.acao[0] !== eu.fazendo;
         if (p.acao) { m.acao(...p.acao); eu.fazendo = p.acao[0]; } else if (eu.fazendo) { m.acao(null); eu.fazendo = null; }
         if (calmo) { const q = `${m.expressao} ${p.acao} ${p.h}`; if (mudou || q !== posou) { posou = q; if (!p.acao) m.posar(m.expressao); else m.desenhar(); } } else if (mudou) m.desenhar();
         cv.style.transformOrigin = `${eu.pe[0]}px ${eu.pe[1]}px`;
@@ -63,13 +64,19 @@ window.COMPANHIA = (() => {
         cv.style.visibility = p.h > 1 ? 'visible' : 'hidden';
         return true;
       },
-      /** Onde estão o topo, a base e as mãos dele, em pixels de `pai`, na pose que `por` acabou de pôr ou na de uma ação qualquer. */
+      /** Onde estão o topo, a base e as mãos dele, em pixels de `pai`, na pose que `por` acabou de pôr ou na de uma ação qualquer.
+       *  No quadro em que a ação troca vale a medida anterior: quem mede põe o corpo direto na pose nova, e ela chegaria de uma
+       *  vez, sem a passagem que o motor faz de uma para a outra. */
       apoio(acao) {
         if (!m || !eu.em) return null;
-        if (acao) m.acao(...acao);
-        const a = m.apoios(), o = {}, { x, chao, r = 0 } = eu.em, c = Math.cos(r), s = Math.sin(r);
+        const qual = acao?.[0] ?? '';
+        if (!trocou || calmo || !medidas[qual]) {
+          if (acao) m.acao(...acao);
+          medidas[qual] = m.apoios();
+          if (acao && eu.em.acao) { m.acao(...eu.em.acao); medidas[''] = m.apoios(); } // e o corpo volta à pose em que estava
+        }
+        const a = medidas[qual], o = {}, { x, chao, r = 0 } = eu.em, c = Math.cos(r), s = Math.sin(r);
         for (const n in a) { const u = (a[n].x - eu.pe[0]) * eu.z, v = (a[n].y - eu.pe[1]) * eu.z; o[n] = { x: x + c * u - s * v, y: chao + s * u + c * v }; }
-        if (acao && eu.em.acao) m.acao(...eu.em.acao);
         return o;
       },
       /** O humor de agora e, na primeira vez em que esse momento chega, um gesto. */
